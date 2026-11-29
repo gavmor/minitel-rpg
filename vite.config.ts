@@ -22,6 +22,11 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Process CSS instead of stubbing it away: the touch-target sizes and the
+    // 16 px that keeps iOS from zooming on a focused zone are CSS, so the
+    // tests read them back with getComputedStyle. Only our own component
+    // stylesheets are imported from components, so this stays cheap.
+    css: true,
     server: { deps: { inline: ['videotex-ui'] } },
   },
 });

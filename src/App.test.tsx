@@ -1,8 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ROWS } from 'videotex-ui';
 
 import { App, baudFromLocation } from './App';
 import { constantRng, createGame, steppingClock, type Game } from './game';
+import { SKIP_REVEAL_KEY, createDisplaySetting } from './ui/display';
+import { Field } from './ui/Field';
+import { ROW } from './ui/pages';
+import { TerminalKeys } from './ui/TerminalKeys';
 
 afterEach(cleanup);
 
@@ -225,6 +230,147 @@ describe('the terminal itself', () => {
     expect(baudFromLocation('?baud=4800')).toBe(4800);
     expect(baudFromLocation('?baud=off')).toBe(false);
     expect(baudFromLocation('?baud=nonsense')).toBe(1200);
+  });
+});
+
+describe('touch controls', () => {
+  /** What a phone needs: a tap target of at least 44 px (Apple HIG). */
+  const MIN_TOUCH_PX = 44;
+
+  /** The kit's own order: the Minitel 1B's two rows of four, read across. */
+  const KEYS = [
+    'index',
+    'cancel',
+    'back',
+    'repeat',
+    'guide',
+    'correction',
+    'next',
+    'send',
+  ];
+
+  it('offers all eight Minitel keys as buttons, below the screen', () => {
+    const t = mount();
+    const row = t.container.querySelector('.app__keys');
+    if (!row) throw new Error('no on-screen key row');
+    const keys = Array.from(row.querySelectorAll<HTMLButtonElement>('.vtx-key'));
+    expect(keys.map((k) => k.dataset.key)).toEqual(KEYS);
+    expect(keys.every((k) => k.type === 'button')).toBe(true);
+    // 'compact' is the kit's wrapping row, so eight keys fall into two rows on
+    // a phone instead of overflowing. Its 40 px key is raised back to 44 px by
+    // src/ui/terminal-keys.css, which the stylesheet asserts below.
+    expect(row.classList.contains('vtx-keys-compact')).toBe(true);
+  });
+
+  it('gives every key a 44 px tap target', () => {
+    const t = mount();
+    const keys = Array.from(
+      t.container.querySelectorAll<HTMLButtonElement>('.app__keys .vtx-key'),
+    );
+    expect(keys).toHaveLength(8);
+    // src/ui/terminal-keys.css, applied for real: vitest is configured with
+    // css: true, so this is the stylesheet the browser would use.
+    for (const key of keys) {
+      expect(getComputedStyle(key).minHeight).toBe(`${MIN_TOUCH_PX}px`);
+      expect(getComputedStyle(key).touchAction).toBe('manipulation');
+    }
+    const setting = screen.getByRole('button', { name: /affichage/i });
+    expect(getComputedStyle(setting).minHeight).toBe(`${MIN_TOUCH_PX}px`);
+  });
+
+  it('runs every key through the same handler as the physical keyboard', () => {
+    const tapped = mount();
+    tapped.key('next');
+    const byTap = tapped.game.page.value;
+
+    cleanup();
+    const typed = mount();
+    fireEvent.keyDown(window, { key: 'PageDown' });
+    expect(typed.game.page.value).toEqual(byTap);
+  });
+
+  it('sends all eight keys to the one handler when tapped', () => {
+    const onKey = vi.fn();
+    const display = createDisplaySetting();
+    const { container } = render(
+      <TerminalKeys onKey={onKey} display={display} />,
+    );
+    const keys = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.app__keys .vtx-key'),
+    );
+    expect(keys).toHaveLength(8);
+    for (const button of keys) fireEvent.click(button);
+    expect(onKey.mock.calls.flat()).toEqual(KEYS);
+  });
+
+  it('keeps every form zone above the phone keyboard', () => {
+    // A zone low on the page is typed blind: the keyboard covers it.
+    for (const row of [
+      ROW.MESSAGE_TO,
+      ROW.MESSAGE_BODY,
+      ROW.CORRECTION_FIELD,
+      ROW.INTERVENTION_NAME,
+      ROW.INTERVENTION_CODE,
+    ]) {
+      expect(row).toBeLessThanOrEqual(ROW.FORM_FIELD_LIMIT);
+    }
+    expect(ROW.FORM_FIELD_LIMIT).toBeLessThan(ROWS / 2);
+  });
+
+  it('gives each zone the phone attributes', () => {
+    const t = mount();
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4417/);
+    t.key('correction');
+    const field = screen.getByLabelText('Motif de la correction');
+    expect(field.getAttribute('autocapitalize')).toBe('characters');
+    expect(field.getAttribute('enterkeyhint')).toBe('send');
+    expect(field.getAttribute('inputmode')).toBe('text');
+    expect(field.className).toContain('vtx-field-input');
+    // Under 16 px, iOS zooms the whole page when the zone takes the focus.
+    // The zone's text is invisible (the kit draws it as grid cells), so the
+    // size costs nothing.
+    expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(
+      16,
+    );
+  });
+
+  it('shows a numeric keypad on a digits zone', () => {
+    const { container } = render(
+      <Field label="Code" size={4} digits value="" onChange={() => {}} />,
+    );
+    const input = container.querySelector('input');
+    expect(input?.getAttribute('inputmode')).toBe('numeric');
+  });
+
+  it('skips the 1200-baud reveal when the setting is on, and remembers it', () => {
+    localStorage.clear();
+    const game = createGame({ clock: AT(), rng: constantRng(0.999) });
+    // No `baud` prop: the App reads the setting.
+    const { container } = render(<App game={game} />);
+    const toggle = screen.getByRole('button', {
+      name: /affichage instantane/i,
+    });
+
+    // Off by default: the page is drawing, so the kit hides the overlay.
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('.vtx-revealing')).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('.vtx-revealing')).toBe(null);
+    expect(localStorage.getItem(SKIP_REVEAL_KEY)).toBe('1');
+
+    // The next visit starts where the player left it.
+    cleanup();
+    const again = render(<App game={game} />);
+    expect(again.container.querySelector('.vtx-revealing')).toBe(null);
+    expect(
+      screen
+        .getByRole('button', { name: /affichage instantane/i })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    localStorage.clear();
   });
 
   it('keeps each game instance independent', () => {
