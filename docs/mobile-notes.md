@@ -207,3 +207,66 @@ Two follow-ups worth recording, both verified from the CSS but **not yet device-
 - **Safe areas.** Nothing in the kit reads `env(safe-area-inset-*)`. If the keys ever sit at
   the bottom edge, `#app` needs
   `padding-bottom: max(.75rem, env(safe-area-inset-bottom))` and `viewport-fit=cover`.
+
+## 7. What was built, and where it departs from §6
+
+Implemented in `index.html` (viewport meta) and `src/app.css` (everything else). No
+`App.tsx` change: `#app` is the flex parent of both the `Screen` figure and the
+`FunctionKeys` group, so the whole layout — including the orientation switch — is CSS.
+
+**Departure: fit-to-width is on for phones, against §6's recommendation.** §6 said keep the
+kit's whole-dot step and let the unused width read as bezel. Two things argued the other
+way once the code was in front of us:
+
+- The worst artifact in §5 — Mosaic sixel seams — cannot occur here. `src/ui/pages.ts`
+  draws no mosaics at all; the pages are text plus double-size titles. That removes the
+  single effect bad enough to justify refusing a fractional dot.
+- §4's "5–27 %" understates it in glyph terms: 13.5 px → 16.6 px at 430 px wide is a
+  readability class change for a 40-column page held at arm's length, and the remaining
+  costs (a smeared 1-dot underline, scanlines whose period stops being an integer, uneven
+  inverse-video edges) are all sub-pixel.
+
+Both §6 cautions that still hold were kept: pinch-zoom stays available (no
+`user-scalable=no`), and the override is scoped to viewports under 712 px — the width where
+the kit's integer auto-scale first reaches 2× with `crt`. Desktops and tablets keep
+`scale="auto"` and a sharp whole dot.
+
+**How the override is applied.** `Screen` writes `--vtx-px` as an inline style, so an
+`!important` declaration on `.app__screen` is the only thing that outranks it. The value is
+`min(100cqw / 344, available-height / 274)` — fit the box, not just the width, so landscape
+cannot overflow. `100cqw` comes from `container-type: inline-size` on `#app`: it is the
+width the browser actually gave the children, padding and any desktop scrollbar already
+subtracted, rather than `100dvw` arithmetic that has to re-derive them.
+
+**Orientation.** `@media (orientation: landscape) and (max-height: 560px)` turns `#app` into
+a row and gives the keys a fixed 11.5 rem column beside the screen. The height bound keeps
+desktop and tablet landscape on the stacked layout. The key rules target `.vtx-keys`, the
+kit's own root class, and re-track `faithful` to two columns *and* re-wrap `compact` into
+columns, so they hold whichever `layout` the key task settles on.
+
+**One defect found and fixed here.** At 430 × 932 the `faithful` grid clips `ANNULATION`
+(by 8 px) and `CORRECTION` (by 4 px): the kit's small-key rule stops at `width <= 420px`,
+exactly as §2 warned, while 430 px phones keep the 12 px label. `src/app.css` applies the
+kit's own narrow-screen key type up to 711 px instead.
+
+**Measured in Chromium with device-metrics emulation** (`vite preview`, `?baud=off`,
+screenshot-forced frames so the kit's `ResizeObserver` delivers):
+
+| viewport | dot | glyph | screen | width filled | last row bottom | overflow |
+| --- | --- | --- | --- | --- | --- | --- |
+| 360 × 640 | 1.023 | 13.8 px | 352 × 280 | 97.8 % | 393 of 640 | none |
+| 375 × 812 | 1.067 | 14.4 px | 367 × 292 | 97.9 % | 484 of 812 | none |
+| 412 × 915 | 1.174 | 15.9 px | 404 × 322 | 98.1 % | 549 of 915 | none |
+| 430 × 932 | 1.227 | 16.6 px | 422 × 336 | 98.1 % | 564 of 932 | none |
+| 812 × 375 (landscape) | 1.339 | 18.1 px | 461 × 367 | 56.7 % | 355 of 375 | none |
+| 844 × 390 (landscape) | 1.394 | 18.8 px | 480 × 382 | 56.8 % | 369 of 390 | none |
+| 768 × 1024 | 2 (kit) | 27 px | 688 × 548 | 89.6 % | 707 of 1024 | none |
+| 1280 × 800 | 2 (kit) | 27 px | 688 × 548 | 53.8 % | 595 of 800 | none |
+
+Landscape fills little of the *width* by construction: the grid is 1.26:1 and the viewport
+is 2.17:1, so height is what binds, and the width it does not use is where the key column
+goes. Every key measured ≥ 44 px tall and no label clipped at any of these sizes.
+
+**Not verified here:** the safe-area insets themselves. Chromium's emulation reports
+`env(safe-area-inset-*)` as 0, so the `max(pad, inset)` padding was exercised only on its
+fallback path. It needs a notched device (or an iOS simulator) to confirm.
