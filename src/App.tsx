@@ -34,6 +34,7 @@ import {
   MAILBOX_ITEMS,
   ROW,
   SOMMAIRE_ITEMS,
+  TOUCH,
   bulletinItems,
   buildPage,
   caseItems,
@@ -328,6 +329,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             col={COL.MESSAGE_TO}
             value={ui.messageTo.value}
             onChange={(v) => (ui.messageTo.value = v)}
+            {...TOUCH.MESSAGE_TO}
             autoFocus
           />
           <Field
@@ -337,6 +339,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             col={COL.TEXT}
             value={ui.messageBody.value}
             onChange={(v) => (ui.messageBody.value = v)}
+            {...TOUCH.MESSAGE_BODY}
           />
         </>
       );
@@ -350,6 +353,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           col={COL.TEXT}
           value={ui.correctionBody.value}
           onChange={(v) => (ui.correctionBody.value = v)}
+          {...TOUCH.CORRECTION_FIELD}
           autoFocus
         />
       );
@@ -364,6 +368,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             col={COL.TEXT}
             value={ui.interventionName.value}
             onChange={(v) => (ui.interventionName.value = v)}
+            {...TOUCH.INTERVENTION_NAME}
             autoFocus
           />
           <Field
@@ -373,6 +378,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             col={COL.TEXT}
             value={ui.interventionCode.value}
             onChange={(v) => (ui.interventionCode.value = v)}
+            {...TOUCH.INTERVENTION_CODE}
           />
         </>
       );

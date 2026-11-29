@@ -100,6 +100,31 @@ const MEASURE = (keyboardTop) => `(() => {
       hiddenByKeyboard: hidden(i.getBoundingClientRect()),
       hitsItself: (() => { const b = i.getBoundingClientRect();
         return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === i; })(),
+      /**
+       * The zone's drawn row — the cells the player sees — as opposed to the
+       * transparent tap box above, which may be taller than its row.
+       */
+      drawnRow: (() => { const b = i.parentElement.getBoundingClientRect();
+        return { y: +b.y.toFixed(1), h: +b.height.toFixed(1), bottom: +b.bottom.toFixed(1),
+                 hiddenByKeyboard: hidden(b) }; })(),
+      /**
+       * What a thumb can actually reach: the tap box clipped to the display
+       * (which is \`overflow: hidden\`) and to the keyboard, hit-tested at the
+       * top and bottom edge so a box another element covers does not count.
+       */
+      tappable: (() => {
+        const b = i.getBoundingClientRect();
+        const clip = i.closest('.vtx-display').getBoundingClientRect();
+        const top = Math.max(b.top, clip.top);
+        const bottom = Math.min(b.bottom, clip.bottom, KB > 0 ? KB : Infinity);
+        const x = b.x + b.width / 2;
+        const at = (y) => document.elementFromPoint(x, y) === i;
+        return {
+          h: +Math.max(0, bottom - top).toFixed(1),
+          topEdge: at(top + 1),
+          bottomEdge: at(bottom - 1),
+        };
+      })(),
     })),
     row0: (() => {
       // The service row is the kit's StatusRow: its own CellGrid, which is
@@ -197,6 +222,25 @@ for (const vp of which) {
 
   await toInterventionForm(page);
   at.interventionForm = await page.evaluate(MEASURE(keyboardTop));
+
+  // D3: tap `CODE DE LIEU` where only the grown box reaches — two pixels off
+  // the bottom edge, well below the row the kit draws — and check the zone
+  // takes the focus. This is the thumb the card is about.
+  const grown = await page.evaluate(`(() => {
+    const i = [...document.querySelectorAll('.vtx-field-input')]
+      .find((e) => e.getAttribute('aria-label') === 'Code de lieu');
+    const b = i.getBoundingClientRect();
+    const row = i.parentElement.getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.bottom - 2, belowRowBy: +(b.bottom - 2 - row.bottom).toFixed(1) };
+  })()`);
+  await page.touchscreen.tap(grown.x, grown.y);
+  await page.waitForTimeout(150);
+  at.tapBelowCodeDeLieu = {
+    ...grown,
+    focused: await page.evaluate(
+      `document.activeElement?.getAttribute('aria-label') ?? null`,
+    ),
+  };
 
   results[vp.name] = at;
   await ctx.close();

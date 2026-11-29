@@ -6,7 +6,7 @@ import { App, baudFromLocation } from './App';
 import { constantRng, createGame, steppingClock, type Game } from './game';
 import { SKIP_REVEAL_KEY, createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
-import { ROW } from './ui/pages';
+import { ROW, TOUCH, TOUCH_ROWS } from './ui/pages';
 import { TerminalKeys } from './ui/TerminalKeys';
 
 afterEach(cleanup);
@@ -315,6 +315,111 @@ describe('touch controls', () => {
       expect(row).toBeLessThanOrEqual(ROW.FORM_FIELD_LIMIT);
     }
     expect(ROW.FORM_FIELD_LIMIT).toBeLessThan(ROWS / 2);
+  });
+
+  /**
+   * D3's fix: a zone's tap box grows out of its one grid row, away from the
+   * zone next to it, so the thumb gets 44 px without a single row moving.
+   *
+   * These are the two budgets that make that safe. The box may claim only
+   * rows that exist above it and only the free rows below it, because its
+   * overhang on each side is at most the rows it claims — which is what keeps
+   * two boxes disjoint at any cell height, and so keeps the forms off the
+   * five-row spacing that would push a zone down towards the keyboard.
+   *
+   * The pixels themselves are not measurable here (jsdom has no layout);
+   * `harness/probe.mjs` reports the box, the reachable height and a real tap.
+   */
+  it('budgets five rows for a zone, out of rows it is allowed to claim', () => {
+    // The smallest cell this layout draws is 10.7 px, at 375 px wide.
+    expect(TOUCH_ROWS).toBe(Math.ceil(MIN_TOUCH_PX / 10.7));
+
+    const gapBelow: Record<keyof typeof TOUCH, number> = {
+      // Two rows apart, so one free row between the pair...
+      MESSAGE_TO: ROW.MESSAGE_BODY - ROW.MESSAGE_TO - 1,
+      INTERVENTION_NAME: ROW.INTERVENTION_CODE - ROW.INTERVENTION_NAME - 1,
+      // ...and nothing but page text under the last zone of a form.
+      MESSAGE_BODY: ROWS - 1 - ROW.MESSAGE_BODY,
+      INTERVENTION_CODE: ROWS - 1 - ROW.INTERVENTION_CODE,
+      CORRECTION_FIELD: ROWS - 1 - ROW.CORRECTION_FIELD,
+    };
+    const rowOf: Record<keyof typeof TOUCH, number> = {
+      MESSAGE_TO: ROW.MESSAGE_TO,
+      MESSAGE_BODY: ROW.MESSAGE_BODY,
+      CORRECTION_FIELD: ROW.CORRECTION_FIELD,
+      INTERVENTION_NAME: ROW.INTERVENTION_NAME,
+      INTERVENTION_CODE: ROW.INTERVENTION_CODE,
+    };
+
+    for (const name of Object.keys(TOUCH) as (keyof typeof TOUCH)[]) {
+      const { touchUp, touchDown } = TOUCH[name];
+      expect(`${name}: ${1 + touchUp + touchDown} rows`).toBe(
+        `${name}: ${TOUCH_ROWS} rows`,
+      );
+      expect(`${name} up`).toBe(
+        touchUp <= rowOf[name] ? `${name} up` : `${name} up overruns the page`,
+      );
+      expect(`${name} down`).toBe(
+        touchDown <= gapBelow[name]
+          ? `${name} down`
+          : `${name} down reaches the next zone`,
+      );
+    }
+  });
+
+  it('hands each zone its own tap box, and moves no zone to do it', () => {
+    const t = mount();
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4417/);
+    t.choose(/demander une intervention/i);
+
+    const budget = (label: string) => {
+      const wrapper = screen
+        .getByLabelText(label)
+        .closest<HTMLElement>('.vtx-field-on-screen');
+      if (!wrapper) throw new Error(`no zone "${label}"`);
+      return {
+        rows: wrapper.style.getPropertyValue('--app-touch-rows'),
+        bias: wrapper.style.getPropertyValue('--app-touch-bias'),
+        // The kit still places the drawn zone on its own single row.
+        gridRow: wrapper.style.gridRowStart,
+      };
+    };
+
+    // The upper zone rises (bias 1 would be the bottom edge; 0.75 is three of
+    // its four spare rows above), the lower one hangs down from its row.
+    expect(budget('Nom du sujet')).toEqual({
+      rows: '5',
+      bias: '0.75',
+      gridRow: String(ROW.INTERVENTION_NAME + 1),
+    });
+    expect(budget('Code de lieu')).toEqual({
+      rows: '5',
+      bias: '0',
+      gridRow: String(ROW.INTERVENTION_CODE + 1),
+    });
+
+    cleanup();
+    const c = mount();
+    c.choose(/bulletin des previsions/i);
+    c.choose(/PC-4417/);
+    c.key('correction');
+    // Alone on its form: centred, because there is nothing to collide with.
+    expect(budget('Motif de la correction')).toEqual({
+      rows: '5',
+      bias: '0.5',
+      gridRow: String(ROW.CORRECTION_FIELD + 1),
+    });
+  });
+
+  it('leaves a zone that asks for nothing exactly as the kit draws it', () => {
+    const { container } = render(
+      <Field label="Code" size={4} value="" onChange={() => {}} />,
+    );
+    const input = container.querySelector('input');
+    // Off a Screen the kit renders the bare input, so the budget lands there.
+    expect(input?.style.getPropertyValue('--app-touch-rows')).toBe('1');
+    expect(input?.style.getPropertyValue('--app-touch-bias')).toBe('0');
   });
 
   /**

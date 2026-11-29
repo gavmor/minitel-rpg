@@ -347,3 +347,63 @@ row moved into that one module so the whole set can be enumerated; `src/ui/statu
 composes each string through the kit's own `statusRegion`, at balances from 0 to 999, and
 reads the row back cell by cell to assert the balance survives and the clamp never fires.
 
+## 11. A 44 px tap target that costs no rows
+
+QA's D3: the kit's zone is a transparent input stretched over exactly one grid row — 10.7 px
+at 375, 11.7 at 412, 13.4 at 812 — against the 44 px the function keys hold. The first zone
+of every form autofocuses, so the one a thumb actually has to find is the intervention
+form's second zone, `CODE DE LIEU`.
+
+The box is `opacity: 0` and absolutely positioned, so it can be grown without moving a
+visible pixel. **The obvious way to grow it was tried on `task/t_2134c9a6` and reverted**:
+centre a 44 px box on the row, and two zones two rows apart overlap by ~23 px. The zone
+rendered second wins the overlap, so a tap meant for the first lands on the second, and the
+only cure is to put the zones five rows apart — which sends `CODE DE LIEU` to row 8, nine
+pixels above a nominal 225 px landscape keyboard, undoing §8.
+
+**What shipped instead: grow the box away from the neighbour.** `src/ui/pages.ts` gives each
+zone a budget of `TOUCH_ROWS = 5` rows (`ceil(44 / 10.7)`), split as `touchUp`/`touchDown`
+around the row it draws on; `src/ui/Field.tsx` turns the split into `--app-touch-rows` and
+`--app-touch-bias`, and `src/ui/terminal-keys.css` builds the box from them, capped at
+44 px. The upper zone of a pair rises into the heading rows, the lower one hangs over the
+hint row, and a lone zone is centred.
+
+That is safe for a reason that does not depend on the viewport: a box's overhang on one side
+is at most `rows_claimed × cell_height`, so a zone that claims only rows that exist above it
+and only free rows below it can never reach its neighbour, whatever a cell happens to
+measure. The budgets are asserted against the `ROW` table in `src/App.test.tsx`, so moving a
+zone without re-cutting its budget fails the suite.
+
+Measured with `harness/probe.mjs`, same viewports and nominal keyboards as QA:
+
+| | tap box | reachable | drawn row | clear of the keyboard |
+| --- | --- | --- | --- | --- |
+| 375 × 812 | 10.7 → **44.0** | 44.0 | unchanged, y 256.7–267.4 | yes (keyboard at y 447) |
+| 412 × 915 | 11.7 → **44.0** | 44.0 | unchanged, y 301.2–313.0 | yes (keyboard at y 595) |
+| 812 × 375 | 13.4 → **44.0** | 44.0 | unchanged, y 100.5–113.8 | **36 px**, as before |
+
+"Reachable" is the box clipped to the display and to the keyboard line and then hit-tested at
+both edges, which is what caught the one real surprise here: a glyph's inline box is taller
+than its cell (the kit draws at `cell × 1.35` on a `cell` line box), so the *next* zone's
+lettering stuck ~3 px up into the box above it and swallowed taps there. One step of
+`z-index` on the input puts the transparent box back over every zone's characters.
+
+The probe also taps `CODE DE LIEU` for real, ~30 px below its drawn row, and reads back
+`document.activeElement`: the zone takes the focus at all three viewports. And
+`harness/compare.mjs` diffs the whole run against the build before the change — overflow,
+25 rows, 44 px keys, what the keyboard covers, the service row, all 25 rows of page text and
+every zone's drawn position, width and font size come back **identical**. No row moved; the
+landscape clearance is the 36 px D1 left, not the 9 px the centred box would have cost.
+
+Two options from the card were weighed and not taken. **`enterKeyHint="next"` plus
+`InputField.onSubmit` to chain focus** would mean zone 2 never needs a tap at all, but it
+takes Enter away from ENVOI on every zone but the last — the behaviour §8 just put on the
+page in `KEYBOARD_HINT` and QA verified at all three viewports — and it buys nothing once
+the box is 44 px. **Buying rows back by putting each label on its field's row** would have
+been needed only for the centred box; it costs `NOM DU SUJET` six characters and is now
+unnecessary. Both stay available if a physical device disagrees with the emulation.
+
+The one viewport where the budget does not reach 44 px is `375 × 400` (42.3 px): five rows
+of an 8.5 px cell. That is a layout viewport only `interactive-widget=resizes-content` can
+produce, and §8 rejected that; on the phones QA played, the cap does the work.
+

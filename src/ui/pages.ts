@@ -57,6 +57,44 @@ export const COL = {
 } as const;
 
 /**
+ * Rows a zone's tap box may grow into. Five rows, split around the drawn row.
+ *
+ * The kit draws a zone one grid row high — 10.7 px on a 375 px phone, against
+ * the 44 px the function keys hold (QA `t_ea95c9aa`, D3). 44 px is 4.2 of
+ * those rows, so a box that reaches it spans five.
+ *
+ * Centring those five rows on the zone is what was tried first and backed out:
+ * two boxes centred on rows two apart overlap, the zone rendered second wins
+ * the overlap, and the only way to separate them is to move the zones five
+ * rows apart — which puts the intervention's second zone nine pixels from a
+ * landscape keyboard, undoing D1.
+ *
+ * Growing *away from the neighbour* costs no rows at all. The upper zone of a
+ * pair takes the gap row and the rows above it, the lower zone takes the page
+ * below (on a form, only text), and a lone zone splits the five evenly. A
+ * box's overhang on each side is at most the rows it claims there, so two
+ * zones one row apart stay disjoint whatever the cell height is, and every
+ * zone draws on exactly the row it drew on before.
+ *
+ * `src/ui/Field.tsx` turns each entry into the two custom properties the
+ * stylesheet reads; `src/App.tsx` hands each zone its own.
+ */
+export const TOUCH_ROWS = 5;
+
+export const TOUCH = {
+  /** Row 3, so three rows above; the gap row 4 carries the `TEXTE:` label. */
+  MESSAGE_TO: { touchUp: 3, touchDown: 1 },
+  /** Last zone of its form: down over the hint row and the explanation. */
+  MESSAGE_BODY: { touchUp: 0, touchDown: 4 },
+  /** Alone on its form — nothing to collide with, so centred on its row. */
+  CORRECTION_FIELD: { touchUp: 2, touchDown: 2 },
+  /** Row 4; the gap row 5 carries the `CODE DE LIEU:` label. */
+  INTERVENTION_NAME: { touchUp: 3, touchDown: 1 },
+  /** Last zone of its form. */
+  INTERVENTION_CODE: { touchUp: 0, touchDown: 4 },
+} as const;
+
+/**
  * Printed under the zones of every form that opens the phone keyboard.
  *
  * The on-screen ENVOI key lives below the screen, and a soft keyboard covers

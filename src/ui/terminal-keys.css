@@ -120,3 +120,54 @@
 .vtx-field-input {
   font-size: 16px;
 }
+
+/*
+ * The tap target of an input zone (QA t_ea95c9aa, D3).
+ *
+ * The kit's zone is a transparent input stretched over its row — exactly one
+ * row high, which is 10.7 px on a 375 px phone against the 44 px the function
+ * keys hold. Because the box is `opacity: 0` and absolutely positioned, it can
+ * be grown without moving one visible pixel: the characters the player sees
+ * are grid cells drawn underneath it.
+ *
+ * What it must not do is reach the next zone. Two boxes centred on rows two
+ * apart overlap by about half their height, and the zone rendered second wins
+ * the overlap, so a tap meant for the first lands on the second. Spreading the
+ * rows apart instead would push the lower zone towards the soft keyboard,
+ * which is the defect D1 just fixed.
+ *
+ * So the box grows *away from the neighbour*: `--app-touch-bias` says where
+ * the drawn row sits inside it — 0 at the top (the box hangs down), 1 at the
+ * bottom (it rises up), 0.5 centred — and `src/ui/Field.tsx` derives both
+ * custom properties from the slack each form declares. The upper zone of a
+ * pair rises into the heading rows, the lower one hangs over the hint row,
+ * and the two stay disjoint however tall a cell is.
+ *
+ * `top` works out as `-(box - row) * bias`, so bias 0 leaves the kit's
+ * `inset: 0` position untouched and the default (one row, bias 0) is exactly
+ * today's box. The two properties are read with `var()` fallbacks rather than
+ * declared here: a declaration on this element would beat the value the
+ * wrapper inherits down, and every zone would stay one row high.
+ */
+.vtx-layer .vtx-field-input {
+  --app-touch-height: min(
+    44px,
+    calc(var(--vtx-cell-h) * var(--app-touch-rows, 1))
+  );
+  top: calc((100% - var(--app-touch-height)) * var(--app-touch-bias, 0));
+  bottom: auto;
+  height: var(--app-touch-height);
+  /* Never smaller than the row the kit drew, whatever the cell height is. */
+  min-height: 100%;
+  /*
+   * A grown box reaches past the cells of the zone next to it, and a glyph's
+   * inline box is taller than its cell — the kit draws at font-size
+   * `cell * 1.35` on a `cell` line box — so the neighbour's characters stick
+   * up about 3 px into this box and swallow taps there. The zones are
+   * positioned siblings painting in document order, so one step of z-index
+   * puts the (transparent) input back on top of every zone's lettering.
+   */
+  z-index: 1;
+  /* No 300 ms double-tap-to-zoom wait before the zone takes the focus. */
+  touch-action: manipulation;
+}
