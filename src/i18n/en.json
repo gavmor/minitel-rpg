@@ -16,6 +16,9 @@
   "mailbox.empty": "No message filed.",
   "mailbox.quoted": "The bureau noted: “{subject}”",
   "session.minutes": "{count, plural, one {# minute} other {# minutes}} connected",
+  "setting.language": "Language",
+  "setting.language.name": "{code, select, fr {French} other {English}}",
+  "setting.language.control": "{code, select, fr {Language: French. Choose English.} other {Language: English. Choose French.}}",
   "error.title": "ERROR",
   "error.unknownRef": "Unknown reference."
 }

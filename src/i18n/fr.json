@@ -16,6 +16,9 @@
   "mailbox.empty": "Aucun message déposé.",
   "mailbox.quoted": "Le bureau a noté : « {subject} »",
   "session.minutes": "{count, plural, one {# minute} other {# minutes}} de connexion",
+  "setting.language": "Langue",
+  "setting.language.name": "{code, select, en {Anglais} other {Français}}",
+  "setting.language.control": "{code, select, en {Langue : anglais. Choisir le français.} other {Langue : français. Choisir l’anglais.}}",
   "error.title": "ERREUR",
   "error.unknownRef": "Référence inconnue."
 }

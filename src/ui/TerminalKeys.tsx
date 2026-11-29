@@ -10,6 +10,12 @@
  *   .app__keys      the FunctionKeys row itself
  *   .app__setting   one setting button
  *
+ * The settings live here rather than on the grid because the grid is 40 x 25
+ * and full: a row spent on chrome is a row taken from every page, in every
+ * locale. The language switcher comes first of the two — the service boots in
+ * French, so a reader who cannot read the page needs the way out before
+ * anything else.
+ *
  * The keys are the kit's `FunctionKeys` in its `compact` layout: a wrapping
  * flex row, so the eight keys fall into two rows on a phone and one row on a
  * wide screen. They are the same component the physical keyboard drives — the
@@ -19,6 +25,7 @@
 import { FunctionKeys, type FunctionKeyName } from 'videotex-ui';
 
 import type { DisplaySetting } from './display';
+import { LocaleSetting } from './LocaleSetting';
 import './terminal-keys.css';
 
 export interface TerminalKeysProps {
@@ -37,6 +44,7 @@ export function TerminalKeys({ onKey, display }: TerminalKeysProps) {
         shortcuts
         onKey={onKey}
       />
+      <LocaleSetting />
       <button
         type="button"
         className="app__setting"

@@ -20,6 +20,12 @@ setLocale('en');                      // the switcher's entry point
 `signal` or a component and that consumer re-runs when the language changes;
 call it once into a `const` at module scope and you have frozen the French.
 
+The switcher that calls `setLocale` is `src/ui/LocaleSetting.tsx`: one
+`.app__setting` button in the control block under the screen, beside the
+display-speed setting. It is chrome, deliberately *outside* the 40 × 25
+`Screen` — the frame is full, and a row spent on a switcher would be a row
+taken from every page in every locale — so its text is not folded either.
+
 ## Decisions
 
 - **One `createIntlCache()`** at module scope, passed into every `createIntl`.
