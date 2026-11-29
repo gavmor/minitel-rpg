@@ -317,6 +317,32 @@ describe('touch controls', () => {
     expect(ROW.FORM_FIELD_LIMIT).toBeLessThan(ROWS / 2);
   });
 
+  /**
+   * D1's fix is a line of page text telling the player that the keyboard's own
+   * return key is ENVOI (src/ui/pages.ts, KEYBOARD_HINT). This is the
+   * behaviour that line promises: the kit lets Enter through to FunctionKeys
+   * while a zone has the focus, so the form commits without the hidden button.
+   */
+  it('commits a form from the zone itself, as the page says it does', () => {
+    const t = mount();
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4417/);
+    t.key('correction');
+
+    const zone = screen.getByLabelText('Motif de la correction');
+    fireEvent.input(zone, { target: { value: 'DATE ERRONEE' } });
+    zone.focus();
+    // What a phone's "envoyer" key emits. The event has to reach the window
+    // listener from inside the input, which the kit allows only because the
+    // zone carries data-vtx-field.
+    expect(zone.hasAttribute('data-vtx-field')).toBe(true);
+    fireEvent.keyDown(zone, { key: 'Enter', bubbles: true });
+
+    expect(t.game.corrections.value).toHaveLength(1);
+    expect(t.game.page.value.id).toBe('CASE');
+    expect(t.status()).toContain('CORRECTION DEPOSEE');
+  });
+
   it('gives each zone the phone attributes', () => {
     const t = mount();
     t.choose(/bulletin des previsions/i);

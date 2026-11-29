@@ -24,11 +24,9 @@ import {
   type ActionResult,
   type Game,
   type PageRef,
-  type RefusalReason,
 } from './game';
 import { createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
-import { minutes } from './ui/format';
 import { MINITEL_KEY } from './ui/keys';
 import { TerminalKeys } from './ui/TerminalKeys';
 import {
@@ -43,16 +41,16 @@ import {
   screenModel,
   type ScreenModel,
 } from './ui/pages';
+import {
+  DONE,
+  INERT,
+  REFUSAL,
+  charged,
+  consulted,
+  issueClosed,
+  serviceRow,
+} from './ui/status';
 import { createUiState, type UiState } from './ui/state';
-
-/** What the service row prints when the Bureau refuses. */
-const REFUSAL: Readonly<Record<RefusalReason, string>> = {
-  UNITS: 'UNITES INSUFFISANTES',
-  NO_SUCH_CASE: 'REFERENCE INCONNUE',
-  CASE_CLOSED: 'DOSSIER CLOS',
-  EMPTY: 'SAISIE INCOMPLETE',
-  ALREADY_ANNULLED: 'PAGE DEJA ANNULEE',
-};
 
 /**
  * A Minitel draws at 1200 baud, which is the point of the thing. The speed is
@@ -93,7 +91,7 @@ export function App({ game, baud }: AppProps = {}) {
       say(REFUSAL[result.reason]);
       return false;
     }
-    say(`${done}  -${minutes(result.cost)}`);
+    say(charged(done, result.cost));
     return true;
   }
 
@@ -104,7 +102,7 @@ export function App({ game, baud }: AppProps = {}) {
       case 'MESSAGE': {
         const ok = report(
           g.sendMessage(ui.messageTo.value, ui.messageBody.value),
-          'MESSAGE DEPOSE',
+          DONE.MESSAGE,
         );
         if (ok) leaveForm();
         return;
@@ -113,14 +111,14 @@ export function App({ game, baud }: AppProps = {}) {
         if (!caseId) return;
         const ok = report(
           g.fileCorrection(caseId, ui.correctionBody.value),
-          'CORRECTION DEPOSEE',
+          DONE.CORRECTION,
         );
         if (ok) leaveForm();
         return;
       }
       case 'ANNULATION': {
         if (!caseId) return;
-        if (report(g.annul(caseId), 'PAGE ANNULEE')) leaveForm();
+        if (report(g.annul(caseId), DONE.ANNULATION)) leaveForm();
         return;
       }
       case 'INTERVENTION': {
@@ -131,7 +129,7 @@ export function App({ game, baud }: AppProps = {}) {
             ui.interventionName.value,
             ui.interventionCode.value,
           ),
-          'DEMANDE TRANSMISE',
+          DONE.INTERVENTION,
         );
         if (ok) leaveForm();
         return;
@@ -158,15 +156,13 @@ export function App({ game, baud }: AppProps = {}) {
         say('');
         return;
       case 'repeat':
-        say('PAGE REAFFICHEE');
+        say(INERT.REPEATED);
         return;
       case 'none':
         // press() also answers 'none' when an action was refused for lack of
         // units, which is the only refusal a key can run into.
         say(
-          g.units.value < COSTS.READ_CASE
-            ? REFUSAL.UNITS
-            : 'TOUCHE SANS EFFET',
+          g.units.value < COSTS.READ_CASE ? REFUSAL.UNITS : INERT.NO_EFFECT,
         );
         return;
       case 'page': {
@@ -177,9 +173,9 @@ export function App({ game, baud }: AppProps = {}) {
         }
         const what =
           outcome.page.id === 'CASE'
-            ? `${outcome.page.caseId} CONSULTE`
-            : 'GUIDE';
-        say(`${what}  -${minutes(spent)}`);
+            ? consulted(outcome.page.caseId ?? '')
+            : DONE.GUIDE;
+        say(charged(what, spent));
         return;
       }
     }
@@ -206,11 +202,7 @@ export function App({ game, baud }: AppProps = {}) {
         return;
       case 4: {
         const closed = g.resolveIssue();
-        say(
-          closed.playerNamed
-            ? `EDITION ${closed.issue} CLOSE. AVIS.`
-            : `EDITION ${closed.issue} CLOSE.`,
-        );
+        say(issueClosed(closed.issue, closed.playerNamed));
         return;
       }
       case 5:
@@ -254,11 +246,7 @@ export function App({ game, baud }: AppProps = {}) {
         className="app__screen"
         aria-label="3615 PRECOG"
       >
-        <StatusRow
-          left="3615 PRECOG"
-          message={ui.message.value}
-          right={minutes(m.units)}
-        />
+        <StatusRow {...serviceRow(ui.message.value, m.units)} />
         {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
       </Screen>
       <TerminalKeys onKey={onKey} display={display} />

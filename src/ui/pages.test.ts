@@ -9,7 +9,13 @@ import {
   type Game,
   type PageId,
 } from '../game';
-import { buildPage, bulletinItems, screenModel } from './pages';
+import {
+  KEYBOARD_HINT,
+  ROW,
+  buildPage,
+  bulletinItems,
+  screenModel,
+} from './pages';
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
 const newGame = () => createGame({ clock: AT(), rng: constantRng(0.999) });
@@ -188,6 +194,32 @@ describe('mailbox and forms', () => {
     expect(text).toContain('PC-4417');
     expect(text).not.toContain('MARCHAND, CLAUDE');
     expect(text).not.toContain('PL. 75015-C');
+  });
+
+  /**
+   * The phone keyboard covers the on-screen ENVOI key at every viewport QA
+   * measured, and in landscape it covers everything below about row 9 of the
+   * screen too. So the line that names the way out has to sit with the zones,
+   * in the band that survives — and only forms with a zone need it, since no
+   * keyboard opens on ANNULATION.
+   */
+  it('tells the player the keyboard key that is ENVOI, next to the zones', () => {
+    const game = newGame();
+    const WITH_ZONES: PageId[] = ['MESSAGE', 'CORRECTION', 'INTERVENTION'];
+
+    for (const id of WITH_ZONES) {
+      game.page.value = { id, caseId: 'PC-4417' };
+      const lines = linesOf(game);
+      const row = lines.findIndex((line) => line.includes(KEYBOARD_HINT));
+      expect(row, id).toBeGreaterThan(0);
+      expect(row, `${id}: the hint is below the fold in landscape`).toBeLessThanOrEqual(
+        ROW.FORM_FIELD_LIMIT + 1,
+      );
+    }
+
+    // ANNULATION opens no keyboard: it has no zone to focus.
+    game.page.value = { id: 'ANNULATION', caseId: 'PC-4417' };
+    expect(textOf(game)).not.toContain(KEYBOARD_HINT);
   });
 });
 

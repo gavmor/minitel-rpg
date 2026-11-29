@@ -24,8 +24,16 @@ body {
 #app {
   --app-pad: 0.75rem;
   --app-gap: 0.75rem;
-  /* Height the key area gets below the screen in portrait. */
-  --app-keys-reserve: 9rem;
+  /*
+   * Height the key area gets below the screen in portrait. It must be at
+   * least what src/ui/TerminalKeys.tsx actually measures, or `#app` grows
+   * past the box the screen was fitted into: two 44 px key rows + an 8 px
+   * grid gap + a 0.5 rem column gap + the 44 px setting button = 148 px.
+   * At 9rem (144 px) the document overflowed by 4 px wherever the screen was
+   * height-bound rather than width-bound, i.e. below ~450 px of layout
+   * height (QA t_ea95c9aa, D4: `#app` measured 403.9 px in a 400 px box).
+   */
+  --app-keys-reserve: 9.25rem;
   /* Width the key area gets beside the screen in landscape. */
   --app-keys-column: 11.5rem;
 

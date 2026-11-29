@@ -270,3 +270,80 @@ goes. Every key measured ≥ 44 px tall and no label clipped at any of these siz
 **Not verified here:** the safe-area insets themselves. Chromium's emulation reports
 `env(safe-area-inset-*)` as 0, so the `max(pad, inset)` padding was exercised only on its
 fallback path. It needs a notched device (or an iOS simulator) to confirm.
+
+## 8. The soft keyboard, and why the viewport meta was left alone
+
+QA's touch-only playthrough (card `t_ea95c9aa`) found that a soft keyboard covers the
+on-screen key row — **ENVOI included** — at every phone viewport: all eight keys at
+375 × 812, four at 412 × 915, six at 812 × 375. The input zones stay clear, so §7's
+top-third form placement holds; what the player loses is the button that submits.
+
+Three fixes were on the table. What was measured, and what was taken:
+
+**Taken: say so on the page.** The zones already carry `enterKeyHint="send"`
+(`src/ui/Field.tsx`), and the kit passes `Enter` through to `FunctionKeys` while a zone has
+the focus — so the keyboard's own return key *is* ENVOI, and QA verified it commits at all
+three viewports. Nothing said so. `src/ui/pages.ts` now prints
+`ENVOI = TOUCHE ENTREE DU CLAVIER` directly under the zones of the three forms that open a
+keyboard. It goes there rather than on the hint row at the bottom because row 24 is itself
+behind the keyboard at 375 × 812, and in landscape the keyboard covers everything below
+about row 9. Measured with `harness/probe.mjs`, keyboard geometry as above: the line lands
+at row 5 / 6 / 7 depending on the form, y = 87–313, visible at all three viewports, and
+`Enter` on the focused zone files the correction.
+
+**Rejected: `interactive-widget=resizes-content` on the viewport meta.** It is the platform
+answer and it works in portrait — at 375 × 812 with a 365 px keyboard the layout viewport
+becomes 447 px, and the fit arithmetic still resolves there: screen 367 × 278.7, control
+block 148 px, 25 rows, 44 px keys, no overflow (once §9 below is fixed; before it, 4 px).
+It fails in landscape. Driving the same probe at 812 × 150 — what an 812 × 375 phone would
+have left under a 225 px keyboard — measures a **608 × 141.7 screen** (`--vtx-px` collapses
+to `141.7 / 274 ≈ 0.52`, a ~7 px glyph) under a **253.2 px control block in a 150 px box**,
+for **111 px of document overflow**. The keys come back only by scrolling a screen that is
+no longer readable. `interactive-widget` is a meta attribute, not media-queryable, so it
+cannot be scoped to portrait without scripting the meta tag on orientation change. Today's
+`resizes-visual` at least leaves the zone and the top rows legible while typing. Worth
+revisiting if the landscape layout ever stops needing the key column.
+
+**Rejected for now: floating the ENVOI/ANNULATION pair above the keyboard.** It is the only
+option that puts the real button back in reach at all three viewports, but it needs
+`window.visualViewport` geometry (under `resizes-visual`, `position: fixed` is laid out
+against the *layout* viewport and hides behind the keyboard just the same). That is
+app-side script whose whole behaviour is invisible to Chromium's emulation — no headless
+run can open a real keyboard — so it would ship unverified. The hint is verifiable today;
+this is the upgrade if a physical device says the hint is not enough.
+
+## 9. A 4 px overflow, and the arithmetic behind it
+
+QA also measured `#app` at 403.9 px inside a 400 px box — a 4 px document overflow at any
+layout viewport under ~450 px tall, where the screen is height-bound rather than
+width-bound and has no slack to absorb it. The cause is `--app-keys-reserve`, the height
+the fit arithmetic subtracts for the key area: it was `9rem` (144 px) while the control
+block actually measures **148 px** — two 44 px key rows, an 8 px grid gap, a 0.5 rem column
+gap and the 44 px setting button. `9.25rem` makes it exact. Measured before and after with
+`harness/probe.mjs short` at 375 × {400, 447, 450, 503, 560}: overflow 4 → 0 at every
+height, 25 rows and 44 px keys unchanged.
+
+Only reachable today through a very short landscape viewport — but it is load-bearing for
+§8's rejected `resizes-content`, which would have put every portrait phone into exactly
+this regime the moment the keyboard opened.
+
+## 10. The service row's 40 columns
+
+Not a layout defect — grid text, viewport-independent — but it came out of the same pass
+(`t_ea95c9aa`, D2) and it destroyed the balance. The kit's `statusRegion` draws `left`,
+a centred `message` and `right` on row 0; when the three do not fit, the message wins and
+runs over `right`. With `left = "3615 PRECOG"` the message had 19 columns, and
+`CORRECTION DEPOSEE  -6 MN` is 25, so the row rendered
+
+```
+ 3615 PRECOG CORRECTION DEPOSEE  -6 MNN        ← the 22 MN balance, as a stray N
+```
+
+`src/ui/status.ts` now drops the service name for as long as there is a message — row 0 is
+the service's own status line, showing its name when it has nothing to say and the message
+when it does — which buys 13 columns and leaves every string in the game at least 7 to
+spare. It then clamps to the remaining width anyway, as a backstop. The vocabulary of the
+row moved into that one module so the whole set can be enumerated; `src/ui/status.test.ts`
+composes each string through the kit's own `statusRegion`, at balances from 0 to 999, and
+reads the row back cell by cell to assert the balance survives and the clamp never fires.
+
