@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitest/config';
+import preact from '@preact/preset-vite';
+
+// videotex-ui is a React kit (peer deps react >= 18). We run it under preact/compat:
+// every `react` / `react-dom` import inside the published dist resolves to Preact's
+// compatibility layer, so there is no React in the bundle.
+export default defineConfig({
+  plugins: [preact()],
+  resolve: {
+    alias: {
+      react: 'preact/compat',
+      'react-dom': 'preact/compat',
+      'react-dom/test-utils': 'preact/test-utils',
+      'react/jsx-runtime': 'preact/jsx-runtime',
+      'react/jsx-dev-runtime': 'preact/jsx-dev-runtime',
+    },
+  },
+  // npm auto-installs videotex-ui's react/react-dom peers. Under Vitest the kit would
+  // otherwise be externalized and loaded by Node, resolving those real React copies and
+  // bypassing the aliases above. Inlining it puts it back through Vite's resolver.
+  ssr: { noExternal: ['videotex-ui'] },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    server: { deps: { inline: ['videotex-ui'] } },
+  },
+});
