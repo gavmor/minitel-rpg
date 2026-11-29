@@ -20,7 +20,15 @@ import type {
 } from '../game';
 import { STATUS_LABEL, fit, pad, wrap } from './format';
 
-/** Rows and columns shared by the page text and the overlaid components. */
+/**
+ * Rows and columns shared by the page text and the overlaid components.
+ *
+ * Every form's input rows stay in the top third of the page (row <= 8 of 25):
+ * a phone keyboard covers roughly the bottom half of the viewport, the screen
+ * is one fixed block that does not scroll, and a zone below the fold is typed
+ * blind. The explanation, the tariff and the public-trace warning go under the
+ * zones, where the keyboard may hide them without costing anything.
+ */
 export const ROW = {
   HEADER: 1,
   SOMMAIRE_TITLE: 4,
@@ -29,11 +37,13 @@ export const ROW = {
   BULLETIN_SPACING: 3,
   CASE_MENU: 21,
   MAILBOX_MENU: 21,
-  MESSAGE_TO: 5,
-  MESSAGE_BODY: 8,
-  CORRECTION_FIELD: 9,
-  INTERVENTION_NAME: 10,
-  INTERVENTION_CODE: 13,
+  MESSAGE_TO: 3,
+  MESSAGE_BODY: 5,
+  CORRECTION_FIELD: 4,
+  INTERVENTION_NAME: 4,
+  INTERVENTION_CODE: 6,
+  /** Highest row a form zone may use. See the note above. */
+  FORM_FIELD_LIMIT: 8,
   RULE: 23,
   HINT: 24,
 } as const;
@@ -310,17 +320,18 @@ function mailbox(m: ScreenModel, b: PageBuilder): Page {
 
 function messageForm(m: ScreenModel, b: PageBuilder): Page {
   header(b, 'DEPOT DE MESSAGE', `${m.units} MN`);
-  b.moveTo(3, COL.TEXT).print('LE MESSAGE EST DEPOSE SOUS VOTRE NOM.', {
-    fg: 'cyan',
-  });
+  // Rows MESSAGE_TO and MESSAGE_BODY carry the InputField components: first
+  // on the page, so the phone keyboard cannot cover what is being typed.
   b.moveTo(ROW.MESSAGE_TO, COL.TEXT).print('DESTINATAIRE:');
   b.moveTo(ROW.MESSAGE_BODY - 1, COL.TEXT).print('TEXTE:');
-  // Rows MESSAGE_TO and MESSAGE_BODY carry the InputField components.
-  b.moveTo(11, COL.TEXT).print('COUT: 1 MN', { fg: 'yellow' });
-  b.moveTo(13, COL.TEXT).print('LE DEPOT EST PORTE AU JOURNAL:', {
+  b.moveTo(7, COL.TEXT).print('LE MESSAGE EST DEPOSE SOUS VOTRE NOM.', {
+    fg: 'cyan',
+  });
+  b.moveTo(9, COL.TEXT).print('COUT: 1 MN', { fg: 'yellow' });
+  b.moveTo(11, COL.TEXT).print('LE DEPOT EST PORTE AU JOURNAL:', {
     fg: 'magenta',
   });
-  b.moveTo(14, COL.TEXT).print(
+  b.moveTo(12, COL.TEXT).print(
     fit(`MESSAGE DEPOSE PAR ${m.playerName}.`, COLS - 2),
     { fg: 'magenta' },
   );
@@ -332,9 +343,10 @@ function correctionForm(m: ScreenModel, b: PageBuilder): Page {
   const c = m.currentCase;
   if (!c) return unknownCase(b, 'CORRECTION DE PAGE');
   header(b, 'CORRECTION DE PAGE', c.id);
-  caseSummary(b, c, 3);
-  b.moveTo(8, COL.TEXT).print('MOTIF DE LA CORRECTION:');
-  // Row CORRECTION_FIELD carries the InputField component.
+  // Row CORRECTION_FIELD carries the InputField component, above the summary
+  // of the dossier so the phone keyboard cannot cover it.
+  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print('MOTIF DE LA CORRECTION:');
+  caseSummary(b, c, 6);
   b.moveTo(11, COL.TEXT).print('UNE CORRECTION EST PUBLIEE: LA PAGE', {
     fg: 'magenta',
   });
@@ -369,19 +381,20 @@ function interventionForm(m: ScreenModel, b: PageBuilder): Page {
   const c = m.currentCase;
   if (!c) return unknownCase(b, 'DEMANDE D INTERVENTION');
   header(b, 'DEMANDE D INTERVENTION', c.id);
-  b.moveTo(3, COL.TEXT).print(`REF.: ${c.id}`, { fg: 'yellow' });
-  b.moveTo(5, COL.TEXT).print('LE BUREAU N ACCEPTE QUE LES DEMANDES', {
-    fg: 'cyan',
-  });
-  b.moveTo(6, COL.TEXT).print('DONT LE NOM DU SUJET ET LE CODE DE', {
-    fg: 'cyan',
-  });
-  b.moveTo(7, COL.TEXT).print('LIEU CONCORDENT AVEC LA PAGE.', { fg: 'cyan' });
+  // Rows INTERVENTION_NAME and INTERVENTION_CODE carry the InputFields, at the
+  // top of the page so the phone keyboard cannot cover either zone.
   b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print('NOM DU SUJET:');
   b.moveTo(ROW.INTERVENTION_CODE - 1, COL.TEXT).print('CODE DE LIEU:');
-  // Rows INTERVENTION_NAME and INTERVENTION_CODE carry the InputFields.
-  b.moveTo(16, COL.TEXT).print('COUT: 3 MN', { fg: 'yellow' });
-  b.moveTo(18, COL.TEXT).print('LA DEMANDE EST PORTEE AU JOURNAL.', {
+  b.moveTo(8, COL.TEXT).print(`REF.: ${c.id}`, { fg: 'yellow' });
+  b.moveTo(10, COL.TEXT).print('LE BUREAU N ACCEPTE QUE LES DEMANDES', {
+    fg: 'cyan',
+  });
+  b.moveTo(11, COL.TEXT).print('DONT LE NOM DU SUJET ET LE CODE DE', {
+    fg: 'cyan',
+  });
+  b.moveTo(12, COL.TEXT).print('LIEU CONCORDENT AVEC LA PAGE.', { fg: 'cyan' });
+  b.moveTo(14, COL.TEXT).print('COUT: 3 MN', { fg: 'yellow' });
+  b.moveTo(16, COL.TEXT).print('LA DEMANDE EST PORTEE AU JOURNAL.', {
     fg: 'magenta',
   });
   hint(b, 'ENVOI=TRANSMETTRE  ANNULATION=RENONCER');

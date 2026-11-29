@@ -1,0 +1,122 @@
+/*
+ * Touch controls — the on-screen function keys, the settings row, and the
+ * phone affordances of the kit's input zones.
+ *
+ * Imported by src/ui/TerminalKeys.tsx, not by src/app.css, so that the layout
+ * work (viewport, dvh, safe areas, orientation) and this component keep
+ * separate files. The contract between them is the class names:
+ *
+ *   .app__controls  the control block — the layout positions THIS
+ *   .app__keys      the kit's FunctionKeys row inside it
+ *   .app__setting   one setting button
+ *
+ * Nothing here positions the block or touches the screen's scale.
+ */
+
+.app__controls {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 34rem;
+}
+
+/*
+ * The kit's own `.vtx-key` is already 44 px tall — Apple's HIG minimum — but
+ * `.vtx-keys-compact .vtx-key` lowers it to 40 px to pack a desktop row. We
+ * want the compact layout's wrapping and the faithful layout's height, so the
+ * 44 px goes back.
+ *
+ * `compact` wraps as a flex row, which at 390 px broke the eight keys over
+ * three ragged rows (ENVOI alone on the last). A grid of equal tracks is the
+ * Minitel 1B arrangement anyway, and `auto-fit` keeps the eight keys to two
+ * rows at every width: four tracks on a phone, five or six on a wide screen.
+ *
+ * The track floor and the label size are set together, because the longest
+ * labels (REPETITION, ANNULATION, CORRECTION) must fit a track or they are
+ * cut: 12 px labels need about 100 px, 10 px labels about 76 px.
+ */
+.app__keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+  gap: 8px;
+  justify-content: center;
+}
+
+.app__keys .vtx-key {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0.3em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* No 300 ms double-tap-to-zoom wait on a tap. */
+  touch-action: manipulation;
+}
+
+/*
+ * Phones and small landscape windows: the kit's own small-key numbers (10 px,
+ * tighter tracking) on a narrower track, which fits four keys across at
+ * 360 px. The kit's matching rule stops at 420 px and only covers its
+ * `faithful` layout, so 428-430 px phones need this one. The 44 px tap target
+ * is untouched — only the lettering shrinks.
+ */
+@media (width < 36rem) {
+  .app__keys {
+    grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  }
+
+  .app__keys .vtx-key {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+}
+
+.app__setting {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.6em 1em;
+  border: 1px solid #111214;
+  border-radius: 6px;
+  background: #1b1c1f;
+  color: #ece8dc;
+  font: 600 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app__setting:focus-visible {
+  outline: 2px solid #ffd400;
+  outline-offset: 2px;
+}
+
+.app__setting[aria-pressed='true'] {
+  background: #2f5d3a;
+}
+
+.app__setting-value {
+  color: #ffd400;
+}
+
+/*
+ * iOS Safari zooms the whole page when a focused input's font-size is under
+ * 16 px. On a Screen the kit's input is a transparent overlay
+ * (`.vtx-layer .vtx-field-input { opacity: 0 }`) that inherits the grid font —
+ * 13.5 px at one CSS pixel per dot — so raising it changes nothing visible and
+ * only stops the zoom; the characters the player sees are grid cells drawn by
+ * the kit, not this input's text.
+ *
+ * One class is enough to win: the kit sets the font through
+ * `.vtx-layer :where(button, input) { font: inherit }`, and `:where()` has no
+ * specificity.
+ */
+.vtx-field-input {
+  font-size: 16px;
+}

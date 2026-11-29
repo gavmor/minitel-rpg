@@ -11,8 +11,6 @@
 import { computed } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import {
-  FunctionKeys,
-  InputField,
   Menu,
   Screen,
   StatusRow,
@@ -28,8 +26,11 @@ import {
   type PageRef,
   type RefusalReason,
 } from './game';
+import { createDisplaySetting } from './ui/display';
+import { Field } from './ui/Field';
 import { minutes } from './ui/format';
 import { MINITEL_KEY } from './ui/keys';
+import { TerminalKeys } from './ui/TerminalKeys';
 import {
   COL,
   MAILBOX_ITEMS,
@@ -54,36 +55,33 @@ const REFUSAL: Readonly<Record<RefusalReason, string>> = {
 };
 
 /**
- * A Minitel draws at 1200 baud, which is the point of the thing. `?baud=4800`
- * or `?baud=off` makes a play-through quick to check without touching the code.
+ * A Minitel draws at 1200 baud, which is the point of the thing. The speed is
+ * a persisted setting (src/ui/display.ts); `?baud=4800` or `?baud=off`
+ * overrides it for one visit without touching the setting or the code.
  */
-export function baudFromLocation(search: string): number | false {
-  const value = new URLSearchParams(search).get('baud');
-  if (value === null) return 1200;
-  if (value === 'off' || value === '0') return false;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1200;
-}
-
-function defaultBaud(): number | false {
-  return typeof window === 'undefined'
-    ? 1200
-    : baudFromLocation(window.location.search);
-}
+export { baudFromLocation } from './ui/display';
 
 export interface AppProps {
   /** Defaults to the singleton; tests pass an isolated `createGame()`. */
   game?: Game;
+  /** Overrides the display setting; tests pass `false` to skip the reveal. */
   baud?: number | false;
 }
 
 export function App({ game, baud }: AppProps = {}) {
   const g = game ?? defaultGame;
   const ui = useMemo(() => createUiState(), [g]);
+  const display = useMemo(
+    () =>
+      createDisplaySetting(
+        typeof window === 'undefined' ? '' : window.location.search,
+      ),
+    [],
+  );
   const model = useMemo(() => computed(() => screenModel(g)), [g]);
   const page = useMemo(() => computed(() => buildPage(model.value)), [model]);
   const revealKey = useMemo(() => computed(() => revealKeyOf(g)), [g]);
-  const rate = baud ?? defaultBaud();
+  const rate = baud ?? display.baud.value;
 
   const m = model.value;
   const say = (text: string) => {
@@ -263,7 +261,7 @@ export function App({ game, baud }: AppProps = {}) {
         />
         {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
       </Screen>
-      <FunctionKeys labels="fr" shortcuts onKey={onKey} />
+      <TerminalKeys onKey={onKey} display={display} />
     </>
   );
 }
@@ -335,7 +333,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'MESSAGE':
       return (
         <>
-          <InputField
+          <Field
             label="Destinataire"
             size={20}
             row={ROW.MESSAGE_TO}
@@ -344,7 +342,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             onChange={(v) => (ui.messageTo.value = v)}
             autoFocus
           />
-          <InputField
+          <Field
             label="Texte du message"
             size={38}
             row={ROW.MESSAGE_BODY}
@@ -357,7 +355,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
 
     case 'CORRECTION':
       return (
-        <InputField
+        <Field
           label="Motif de la correction"
           size={38}
           row={ROW.CORRECTION_FIELD}
@@ -371,7 +369,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'INTERVENTION':
       return (
         <>
-          <InputField
+          <Field
             label="Nom du sujet"
             size={30}
             row={ROW.INTERVENTION_NAME}
@@ -380,7 +378,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             onChange={(v) => (ui.interventionName.value = v)}
             autoFocus
           />
-          <InputField
+          <Field
             label="Code de lieu"
             size={14}
             row={ROW.INTERVENTION_CODE}
