@@ -120,7 +120,7 @@ body {
    * stay just as long. Same declarations as the kit's rule, so it is a no-op
    * wherever that one already fires, and harmless under `layout="compact"`.
    */
-  #app > .vtx-keys .vtx-key {
+  #app .vtx-key {
     padding-inline: 0.3em;
     font-size: 10px;
     letter-spacing: 0.02em;
@@ -151,24 +151,33 @@ body {
   }
 
   /*
-   * FunctionKeys' own root, so this holds for either kit layout: `faithful` is
-   * an inline-grid of four 9em tracks (re-tracked here to two), `compact` is a
-   * wrapping flex row (re-wrapped here into columns). The smaller key type is
-   * the kit's own narrow-screen size — its `width <= 420px` rule does not fire
-   * when the phone is turned sideways, but the labels are just as long.
+   * The key area is "whatever #app's other child is", so this still places the
+   * keys if the key task wraps FunctionKeys in a component of its own. The
+   * re-layout below is keyed on the kit's container class instead, since it is
+   * undoing specifically what that container does: `faithful` is an inline-grid
+   * of four 9em tracks (re-tracked here to two) and `compact` is a wrapping flex
+   * row (re-wrapped here into columns). A custom key container is expected to
+   * handle its own narrow-column arrangement.
    */
-  #app > .vtx-keys {
+  #app > :not(.app__screen) {
     box-sizing: border-box;
     flex: 0 0 var(--app-keys-column);
     width: var(--app-keys-column);
     align-self: center;
+  }
+
+  #app .vtx-keys {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     flex-direction: column;
     flex-wrap: wrap;
     align-content: center;
   }
 
-  #app > .vtx-keys .vtx-key {
+  /*
+   * The kit's own narrow-screen key type: its `width <= 420px` rule does not
+   * fire when the phone is turned sideways, but the labels are just as long.
+   */
+  #app .vtx-key {
     padding-inline: 0.3em;
     font-size: 10px;
     letter-spacing: 0.02em;
