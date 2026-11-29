@@ -5,6 +5,10 @@ import preact from '@preact/preset-vite';
 // every `react` / `react-dom` import inside the published dist resolves to Preact's
 // compatibility layer, so there is no React in the bundle.
 export default defineConfig({
+  // Published at https://www.gavmor.com/minitel-rpg/ (GitHub Pages, gh-pages
+  // branch), so the built index.html has to reference its assets under that
+  // prefix; with the default base they would be absolute /assets/... and 404.
+  base: '/minitel-rpg/',
   plugins: [preact()],
   resolve: {
     alias: {
