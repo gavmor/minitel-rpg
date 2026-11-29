@@ -1,0 +1,21 @@
+{
+  "service.title": "3615 PRÉCOG",
+  "service.subtitle": "Bureau de prévision des délits",
+  "service.notice": "Toute consultation est portée au journal, visible par tous les abonnés.",
+  "menu.bulletin": "Bulletin des prévisions",
+  "menu.journal": "Journal d’accès",
+  "menu.mailbox": "Boîte aux lettres",
+  "menu.close": "Clore l’édition en cours",
+  "bulletin.title": "Bulletin des prévisions",
+  "bulletin.empty": "Aucune prévision publiée.",
+  "bulletin.count": "{count, plural, =0 {Aucune prévision} one {# prévision} other {# prévisions}} au bulletin",
+  "journal.title": "Journal d’accès",
+  "journal.subtitle": "Registre public des consultations",
+  "journal.empty": "Aucune ligne pour ce numéro.",
+  "mailbox.title": "Boîte aux lettres",
+  "mailbox.empty": "Aucun message déposé.",
+  "mailbox.quoted": "Le bureau a noté : « {subject} »",
+  "session.minutes": "{count, plural, one {# minute} other {# minutes}} de connexion",
+  "error.title": "ERREUR",
+  "error.unknownRef": "Référence inconnue."
+}

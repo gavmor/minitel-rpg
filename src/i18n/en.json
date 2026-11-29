@@ -1,0 +1,21 @@
+{
+  "service.title": "3615 PRECOG",
+  "service.subtitle": "Bureau of Offence Prediction",
+  "service.notice": "Every consultation is entered in the log, visible to all subscribers.",
+  "menu.bulletin": "Prediction bulletin",
+  "menu.journal": "Access log",
+  "menu.mailbox": "Mailbox",
+  "menu.close": "Close the current edition",
+  "bulletin.title": "Prediction bulletin",
+  "bulletin.empty": "No prediction published.",
+  "bulletin.count": "{count, plural, =0 {No prediction} one {# prediction} other {# predictions}} on the bulletin",
+  "journal.title": "Access log",
+  "journal.subtitle": "Public register of consultations",
+  "journal.empty": "No entry for this number.",
+  "mailbox.title": "Mailbox",
+  "mailbox.empty": "No message filed.",
+  "mailbox.quoted": "The bureau noted: “{subject}”",
+  "session.minutes": "{count, plural, one {# minute} other {# minutes}} connected",
+  "error.title": "ERROR",
+  "error.unknownRef": "Unknown reference."
+}

@@ -7,16 +7,19 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n:verify": "formatjs verify \"src/i18n/*.json\" --source-locale fr --missing-keys --extra-keys"
   },
   "dependencies": {
     "@fontsource/vt323": "^5.3.0",
+    "@formatjs/intl": "^6.2.1",
     "@preact/signals": "^2.4.0",
     "@preact/signals-core": "^1.12.1",
     "preact": "^10.29.0",
     "videotex-ui": "^0.1.0"
   },
   "devDependencies": {
+    "@formatjs/cli": "^6.23.1",
     "@preact/preset-vite": "^2.10.2",
     "@testing-library/preact": "^3.2.4",
     "jsdom": "^31.0.1",
