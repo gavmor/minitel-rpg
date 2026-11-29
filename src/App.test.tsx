@@ -6,6 +6,7 @@ import { App, baudFromLocation } from './App';
 import { constantRng, createGame, steppingClock, type Game } from './game';
 import { SKIP_REVEAL_KEY, createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
+import { fold } from './ui/format';
 import { ROW, TOUCH, TOUCH_ROWS } from './ui/pages';
 import { TerminalKeys } from './ui/TerminalKeys';
 
@@ -510,5 +511,62 @@ describe('touch controls', () => {
     a.readCase('PC-4417');
     expect(a.units.value).toBe(28);
     expect(b.units.value).toBe(30);
+  });
+});
+
+/**
+ * The teleprinter's upper-case unaccented ASCII is the voice of the *page*.
+ * Everything written for a person rather than for the screen — the title of
+ * the document, the ARIA labels a screen reader announces, the message on the
+ * status row — stays as the catalog wrote it. `src/ui/format.ts` therefore
+ * folds inside `FoldingPageBuilder` only, and these are the tests that say so.
+ */
+describe('the Bureau voice stops at the page body', () => {
+  it('folds the page and leaves the document title alone', () => {
+    const title = 'Bureau de prévision des délits';
+    document.title = title;
+
+    const t = mount();
+    expect(t.text()).toContain('BUREAU DE PREVISION DES DELITS');
+    expect(document.title).toBe(title);
+
+    // Drawing more pages does not change it either.
+    t.choose(/bulletin des previsions/i);
+    t.key('index');
+    expect(document.title).toBe(title);
+  });
+
+  it('leaves ARIA labels in the case the catalog wrote them in', () => {
+    const t = mount();
+    const labelled = () =>
+      Array.from(t.container.querySelectorAll('[aria-label]')).map(
+        (el) => el.getAttribute('aria-label') ?? '',
+      );
+
+    // The index names itself 'Sommaire' for a screen reader; the bulletin
+    // under it prints SOMMAIRE=INDEX: same word, two voices.
+    expect(labelled()).toContain('Sommaire');
+
+    t.choose(/bulletin des previsions/i);
+    // The same words, in two voices: the header is printed on the page, the
+    // label is announced to a screen reader.
+    expect(labelled()).toContain('Bulletin des previsions');
+    expect(t.text()).toContain('BULLETIN DES PREVISIONS');
+
+    // None of the mixed-case labels has been through fold().
+    const mixed = labelled().filter((label) => /[a-z]/.test(label));
+    expect(mixed.length).toBeGreaterThan(0);
+    for (const label of mixed) expect(label).not.toBe(fold(label));
+  });
+
+  it('leaves the labels of the form zones unfolded', () => {
+    const t = mount();
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4418/);
+    t.key('correction');
+
+    // getByLabelText is exact: the zone is still labelled in sentence case.
+    expect(screen.getByLabelText('Motif de la correction')).toBeTruthy();
+    expect(t.text()).toContain('MOTIF DE LA CORRECTION:');
   });
 });
