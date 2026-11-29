@@ -1,6 +1,6 @@
 # Premise (possibility, not committed): Ubik half-life network
 
-Status: candidate. Filed on request; nothing decided.
+Status: shelved by Gavin (moved on from Ubik). Kept for reference.
 
 ## Setting
 Ubik's half-life moratorium reached only through Minitel service numbers (3615 RUNCITER, 3615 MORATORIUM, 3615 UBIK). No world outside the terminal.
