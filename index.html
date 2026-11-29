@@ -2,10 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      viewport-fit=cover lets the page paint under a notch and the home
+      indicator, which is what makes env(safe-area-inset-*) in src/app.css
+      report anything but 0. No user-scalable=no: a 40-column page is small
+      type, and pinch-zoom is the reader's escape hatch.
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <title>Minitel RPG</title>
-    <script type="module" crossorigin src="/minitel-rpg/assets/index-ms2iw4yI.js"></script>
-    <link rel="stylesheet" crossorigin href="/minitel-rpg/assets/index-Ci3e5Zh-.css">
+    <script type="module" crossorigin src="/minitel-rpg/assets/index-B1wVn9Ai.js"></script>
+    <link rel="stylesheet" crossorigin href="/minitel-rpg/assets/index-BMvQr3LX.css">
   </head>
   <body>
     <div id="app"></div>
