@@ -644,7 +644,7 @@ describe('3-layer onboarding playthrough in the DOM', () => {
 
   it('allows skipping onboarding directly to LIVE mode from Sommaire', () => {
     const t = mount({ mode: { kind: 'INBOX_CHECK' } });
-    t.choose(/passer la prise de poste/i);
+    t.choose(/acces direct au service/i);
     expect(t.game.mode.value).toEqual({ kind: 'LIVE' });
     expect(screen.getAllByRole('button')).toHaveLength(7);
     expect(t.text()).toContain('N.1');
