@@ -3,9 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@11.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:types && vite build",
+    "build": "pnpm run check:types && vite build",
     "check:types": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",

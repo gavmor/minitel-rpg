@@ -30,9 +30,9 @@
  * `9 999` the row was measured at, and `src/ui/format.ts` never gets the
  * U+202F it is there to fold.
  *
- * `npm run i18n:verify` (`@formatjs/cli`, `--structural-equality`) covers the
+ * `pnpm run i18n:verify` (`@formatjs/cli`, `--structural-equality`) covers the
  * same ground from the command line and is kept for translators, but it is not
- * part of `npm test`; this is, which is why the gate lives here.
+ * part of `pnpm test`; this is, which is why the gate lives here.
  */
 import {
   TYPE,

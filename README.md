@@ -8,18 +8,18 @@ Source texts: Philip K. Dick (Calibre library, `~/cubby/lib-of-al`). See `docs/p
 ## Install
 
 ```sh
-npm install        # also runs `lefthook install` via `prepare`
+pnpm install       # also runs `lefthook install` via `prepare`
 ```
 
 That second half matters. There is no CI on this repository, so the commit
 hook is the only thing standing between a translated catalog and a row that
 falls off the 40-column screen. If you cloned before the hook existed, or you
-ever see commits going through without it, run `npx lefthook install` once.
+ever see commits going through without it, run `pnpm exec lefthook install` once.
 
 Staging a locale catalog, `src/i18n/schema.ts`, `src/game/content.ts` or
-`src/ui/format.ts` makes `git commit` run `npm run i18n:verify` (key parity
-and ICU), `npm run check:types` (every id has a constraint in the manifest)
-and `npm run check:i18n` (fold, width, line budget) — about 2.5 s. Every other
+`src/ui/format.ts` makes `git commit` run `pnpm run i18n:verify` (key parity
+and ICU), `pnpm run check:types` (every id has a constraint in the manifest)
+and `pnpm run check:i18n` (fold, width, line budget) — about 2.5 s. Every other
 commit skips the hook in about 20 ms. `lefthook.yml` says why.
 
 Note for non-Linux machines: `@formatjs/cli` and `lefthook` both ship native
@@ -33,7 +33,7 @@ precedence is `?lang=` > localStorage (the switcher) > `fr`.
 
 The English catalog (`src/i18n/en.json`) is an UNREVIEWED FIRST DRAFT. It keeps
 the Bureau's terse voice but has not been tightened by a human. Read it on the
-rendered 40x25 screens (`npm run dev`) before any deploy.
+rendered 40x25 screens (`pnpm run dev`) before any deploy.
 
 ## Status
 

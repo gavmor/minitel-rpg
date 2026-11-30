@@ -392,7 +392,7 @@ describe('the composed 40 x 25 frame', () => {
 
   it('states that budget where the width gate can read it', () => {
     // The manifest, `App` and the kit have to agree on one number, or a
-    // translation passes `npm run check:i18n` and comes out half-drawn.
+    // translation passes `pnpm run check:i18n` and comes out half-drawn.
     expect(TITLE_WIDTH).toBe(19);
     expect(WIDTH.TITLE_BANNER).toBe(TITLE_WIDTH);
     expect(resolveConstraint('title.service').maxCols).toBe(TITLE_WIDTH);
