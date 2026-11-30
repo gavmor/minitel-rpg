@@ -30,7 +30,11 @@ describe('readCase', () => {
       timestamp: '09/03 21:00',
       issue: 1,
     });
-    expect(game.page.value).toEqual({ id: 'CASE', caseId: 'PC-4417', index: 0 });
+    expect(game.page.value).toEqual({
+      id: 'CASE',
+      caseId: 'PC-4417',
+      index: 0,
+    });
   });
 
   it('charges and logs again on every re-read', () => {
@@ -74,7 +78,10 @@ describe('fileCorrection', () => {
   it('costs more than a read, is published on the page, and is logged', () => {
     const game = newGame();
 
-    const result = game.fileCorrection('PC-4418', 'LES LECTURES NE CONCORDENT PAS.');
+    const result = game.fileCorrection(
+      'PC-4418',
+      'LES LECTURES NE CONCORDENT PAS.',
+    );
 
     expect(result.ok).toBe(true);
     expect(COSTS.CORRECTION).toBeGreaterThan(COSTS.READ_CASE);
@@ -91,7 +98,7 @@ describe('fileCorrection', () => {
     const amended = game.getCase('PC-4418')!;
     expect(amended.version).toBe(4);
     expect(amended.amendments.at(-1)).toEqual({
-      id: 'amendment.correction',
+      id: 'content.amendment.correction',
       values: { version: 4, actor: 'DURAND' },
     });
 
@@ -139,7 +146,10 @@ describe('sendMessage', () => {
   it('drops a message in the mailbox and leaves a log entry', () => {
     const game = newGame();
 
-    const result = game.sendMessage('vermeil', 'VOTRE PAGE A CHANGE DEUX FOIS.');
+    const result = game.sendMessage(
+      'vermeil',
+      'VOTRE PAGE A CHANGE DEUX FOIS.',
+    );
 
     expect(result.ok).toBe(true);
     expect(game.units.value).toBe(STARTING_UNITS - COSTS.MESSAGE);
@@ -172,7 +182,11 @@ describe('requestIntervention', () => {
     );
     expect(good.ok && good.value.valid).toBe(true);
 
-    const bad = game.requestIntervention('PC-4417', 'MARCHAND, CLAUDE', 'PL. 75012-B');
+    const bad = game.requestIntervention(
+      'PC-4417',
+      'MARCHAND, CLAUDE',
+      'PL. 75012-B',
+    );
     expect(bad.ok && bad.value.valid).toBe(false);
 
     expect(game.units.value).toBe(STARTING_UNITS - 2 * COSTS.INTERVENTION);

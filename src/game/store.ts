@@ -199,7 +199,10 @@ export function createGame(options: GameOptions = {}): Game {
       ];
       if (i === 0) {
         blocks.push(
-          { mode: 'prose', text: { id: 'report.subject', values: { name: c.name } } },
+          {
+            mode: 'prose',
+            text: { id: 'report.subject', values: { name: c.name } },
+          },
           {
             mode: 'prose',
             text: { id: 'report.offence', values: { offence: c.offence } },
@@ -217,7 +220,7 @@ export function createGame(options: GameOptions = {}): Game {
       return {
         kind: 'REPORT',
         title: {
-          id: 'case.report.title',
+          id: 'row.case.reportTitle',
           values: { ref: c.id, page: i + 1, total },
         },
         body: blocks,
@@ -227,7 +230,7 @@ export function createGame(options: GameOptions = {}): Game {
       pages.push({
         kind: 'READING',
         title: {
-          id: 'case.reading.title',
+          id: 'row.case.readingTitle',
           values: {
             ref: c.id,
             precog: r.precog,
@@ -241,7 +244,7 @@ export function createGame(options: GameOptions = {}): Game {
       pages.push({
         kind: 'AMENDMENTS',
         title: {
-          id: 'case.amendments.title',
+          id: 'row.case.amendmentsTitle',
           values: { ref: c.id, version: c.version },
         },
         body: c.amendments.map((text) => ({ mode: 'prose' as const, text })),
@@ -284,7 +287,8 @@ export function createGame(options: GameOptions = {}): Game {
     const c = getCase(caseId);
     if (!c) return { ...NO_ACTIVITY };
     const reads = accessLog.value.filter(
-      (e) => e.issue === forIssue && e.caseId === caseId && e.kind === 'CONSULTE',
+      (e) =>
+        e.issue === forIssue && e.caseId === caseId && e.kind === 'CONSULTE',
     ).length;
     const corrected = corrections.value.some(
       (x) => x.issue === forIssue && x.caseId === caseId,
@@ -339,7 +343,10 @@ export function createGame(options: GameOptions = {}): Game {
     return { ok: true, cost: COSTS.MESSAGE, value: msg };
   }
 
-  function fileCorrection(caseId: string, body: string): ActionResult<Correction> {
+  function fileCorrection(
+    caseId: string,
+    body: string,
+  ): ActionResult<Correction> {
     const c = getCase(caseId);
     if (!c) return refuse('NO_SUCH_CASE');
     if (c.status !== 'PENDING') return refuse('CASE_CLOSED');
@@ -367,7 +374,7 @@ export function createGame(options: GameOptions = {}): Game {
               amendments: [
                 ...x.amendments,
                 {
-                  id: 'amendment.correction',
+                  id: 'content.amendment.correction',
                   values: { version: x.version + 1, actor: playerName },
                 },
               ],
@@ -384,7 +391,9 @@ export function createGame(options: GameOptions = {}): Game {
     if (!c) return refuse('NO_SUCH_CASE');
     if (c.status !== 'PENDING') return refuse('CASE_CLOSED');
     if (
-      annulments.value.some((x) => x.caseId === caseId && x.issue === issue.value)
+      annulments.value.some(
+        (x) => x.caseId === caseId && x.issue === issue.value,
+      )
     ) {
       return refuse('ALREADY_ANNULLED');
     }

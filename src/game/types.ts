@@ -75,11 +75,7 @@ export interface PrecogCase {
 
 /** Kinds of entry that appear in the public access log. */
 export type LogKind =
-  | 'CONSULTE'
-  | 'CORRECTION'
-  | 'ANNULATION'
-  | 'INTERVENTION'
-  | 'MESSAGE';
+  'CONSULTE' | 'CORRECTION' | 'ANNULATION' | 'INTERVENTION' | 'MESSAGE';
 
 export interface AccessLogEntry {
   /** Monotonic sequence number, oldest first. */
@@ -169,11 +165,7 @@ export type MinitelKey =
 
 /** Why an action was refused. */
 export type RefusalReason =
-  | 'UNITS'
-  | 'NO_SUCH_CASE'
-  | 'CASE_CLOSED'
-  | 'EMPTY'
-  | 'ALREADY_ANNULLED';
+  'UNITS' | 'NO_SUCH_CASE' | 'CASE_CLOSED' | 'EMPTY' | 'ALREADY_ANNULLED';
 
 export type ActionResult<T = undefined> =
   | { ok: true; cost: number; value: T }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkCatalogs, formatViolation, report, type Violation } from './check';
+import {
+  checkCatalogs,
+  formatViolation,
+  report,
+  type Violation,
+} from './check';
 import type { MessageId } from './index';
 import type { MessageConstraint } from './schema';
 
@@ -35,16 +40,16 @@ describe('the shipped catalogs', () => {
   });
 
   it('renders a select once per locale code, not once per sample', () => {
-    // `setting.language.name` is longest under `fr` in the French catalog
+    // `control.language.name` is longest under `fr` in the French catalog
     // (FRANCAIS, 8) and under `en` in the English one (ENGLISH, 7); the single
     // sample in the manifest names only one of them. Six columns is under all
     // of FRANCAIS, ANGLAIS and ENGLISH but over nothing in FRENCH (6), so a
     // check that honoured the sample alone would find one violation where
     // every branch together finds three.
     const violations = checkCatalogs({
-      ids: ['setting.language.name'],
+      ids: ['control.language.name'],
       schema: {
-        'setting.language.name': {
+        'control.language.name': {
           mode: 'verbatim',
           maxCols: 6,
           sampleValues: { code: 'fr' },
@@ -61,7 +66,7 @@ describe('a broken catalog', () => {
   it('names the character the printer cannot print, and where it sits', () => {
     // Cyrillic Ж: no FOLD_MAP entry, and no combining mark to strip, so it
     // survives folding and would reach the screen as a tofu box.
-    const [violation, ...rest] = check('error.title', 'ERREUR Ж', {
+    const [violation, ...rest] = check('header.tag.error', 'ERREUR Ж', {
       mode: 'verbatim',
       maxCols: 9,
     });
@@ -70,20 +75,26 @@ describe('a broken catalog', () => {
     expect(violation.kind).toBe('character');
     expect(violation.row).toBe(1);
     expect(violation.col).toBe(8);
-    expect(formatViolation(violation)).toContain('fr error.title 1:8');
+    expect(formatViolation(violation)).toContain('fr header.tag.error 1:8');
     expect(formatViolation(violation)).toContain('U+0416');
   });
 
   it('names the columns a too-wide row loses', () => {
-    const [violation, ...rest] = check('error.title', 'REFERENCE INCONNUE', {
-      mode: 'verbatim',
-      maxCols: 9,
-    });
+    const [violation, ...rest] = check(
+      'header.tag.error',
+      'REFERENCE INCONNUE',
+      {
+        mode: 'verbatim',
+        maxCols: 9,
+      },
+    );
 
     expect(rest).toEqual([]);
     expect(violation.kind).toBe('width');
-    expect(formatViolation(violation)).toContain('fr error.title 1:10');
-    expect(formatViolation(violation)).toContain('18 columns in a 9-column field');
+    expect(formatViolation(violation)).toContain('fr header.tag.error 1:10');
+    expect(formatViolation(violation)).toContain(
+      '18 columns in a 9-column field',
+    );
     // What prints is what `verbatim()` would print, and the rest is named.
     expect(formatViolation(violation)).toContain('"REFERENCE" prints');
     expect(formatViolation(violation)).toContain('" INCONNUE" is lost');
@@ -91,7 +102,7 @@ describe('a broken catalog', () => {
 
   it('names the row a too-tall block would land on', () => {
     const words = Array.from({ length: 50 }, () => 'MOT').join(' ');
-    const [violation, ...rest] = check('service.notice', words, {
+    const [violation, ...rest] = check('prose.index.notice', words, {
       mode: 'wrap',
       maxCols: 39,
       maxLines: 4,
@@ -99,13 +110,13 @@ describe('a broken catalog', () => {
 
     expect(rest).toEqual([]);
     expect(violation.kind).toBe('height');
-    expect(formatViolation(violation)).toContain('fr service.notice 5:1');
+    expect(formatViolation(violation)).toContain('fr prose.index.notice 5:1');
     expect(formatViolation(violation)).toContain('5 rows in a 4-row block');
   });
 
   it('fails on ICU a formatter would silently swallow', () => {
     const [violation, ...rest] = check(
-      'service.journalCount',
+      'row.index.journalCount',
       '{count, plural, one {# ligne}',
       {
         mode: 'verbatim',
@@ -116,14 +127,16 @@ describe('a broken catalog', () => {
 
     expect(rest).toEqual([]);
     expect(violation.kind).toBe('icu');
-    expect(formatViolation(violation)).toContain('fr service.journalCount 1:');
+    expect(formatViolation(violation)).toContain(
+      'fr row.index.journalCount 1:',
+    );
     expect(formatViolation(violation)).toContain('invalid ICU');
   });
 
   it('fails on a plural that has lost a branch', () => {
     // `formatjs verify --structural-equality` passes this; the parser does not.
     const [violation, ...rest] = check(
-      'service.journalCount',
+      'row.index.journalCount',
       '{count, plural, one {# ligne}}',
       {
         mode: 'verbatim',
@@ -140,19 +153,27 @@ describe('a broken catalog', () => {
   it('measures the French text an untranslated English id falls back to', () => {
     // `t()` prints the base catalog when a locale has not translated an id
     // (`src/i18n/index.ts:57`), so the same bad row reaches both screens.
-    const violations = check('error.title', 'REFERENCE INCONNUE', {
-      mode: 'verbatim',
-      maxCols: 9,
-    }, ['fr', 'en']);
+    const violations = check(
+      'header.tag.error',
+      'REFERENCE INCONNUE',
+      {
+        mode: 'verbatim',
+        maxCols: 9,
+      },
+      ['fr', 'en'],
+    );
 
-    expect(violations.map((violation) => violation.locale)).toEqual(['fr', 'en']);
+    expect(violations.map((violation) => violation.locale)).toEqual([
+      'fr',
+      'en',
+    ]);
   });
 
   it('leaves the off-grid switcher alone', () => {
     // A DOM control under the screen: never folded, never given a column
     // budget. Only its ICU has to hold up.
     expect(
-      check('setting.language', 'Langue ★ étendue sur beaucoup de colonnes', {
+      check('control.language', 'Langue ★ étendue sur beaucoup de colonnes', {
         mode: 'verbatim',
         maxCols: 9,
         offGrid: true,
@@ -163,15 +184,21 @@ describe('a broken catalog', () => {
   it('reports every violation, not the first', () => {
     const violations = checkCatalogs({
       catalogs: {
-        fr: { 'error.title': 'ERREUR Ж', 'error.unknownRef': '{ref, plural, one {#}}' },
+        fr: {
+          'header.tag.error': 'ERREUR Ж',
+          'row.case.unknownRef': '{ref, plural, one {#}}',
+        },
         en: {},
       },
-      schema: { 'error.title': { mode: 'verbatim', maxCols: 9 } },
-      ids: ['error.title', 'error.unknownRef'],
+      schema: { 'header.tag.error': { mode: 'verbatim', maxCols: 9 } },
+      ids: ['header.tag.error', 'row.case.unknownRef'],
       locales: ['fr'],
     });
 
-    expect(violations.map((violation) => violation.kind)).toEqual(['character', 'icu']);
+    expect(violations.map((violation) => violation.kind)).toEqual([
+      'character',
+      'icu',
+    ]);
     expect(report(violations)).toContain('i18n: 2 violations in fr.');
     expect(report(violations)).toContain('[fr]');
   });

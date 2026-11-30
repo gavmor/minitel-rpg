@@ -20,15 +20,15 @@ afterEach(() => {
 
 describe('t()', () => {
   it('prints the current locale, and changes when the locale does', () => {
-    expect(t('menu.bulletin')).toBe('Bulletin des prévisions');
+    expect(t('menu.item.index.bulletin')).toBe('Bulletin des prévisions');
 
     locale.value = 'en';
 
-    expect(t('menu.bulletin')).toBe('Prediction bulletin');
+    expect(t('menu.item.index.bulletin')).toBe('Prediction bulletin');
   });
 
   it('subscribes whatever reads it: a computed re-runs on a locale change', () => {
-    const heading = computed(() => t('service.subtitle'));
+    const heading = computed(() => t('row.index.subtitle'));
     expect(heading.value).toBe('Bureau de prévision des délits');
 
     locale.value = 'en';
@@ -37,22 +37,26 @@ describe('t()', () => {
   });
 
   it('formats ICU placeholders in the language of the reader', () => {
-    expect(t('service.journalCount', { count: 1 })).toBe(
+    expect(t('row.index.journalCount', { count: 1 })).toBe(
       'Journal d’accès\u202f: 1 ligne',
     );
-    expect(t('service.journalCount', { count: 7 })).toBe(
+    expect(t('row.index.journalCount', { count: 7 })).toBe(
       'Journal d’accès\u202f: 7 lignes',
     );
     // `=0` is an exact case, not a plural category: French has no `zero`.
-    expect(t('service.bulletinCount', { count: 0 })).toBe(
+    expect(t('row.index.bulletinCount', { count: 0 })).toBe(
       'Dossiers au bulletin\u202f: aucun',
     );
 
     locale.value = 'en';
 
-    expect(t('service.journalCount', { count: 1 })).toBe('Access log: 1 entry');
-    expect(t('service.journalCount', { count: 7 })).toBe('Access log: 7 entries');
-    expect(t('service.bulletinCount', { count: 0 })).toBe(
+    expect(t('row.index.journalCount', { count: 1 })).toBe(
+      'Access log: 1 entry',
+    );
+    expect(t('row.index.journalCount', { count: 7 })).toBe(
+      'Access log: 7 entries',
+    );
+    expect(t('row.index.bulletinCount', { count: 0 })).toBe(
       'Files on the bulletin: none',
     );
   });
@@ -63,13 +67,13 @@ describe('t()', () => {
 
   it('falls back to the French string for an id a catalog has not translated yet', () => {
     const draft = catalogs.en as Record<string, string>;
-    const id = 'mailbox.empty';
+    const id = 'row.mailbox.empty';
     const english = draft[id];
     delete draft[id];
     try {
       locale.value = 'en';
       // Prints French rather than the raw id...
-      expect(t('mailbox.empty')).toBe(fr['mailbox.empty']);
+      expect(t('row.mailbox.empty')).toBe(fr['row.mailbox.empty']);
       // ...and says so, so the parity suite can read the backlog.
       expect(missingTranslations()).toContain(id);
     } finally {
@@ -147,7 +151,10 @@ describe('formatDate and formatNumber', () => {
 
     locale.value = 'en';
 
-    const english = formatDate(bastille, { dateStyle: 'long', timeZone: 'UTC' });
+    const english = formatDate(bastille, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    });
     expect(english).toContain('1983');
     expect(english.toLowerCase()).toContain('july');
     expect(english).not.toBe(french);
@@ -175,11 +182,11 @@ describe('what reaches the render boundary', () => {
   const ASCII = /^[\x20-\x7E]*$/;
 
   it('is UTF-8 out of the catalogs: accents, guillemets, curly apostrophes', () => {
-    expect(t('service.title')).toBe('3615 PRÉCOG');
-    expect(t('menu.journal')).toContain('\u2019'); // curly apostrophe
-    expect(t('form.annulation.confirm')).toContain('\u2019');
-    expect(t('setting.language.control', { code: 'fr' })).toContain('\u2019');
-    expect(ASCII.test(t('service.title'))).toBe(false);
+    expect(t('header.title.index')).toBe('3615 PRÉCOG');
+    expect(t('menu.item.index.journal')).toContain('\u2019'); // curly apostrophe
+    expect(t('prose.annulation.confirm')).toContain('\u2019');
+    expect(t('control.language.aria', { code: 'fr' })).toContain('\u2019');
+    expect(ASCII.test(t('header.title.index'))).toBe(false);
   });
 
   it('is UTF-8 out of Intl too: French grouping is not a plain space', () => {
@@ -190,7 +197,9 @@ describe('what reaches the render boundary', () => {
   });
 
   it('leaves the folding to the printer: t() never upper-cases or strips accents', () => {
-    expect(t('bulletin.empty')).toBe('Aucune prévision publiée.');
-    expect(t('bulletin.empty')).not.toBe(t('bulletin.empty').toUpperCase());
+    expect(t('row.bulletin.empty')).toBe('Aucune prévision publiée.');
+    expect(t('row.bulletin.empty')).not.toBe(
+      t('row.bulletin.empty').toUpperCase(),
+    );
   });
 });

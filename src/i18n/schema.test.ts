@@ -68,10 +68,10 @@ describe('catalogSchema', () => {
     // (`src/App.tsx`) and the message form's recipient zone 20.
     expect(WORST_CASE.name).toHaveLength(30);
     expect(WORST_CASE.recipient).toHaveLength(20);
-    expect(String(resolveConstraint('summary.subject').sampleValues.name)).toBe(
-      WORST_CASE.name,
-    );
-    expect(String(resolveConstraint('mailbox.to').sampleValues.name)).toBe(
+    expect(
+      String(resolveConstraint('row.summary.subject').sampleValues.name),
+    ).toBe(WORST_CASE.name);
+    expect(String(resolveConstraint('row.mailbox.to').sampleValues.name)).toBe(
       WORST_CASE.recipient,
     );
   });

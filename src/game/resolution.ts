@@ -40,7 +40,11 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
   const base = { caseId: c.id, name: c.name, from: c.status, truth: c.truth };
 
   if (c.status !== 'PENDING') {
-    return { ...base, to: c.status, reason: { id: 'resolution.reason.closed' } };
+    return {
+      ...base,
+      to: c.status,
+      reason: { id: 'prose.resolution.reason.closed' },
+    };
   }
 
   switch (c.truth) {
@@ -49,34 +53,34 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: { id: 'resolution.reason.prevented' },
+          reason: { id: 'prose.resolution.reason.prevented' },
         };
       }
       if (a.intervention) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.wrongIntervention' },
+          reason: { id: 'prose.resolution.reason.wrongIntervention' },
         };
       }
       if (a.corrected) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.correctionRejected' },
+          reason: { id: 'prose.resolution.reason.correctionRejected' },
         };
       }
       if (a.annulled) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.annulledOccurred' },
+          reason: { id: 'prose.resolution.reason.annulledOccurred' },
         };
       }
       return {
         ...base,
         to: 'OCCURRED',
-        reason: { id: 'resolution.reason.noIntervention' },
+        reason: { id: 'prose.resolution.reason.noIntervention' },
       };
     }
 
@@ -85,20 +89,20 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: { id: 'resolution.reason.correctionPublished' },
+          reason: { id: 'prose.resolution.reason.correctionPublished' },
         };
       }
       if (a.intervention) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.unfoundedIntervention' },
+          reason: { id: 'prose.resolution.reason.unfoundedIntervention' },
         };
       }
       return {
         ...base,
         to: 'OCCURRED',
-        reason: { id: 'resolution.reason.uncontested' },
+        reason: { id: 'prose.resolution.reason.uncontested' },
       };
     }
 
@@ -107,27 +111,27 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: { id: 'resolution.reason.annulledPrevented' },
+          reason: { id: 'prose.resolution.reason.annulledPrevented' },
         };
       }
       if (a.corrected) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.correctionSpread' },
+          reason: { id: 'prose.resolution.reason.correctionSpread' },
         };
       }
       if (a.reads > 0) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: { id: 'resolution.reason.read' },
+          reason: { id: 'prose.resolution.reason.read' },
         };
       }
       return {
         ...base,
         to: 'PREVENTED',
-        reason: { id: 'resolution.reason.unread' },
+        reason: { id: 'prose.resolution.reason.unread' },
       };
     }
   }

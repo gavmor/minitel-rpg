@@ -38,7 +38,11 @@ import { parse } from '@formatjs/icu-messageformat-parser';
 import { IntlErrorCode, createIntl, createIntlCache } from '@formatjs/intl';
 
 import { fold, prose, verbatim as verbatimRow } from '../ui/format';
-import { catalogs as shippedCatalogs, type MessageId, type TranslationValues } from './index';
+import {
+  catalogs as shippedCatalogs,
+  type MessageId,
+  type TranslationValues,
+} from './index';
 import { DEFAULT_LOCALE, LOCALES } from './locale';
 import {
   catalogSchema,
@@ -63,7 +67,7 @@ const UNPRINTABLE = /[^\x20-\x7E]/;
 /**
  * The placeholder whose value is a locale code.
  *
- * `setting.language.name` and `.control` are `select`s with one branch per
+ * `control.language.name` and `.aria` are `select`s with one branch per
  * shipped locale, and each catalog's longest branch is under a different code
  * (`src/i18n/schema.ts:227`). A single sample would check one branch and leave
  * the other — the longer one, in the other catalog — unmeasured, so a message
@@ -100,7 +104,9 @@ export interface Violation {
 }
 
 /** A catalog as this file reads one: ids to ICU messages, possibly a draft. */
-export type CatalogSet = Readonly<Record<string, Readonly<Partial<Record<MessageId, string>>>>>;
+export type CatalogSet = Readonly<
+  Record<string, Readonly<Partial<Record<MessageId, string>>>>
+>;
 
 export interface CheckOptions {
   /** Defaults to the shipped catalogs. */
@@ -126,7 +132,9 @@ interface IcuSyntaxError extends Error {
  *
  * Empty means the catalogs are safe to ship.
  */
-export function checkCatalogs(options: Partial<CheckOptions> = {}): Violation[] {
+export function checkCatalogs(
+  options: Partial<CheckOptions> = {},
+): Violation[] {
   const catalogs: CatalogSet = options.catalogs ?? shippedCatalogs;
   const schema = options.schema ?? {};
   const locales: readonly string[] = options.locales ?? LOCALES;
@@ -176,7 +184,10 @@ export function checkCatalogs(options: Partial<CheckOptions> = {}): Violation[] 
       for (const values of valueSets(constraint.sampleValues, locales)) {
         current = id;
         formatErrors.length = 0;
-        const printed = intl.formatMessage({ id, defaultMessage: base[id] }, values);
+        const printed = intl.formatMessage(
+          { id, defaultMessage: base[id] },
+          values,
+        );
         const text = typeof printed === 'string' ? printed : printed.join('');
 
         for (const detail of formatErrors) {
@@ -212,7 +223,11 @@ function valueSets(
 }
 
 /** The message's ICU, or where it stops being ICU. */
-function icuViolation(locale: string, id: MessageId, message: string): Violation | null {
+function icuViolation(
+  locale: string,
+  id: MessageId,
+  message: string,
+): Violation | null {
   try {
     parse(message, { captureLocation: true });
     return null;
@@ -249,14 +264,18 @@ function measure(
   const folded = fold(text, locale);
   // Verbatim rows are measured before the cut, prose after the wrap: see the
   // module comment. Either way the string was folded first.
-  const rows = mode === 'verbatim' ? folded.split('\n') : prose(text, locale, maxCols);
+  const rows =
+    mode === 'verbatim' ? folded.split('\n') : prose(text, locale, maxCols);
   const violations: Violation[] = [];
 
   rows.forEach((row, index) => {
     const at = row.search(UNPRINTABLE);
     if (!PRINTABLE.test(row) && at >= 0) {
       const char = String.fromCodePoint(row.codePointAt(at) ?? 0);
-      const point = (row.codePointAt(at) ?? 0).toString(16).toUpperCase().padStart(4, '0');
+      const point = (row.codePointAt(at) ?? 0)
+        .toString(16)
+        .toUpperCase()
+        .padStart(4, '0');
       violations.push({
         kind: 'character',
         locale,
@@ -270,7 +289,9 @@ function measure(
 
     if (row.length > maxCols) {
       const keeps =
-        mode === 'verbatim' ? verbatimRow(text, locale, maxCols) : row.slice(0, maxCols);
+        mode === 'verbatim'
+          ? verbatimRow(text, locale, maxCols)
+          : row.slice(0, maxCols);
       violations.push({
         kind: 'width',
         locale,
@@ -334,6 +355,7 @@ export function report(
         .map((violation) => `  ${describe(violation)}`),
     ].join('\n'),
   );
-  const count = violations.length === 1 ? '1 violation' : `${violations.length} violations`;
+  const count =
+    violations.length === 1 ? '1 violation' : `${violations.length} violations`;
   return [...blocks, '', `i18n: ${count} in ${seen.join(', ')}.`].join('\n');
 }

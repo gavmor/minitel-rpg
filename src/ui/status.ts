@@ -36,7 +36,7 @@ import { text, type TextRef } from '../i18n';
 import { fit, fold, minutes } from './format';
 
 /** The service's own name, shown on row 0 whenever there is no message. */
-export const SERVICE_NAME: TextRef = { id: 'service.title' };
+export const SERVICE_NAME: TextRef = { id: 'status.service' };
 
 /** What the service row prints when the Bureau refuses. */
 export const REFUSAL: Readonly<Record<RefusalReason, TextRef>> = {

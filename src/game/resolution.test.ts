@@ -25,8 +25,8 @@ const stubCase = (over: Partial<PrecogCase>): PrecogCase => ({
   issue: 1,
   version: 1,
   amendments: [],
-  offence: { id: 'case.4417.offence' },
-  majorityReport: [{ id: 'case.4417.report.1' }],
+  offence: { id: 'content.4417.offence' },
+  majorityReport: [{ id: 'content.4417.report.1' }],
   precogReadings: [],
   truth: 'TRUE',
   isPlayer: false,
@@ -37,7 +37,7 @@ describe('resolveCase against a TRUE prediction', () => {
   it('occurs when nobody intervenes', () => {
     const r = resolveCase(stubCase({ truth: 'TRUE' }), NO_ACTIVITY);
     expect(r.to).toBe('OCCURRED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.noIntervention' });
+    expect(r.reason).toEqual({ id: 'prose.resolution.reason.noIntervention' });
   });
 
   it('is prevented by an intervention whose name and code match', () => {
@@ -55,7 +55,9 @@ describe('resolveCase against a TRUE prediction', () => {
       corrected: true,
     });
     expect(r.to).toBe('OCCURRED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.correctionRejected' });
+    expect(r.reason).toEqual({
+      id: 'prose.resolution.reason.correctionRejected',
+    });
   });
 });
 
@@ -63,7 +65,7 @@ describe('resolveCase against a FALSE prediction', () => {
   it('becomes fact when nobody contests it', () => {
     const r = resolveCase(stubCase({ truth: 'FALSE' }), NO_ACTIVITY);
     expect(r.to).toBe('OCCURRED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.uncontested' });
+    expect(r.reason).toEqual({ id: 'prose.resolution.reason.uncontested' });
   });
 
   it('is withdrawn by a published correction', () => {
@@ -72,7 +74,9 @@ describe('resolveCase against a FALSE prediction', () => {
       corrected: true,
     });
     expect(r.to).toBe('PREVENTED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.correctionPublished' });
+    expect(r.reason).toEqual({
+      id: 'prose.resolution.reason.correctionPublished',
+    });
   });
 });
 
@@ -80,7 +84,7 @@ describe('resolveCase against a SELF_CAUSED prediction', () => {
   it('stays harmless while the page goes unread', () => {
     const r = resolveCase(stubCase({ truth: 'SELF_CAUSED' }), NO_ACTIVITY);
     expect(r.to).toBe('PREVENTED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.unread' });
+    expect(r.reason).toEqual({ id: 'prose.resolution.reason.unread' });
   });
 
   it('comes true once the page is consulted', () => {
@@ -89,7 +93,7 @@ describe('resolveCase against a SELF_CAUSED prediction', () => {
       reads: 1,
     });
     expect(r.to).toBe('OCCURRED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.read' });
+    expect(r.reason).toEqual({ id: 'prose.resolution.reason.read' });
   });
 
   it('is defused by annulling the page even after a read', () => {
@@ -110,7 +114,7 @@ describe('resolveCase on a closed dossier', () => {
     );
     expect(r.to).toBe('PREVENTED');
     expect(r.from).toBe('PREVENTED');
-    expect(r.reason).toEqual({ id: 'resolution.reason.closed' });
+    expect(r.reason).toEqual({ id: 'prose.resolution.reason.closed' });
   });
 });
 
@@ -121,7 +125,10 @@ describe('resolveIssue over the seeded bulletin', () => {
     // PC-4417 is TRUE: stop it with a matching intervention.
     game.requestIntervention('PC-4417', 'MARCHAND, CLAUDE', 'PL. 75015-C');
     // PC-4418 is FALSE: contest it publicly.
-    game.fileCorrection('PC-4418', 'DEUX LECTURES SUR TROIS DISENT LE CONTRAIRE.');
+    game.fileCorrection(
+      'PC-4418',
+      'DEUX LECTURES SUR TROIS DISENT LE CONTRAIRE.',
+    );
     // PC-4419 is SELF_CAUSED: leave it alone and it never happens.
 
     const report = game.resolveIssue();
@@ -151,7 +158,7 @@ describe('resolveIssue over the seeded bulletin', () => {
       truth: 'SELF_CAUSED',
       from: 'PENDING',
       to: 'OCCURRED',
-      reason: { id: 'resolution.reason.read' },
+      reason: { id: 'prose.resolution.reason.read' },
     });
     // The two the player never touched resolve on their own terms.
     expect(statusOf(report.changes, 'PC-4417').to).toBe('OCCURRED'); // TRUE

@@ -77,10 +77,7 @@ describe('game risk signal', () => {
 
     expect(afterOne).toBeGreaterThan(start);
     expect(afterTwo).toBeGreaterThan(afterOne);
-    expect(afterTwo).toBeCloseTo(
-      PREDICTION.BASE + 2 * PREDICTION.PER_READ,
-      10,
-    );
+    expect(afterTwo).toBeCloseTo(PREDICTION.BASE + 2 * PREDICTION.PER_READ, 10);
   });
 
   it('resets to the floor once the issue turns over', () => {
@@ -118,7 +115,7 @@ describe('the Bureau naming the player', () => {
     // The page is built from the log, not from prose: it carries the count of
     // consultations as an ICU plural argument for the catalog to decline.
     expect(mine.majorityReport[0]).toEqual({
-      id: 'case.player.report',
+      id: 'content.player.report',
       values: { reads: 1 },
     });
     expect(game.bulletin.value.map((c) => c.id)).toContain(mine.id);

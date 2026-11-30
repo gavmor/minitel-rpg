@@ -254,7 +254,9 @@ describe('touch controls', () => {
     const t = mount();
     const row = t.container.querySelector('.app__keys');
     if (!row) throw new Error('no on-screen key row');
-    const keys = Array.from(row.querySelectorAll<HTMLButtonElement>('.vtx-key'));
+    const keys = Array.from(
+      row.querySelectorAll<HTMLButtonElement>('.vtx-key'),
+    );
     expect(keys.map((k) => k.dataset.key)).toEqual(KEYS);
     expect(keys.every((k) => k.type === 'button')).toBe(true);
     // 'compact' is the kit's wrapping row, so eight keys fall into two rows on

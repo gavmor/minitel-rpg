@@ -164,9 +164,7 @@ export function App({ game, baud }: AppProps = {}) {
       case 'none':
         // press() also answers 'none' when an action was refused for lack of
         // units, which is the only refusal a key can run into.
-        say(
-          g.units.value < COSTS.READ_CASE ? REFUSAL.UNITS : INERT.NO_EFFECT,
-        );
+        say(g.units.value < COSTS.READ_CASE ? REFUSAL.UNITS : INERT.NO_EFFECT);
         return;
       case 'page': {
         const spent = before - g.units.value;
@@ -247,7 +245,7 @@ export function App({ game, baud }: AppProps = {}) {
         crt
         palette="color"
         className="app__screen"
-        aria-label={t('service.title')}
+        aria-label={t('aria.screen')}
       >
         <StatusRow {...serviceRow(ui.message.value, m.units)} />
         {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
@@ -279,7 +277,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       return (
         <>
           <Title level={1} row={ROW.SOMMAIRE_TITLE} col={2}>
-            {verbatim(t('service.title'), locale.value, 28)}
+            {verbatim(t('title.service'), locale.value, 28)}
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}

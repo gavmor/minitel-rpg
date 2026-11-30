@@ -52,9 +52,9 @@ export function TerminalKeys({ onKey, display }: TerminalKeysProps) {
         aria-pressed={skip}
         onClick={() => display.setSkipReveal(!skip)}
       >
-        <span>{t('setting.display')}</span>
+        <span>{t('control.display')}</span>
         <span className="app__setting-value">
-          {t('setting.display.value', { on: skip ? 'yes' : 'no' })}
+          {t('control.display.value', { on: skip ? 'yes' : 'no' })}
         </span>
       </button>
     </div>

@@ -38,7 +38,12 @@ import {
 import fr from './fr.json';
 import en from './en.json';
 import { DEFAULT_LOCALE, locale, type Locale } from './locale';
-import { isTextRef, type MessageId, type TextRef, type TextValues } from './ids';
+import {
+  isTextRef,
+  type MessageId,
+  type TextRef,
+  type TextValues,
+} from './ids';
 
 export * from './locale';
 export * from './ids';
@@ -65,7 +70,9 @@ const onError: OnErrorFn = (err) => {
     const id = /"([^"]+)"/.exec(err.message)?.[1];
     if (id !== undefined && !missing.has(id)) {
       missing.add(id);
-      console.warn(`i18n: no ${locale.peek()} translation for "${id}"; using French.`);
+      console.warn(
+        `i18n: no ${locale.peek()} translation for "${id}"; using French.`,
+      );
     }
     return;
   }
@@ -105,7 +112,10 @@ export type TranslationValues = NonNullable<
 export function t(id: MessageId, values?: TranslationValues): string {
   // The rich-text overload can hand back chunks; this app has no elements to
   // interleave, so the pieces are all strings.
-  const message = intl.value.formatMessage({ id, defaultMessage: fr[id] }, values);
+  const message = intl.value.formatMessage(
+    { id, defaultMessage: fr[id] },
+    values,
+  );
   return typeof message === 'string' ? message : message.join('');
 }
 
@@ -141,6 +151,9 @@ export function formatDate(
 }
 
 /** A number, in the reader's language. */
-export function formatNumber(value: number | bigint, opts?: FormatNumberOptions): string {
+export function formatNumber(
+  value: number | bigint,
+  opts?: FormatNumberOptions,
+): string {
   return intl.value.formatNumber(value, opts);
 }

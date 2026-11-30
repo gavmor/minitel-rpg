@@ -264,16 +264,50 @@ export class FoldingPageBuilder extends PageBuilder {
   }
 }
 
-/** What the bulletin prints in the ETAT column, by status. */
-export const STATUS_MESSAGE: Readonly<Record<CaseStatus, MessageId>> = {
-  PENDING: 'status.pending',
-  PREVENTED: 'status.prevented',
-  OCCURRED: 'status.occurred',
+/**
+ * The four places a dossier's state is printed, and the ids each one uses.
+ *
+ * One key per slot, not one key per state: the bulletin row has eight columns
+ * for the word (seven of reference and nineteen of subject take the rest),
+ * while the dossier's own row, a form's summary block and the resolution
+ * page's change row have nine and are under no pressure at all. A single
+ * `status.prevented` shared by all four would bind the roomy three to the
+ * tight one, and English would print `AVERTED` on a page with room for
+ * `PREVENTED` — which is exactly what it did before this split.
+ */
+export type StateSlot = 'menu' | 'case' | 'summary' | 'resolution';
+
+const STATE_MESSAGE: Readonly<
+  Record<StateSlot, Readonly<Record<CaseStatus, MessageId>>>
+> = {
+  menu: {
+    PENDING: 'menu.state.pending',
+    PREVENTED: 'menu.state.prevented',
+    OCCURRED: 'menu.state.occurred',
+  },
+  case: {
+    PENDING: 'row.case.state.pending',
+    PREVENTED: 'row.case.state.prevented',
+    OCCURRED: 'row.case.state.occurred',
+  },
+  summary: {
+    PENDING: 'row.summary.state.pending',
+    PREVENTED: 'row.summary.state.prevented',
+    OCCURRED: 'row.summary.state.occurred',
+  },
+  resolution: {
+    PENDING: 'row.resolution.state.pending',
+    PREVENTED: 'row.resolution.state.prevented',
+    OCCURRED: 'row.resolution.state.occurred',
+  },
 };
 
-/** The public status of a case, in the reader's language and still unfolded. */
-export function statusLabel(status: CaseStatus): string {
-  return t(STATUS_MESSAGE[status]);
+/**
+ * The public status of a case as `slot` prints it, in the reader's language
+ * and still unfolded.
+ */
+export function statusLabel(status: CaseStatus, slot: StateSlot): string {
+  return t(STATE_MESSAGE[slot][status]);
 }
 
 /**

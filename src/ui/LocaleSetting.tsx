@@ -51,12 +51,12 @@ export function LocaleSetting() {
        * which the visible text cannot. It contains the visible label, so a
        * speech-input user saying "langue" still hits it (WCAG 2.5.3).
        */
-      aria-label={t('setting.language.control', { code: current })}
+      aria-label={t('control.language.aria', { code: current })}
       onClick={() => setLocale(nextLocale(current))}
     >
-      <span>{t('setting.language')}</span>
+      <span>{t('control.language')}</span>
       <span className="app__setting-value">
-        {t('setting.language.name', { code: current })}
+        {t('control.language.name', { code: current })}
       </span>
     </button>
   );

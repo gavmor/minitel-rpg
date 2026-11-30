@@ -10,10 +10,10 @@ provider or a hook to hang on.
 ```ts
 import { t, formatNumber, locale, setLocale } from '../i18n';
 
-t('menu.bulletin');                   // "Bulletin des prévisions"
-t('session.minutes', { count: 7 });   // ICU plural, in the current language
-formatNumber(1234);                   // grouped the way the language groups
-setLocale('en');                      // the switcher's entry point
+t('menu.item.index.bulletin'); // "Bulletin des prévisions"
+t('header.tag.balance', { count: 7 }); // ICU plural, in the current language
+formatNumber(1234); // grouped the way the language groups
+setLocale('en'); // the switcher's entry point
 ```
 
 `t()` reads `intl.value` on every call. Call it inside a `computed`, a
@@ -22,7 +22,7 @@ call it once into a `const` at module scope and you have frozen the French.
 
 The switcher that calls `setLocale` is `src/ui/LocaleSetting.tsx`: one
 `.app__setting` button in the control block under the screen, beside the
-display-speed setting. It is chrome, deliberately *outside* the 40 × 25
+display-speed setting. It is chrome, deliberately _outside_ the 40 × 25
 `Screen` — the frame is full, and a row spent on a switcher would be a row
 taken from every page in every locale — so its text is not folded either.
 
@@ -38,7 +38,7 @@ taken from every page in every locale — so its text is not folded either.
   until they ask otherwise. Precedence: `?lang=` > `localStorage` > `fr`.
 - **`?lang=` is temporary.** It wins at first load, but the moment the reader
   picks a language with the switcher, `setLocale` writes the choice to storage
-  *and* strips `lang` from the address bar with `history.replaceState`, so a
+  _and_ strips `lang` from the address bar with `history.replaceState`, so a
   reload keeps their choice rather than snapping back to the link. Other
   parameters (`?baud=`) and the hash survive.
 - **Anything unknown is French.** Values from the URL and from storage are
@@ -53,7 +53,7 @@ taken from every page in every locale — so its text is not folded either.
 - **No folding here.** The catalogs are clean UTF-8 — accents, guillemets
   (`«`), curly apostrophes (`’`) — and `Intl` adds its own (French grouping is
   U+202F narrow no-break space, French dates carry U+00A0). The Bureau's
-  unaccented upper-case ASCII voice is a property of the *printer*, applied
+  unaccented upper-case ASCII voice is a property of the _printer_, applied
   once at the render boundary in `src/ui/format.ts`, and the order there is
   **fold → wrap → pad/fit**: folding changes length (`Œ`→`OE`, `ß`→`SS`,
   `…`→`...`), so wrapping must measure the folded string.
@@ -63,23 +63,77 @@ taken from every page in every locale — so its text is not folded either.
 
 ## What is in the catalogs, and what is not
 
-Everything the service *says* is here, keyed by page: `service.*`, `menu.*`,
-`bulletin.*`, `case.*`, `journal.*`, `log.*`, `mailbox.*`, `form.*`,
-`resolution.*`, `guide.*`, `tariff.*`, `hint.*`, `status.*`, `error.*`,
-`setting.*`, `aria.*`, and the seeded fiction of issue 1 under
-`case.4417.*` … `case.player.*`.
+### One key per place on the screen
 
-What is **not** here is anything that is not language: dossier references
-(`PC-4418`), place codes (`PL. 92044-A`), timestamps, subject names, the
-Minitel key legends (`ENVOI`, `SOMMAIRE` — they are printed on the hardware),
-and whatever the subscriber typed into a form.
+Keys name a **slot**, not a word. `menu.item.index.message` is the index's
+third menu item; `menu.item.mailbox.message` is the mailbox's. Both read
+«Déposer un message» in French today, and they are still two keys.
+
+That is not redundancy. A translation of one string is 15–35% longer or
+shorter than its French, and every slot has a different number of columns to
+absorb the difference. Share one key between a 39-column hint row and a
+35-column menu label and the catalog has silently bound the roomy slot to the
+tight one: the translator shortens the string until it fits the worst case,
+and the screen that had room prints the abbreviation too. The service already
+had this bug — English `AVERTED` for `PREVENTED`, forced by the eight columns
+a bulletin row leaves after a reference and a subject, and printed on the
+dossier page that had eleven columns spare. Four slots show a dossier's
+state, so there are four sets of keys for it:
+
+| Slot                  | Keys                     | Columns |
+| --------------------- | ------------------------ | ------- |
+| bulletin row          | `menu.state.*`           | 8       |
+| dossier status line   | `row.case.state.*`       | 9       |
+| form summary block    | `row.summary.state.*`    | 9       |
+| resolution change row | `row.resolution.state.*` | 9       |
+
+The prefixes, each one a region of the 40 × 25 frame:
+
+| Prefix                           | Where it lands                                                |
+| -------------------------------- | ------------------------------------------------------------- |
+| `title.*`                        | the double-size `Title`, rows 3-4 of the index                |
+| `header.title.*`                 | the blue header's title field, row 1, 28 columns              |
+| `header.tag.*`                   | the blue header's right-hand tag, row 1, 9 columns            |
+| `menu.item.*`                    | a kit `Menu` label, 35 columns from column 4                  |
+| `menu.column.*`                  | the bulletin's column headings, row 3                         |
+| `menu.state.*`                   | a dossier's state inside a bulletin row, 8 columns            |
+| `row.*`                          | one verbatim row of a page body, keyed by page then slot      |
+| `prose.*`                        | a paragraph that `wrap()` reflows, keyed the same way         |
+| `report.*`                       | the majority report's composed header block, 40 columns       |
+| `form.label.*`                   | a label printed with an input zone                            |
+| `log.*`                          | a published access-log line, indented under its stamp         |
+| `guide.key.*` / `guide.tariff.*` | a key legend's gloss; one tariff cell                         |
+| `footer.hint.*`                  | the hint row, row 24                                          |
+| `status.*`                       | the service row, row 0                                        |
+| `control.*`                      | the settings under the screen — off the grid, unfolded        |
+| `aria.*`                         | accessible names — announced, never printed                   |
+| `content.*`                      | the seeded fiction of issue 1                                 |
+| `unit.*`                         | a quantity nested into another message, not a slot of its own |
+
+Every one of them is bound to a measured box in `schema.ts`, and
+`npm run check:i18n` renders each at its worst-case values and fails on the
+column that would be lost. A new key is a new entry there; the `Record<MessageId, …>`
+type makes it impossible to add one without.
+
+Two keys are deliberately shared across four pages: `row.form.cost` and
+`row.form.keyboardHint`. Those are one slot on one template — the same call,
+the same row, the same 39 columns on all four forms — and four ids would be
+four names for one place, which is the same mistake pointing the other way.
+
+### What is not language
+
+Everything the service _says_ is here. What is **not** is anything that is not
+language: dossier references (`PC-4418`), place codes (`PL. 92044-A`),
+timestamps, subject names, the Minitel key legends (`ENVOI`, `SOMMAIRE` — they
+are printed on the hardware), and whatever the subscriber typed into a form.
 
 ### Messages, not sentences
 
 `src/game` never holds a finished string. A log entry is
 `{ id: 'log.consulte', values: { actor } }`, a resolution reason is
-`{ id: 'resolution.reason.read' }`, an amendment is `amendment.correction`
-with its version and actor. The type is `TextRef` (`src/i18n/ids.ts`), it is a
+`{ id: 'prose.resolution.reason.read' }`, an amendment is
+`content.amendment.correction` with its version and actor. The type is
+`TextRef` (`src/i18n/ids.ts`), it is a
 **type-only** import on the core side so no formatter and no signal library
 leaks into `src/game`, and `text(ref)` turns it into characters at the render
 boundary.
@@ -97,7 +151,7 @@ the price first can say so in its own catalog.
 
 A catalog entry holds a whole paragraph. The only `\n` in one is a paragraph
 break, and `wrap()` at the render boundary does the line breaking at 40
-columns *after* folding. Structure that must not re-flow — the rule under a
+columns _after_ folding. Structure that must not re-flow — the rule under a
 report heading, the DATE/LIEU line, the bulletin columns, the key legends of
 the guide — is not in the catalog as pre-spaced text either: it is composed in
 `src/ui/pages.ts` from `verbatim()` and `column()`, so a longer translation
@@ -106,7 +160,7 @@ re-pads instead of drifting out of line.
 ### Spacing before French punctuation
 
 The catalogs use U+202F (narrow no-break space) before a colon, as French
-typography wants, and the fold *removes* it: `Abonné\u202f:` prints `ABONNE:`,
+typography wants, and the fold _removes_ it: `Abonné\u202f:` prints `ABONNE:`,
 which is what the page printed before the migration. Before `?` and `!` the
 catalogs use an ordinary space, which the fold keeps: `cette page ?` prints
 `PAGE ?`. The rule is in `FRENCH_SPACING` in `src/ui/format.ts`.
@@ -117,7 +171,7 @@ The page renders as it did, with these deliberate exceptions:
 
 - **Elisions have their apostrophe back.** `JOURNAL D ACCES` is now
   `JOURNAL D'ACCES`, `FIN D EDITION` is `FIN D'EDITION`, `CONFIRMEZ-VOUS L
-  ANNULATION` is `CONFIRMEZ-VOUS L'ANNULATION`. The old pages dropped the
+ANNULATION` is `CONFIRMEZ-VOUS L'ANNULATION`. The old pages dropped the
   apostrophe because the author was typing ASCII by hand; the catalog writes
   `’` and the fold turns it into `'`.
 - **Counts are declined, not suffixed.** `JOURNAL D ACCES: 0 LIGNE(S)` is now
@@ -163,13 +217,13 @@ extra key — no hand-rolled parity script. It is deliberately NOT part of
 Searched before writing anything (`npm view`, the installed `.d.ts`, and the
 formatjs tooling docs):
 
-| Primitive | Where | Status |
-| --- | --- | --- |
-| `createIntlCache` / `createIntl` / `createFormatters` | `@formatjs/intl` | used |
-| `IntlErrorCode`, `MissingTranslationError` | `@formatjs/intl` | used, for the fallback bookkeeping |
-| `formatDate` / `formatNumber` on `IntlShape` | `@formatjs/intl` | used, re-exported as helpers |
-| `formatjs verify --missing-keys --extra-keys` | `@formatjs/cli` | used as `npm run i18n:verify` |
-| `formatjs extract` | `@formatjs/cli` | not useful here: it harvests `defaultMessage` out of source, and our catalogs are the source |
-| `formatjs compile --ast` | `@formatjs/cli` | available; `createIntl` accepts `MessageFormatElement[]` messages, so catalogs can be precompiled to skip the runtime ICU parser if the bundle ever justifies it |
-| `declare global { namespace FormatjsIntl { interface Message { ids } } }` | `@formatjs/intl` | deliberately not used: it would type `messages` as a *complete* `Record` of every id and reject a part-translated catalog. `MessageId = keyof typeof fr` gives the same id safety at the `t()` call site while `en.json` is still filling in. |
-| `@formatjs/intl-localematcher` | sibling package | not needed for two locales with an explicit precedence rule |
+| Primitive                                                                 | Where            | Status                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createIntlCache` / `createIntl` / `createFormatters`                     | `@formatjs/intl` | used                                                                                                                                                                                                                                          |
+| `IntlErrorCode`, `MissingTranslationError`                                | `@formatjs/intl` | used, for the fallback bookkeeping                                                                                                                                                                                                            |
+| `formatDate` / `formatNumber` on `IntlShape`                              | `@formatjs/intl` | used, re-exported as helpers                                                                                                                                                                                                                  |
+| `formatjs verify --missing-keys --extra-keys`                             | `@formatjs/cli`  | used as `npm run i18n:verify`                                                                                                                                                                                                                 |
+| `formatjs extract`                                                        | `@formatjs/cli`  | not useful here: it harvests `defaultMessage` out of source, and our catalogs are the source                                                                                                                                                  |
+| `formatjs compile --ast`                                                  | `@formatjs/cli`  | available; `createIntl` accepts `MessageFormatElement[]` messages, so catalogs can be precompiled to skip the runtime ICU parser if the bundle ever justifies it                                                                              |
+| `declare global { namespace FormatjsIntl { interface Message { ids } } }` | `@formatjs/intl` | deliberately not used: it would type `messages` as a _complete_ `Record` of every id and reject a part-translated catalog. `MessageId = keyof typeof fr` gives the same id safety at the `t()` call site while `en.json` is still filling in. |
+| `@formatjs/intl-localematcher`                                            | sibling package  | not needed for two locales with an explicit precedence rule                                                                                                                                                                                   |

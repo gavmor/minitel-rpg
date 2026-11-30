@@ -215,9 +215,10 @@ describe('mailbox and forms', () => {
       const lines = linesOf(game);
       const row = lines.findIndex((line) => line.includes(hint));
       expect(row, id).toBeGreaterThan(0);
-      expect(row, `${id}: the hint is below the fold in landscape`).toBeLessThanOrEqual(
-        ROW.FORM_FIELD_LIMIT + 1,
-      );
+      expect(
+        row,
+        `${id}: the hint is below the fold in landscape`,
+      ).toBeLessThanOrEqual(ROW.FORM_FIELD_LIMIT + 1);
     }
 
     // ANNULATION opens no keyboard: it has no zone to focus.

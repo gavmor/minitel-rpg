@@ -16,7 +16,9 @@ const CTX = {
 
 describe('navigate (pure key mapping)', () => {
   it('maps the index and help keys', () => {
-    expect(navigate({ id: 'CASE', caseId: 'PC-4417' }, 'SOMMAIRE', CTX)).toEqual({
+    expect(
+      navigate({ id: 'CASE', caseId: 'PC-4417' }, 'SOMMAIRE', CTX),
+    ).toEqual({
       kind: 'page',
       page: { id: 'SOMMAIRE' },
     });
@@ -30,32 +32,59 @@ describe('navigate (pure key mapping)', () => {
   });
 
   it('pages a case with SUITE and clamps at the last screen', () => {
-    const at = (index: number) => ({ id: 'CASE' as const, caseId: 'PC-4417', index });
-    expect(navigate(at(0), 'SUITE', CTX)).toEqual({ kind: 'page', page: at(1) });
-    expect(navigate(at(4), 'SUITE', CTX)).toEqual({ kind: 'page', page: at(4) });
+    const at = (index: number) => ({
+      id: 'CASE' as const,
+      caseId: 'PC-4417',
+      index,
+    });
+    expect(navigate(at(0), 'SUITE', CTX)).toEqual({
+      kind: 'page',
+      page: at(1),
+    });
+    expect(navigate(at(4), 'SUITE', CTX)).toEqual({
+      kind: 'page',
+      page: at(4),
+    });
   });
 
   it('steps back inside a case before leaving it', () => {
-    const at = (index: number) => ({ id: 'CASE' as const, caseId: 'PC-4417', index });
-    expect(navigate(at(2), 'RETOUR', CTX)).toEqual({ kind: 'page', page: at(1) });
+    const at = (index: number) => ({
+      id: 'CASE' as const,
+      caseId: 'PC-4417',
+      index,
+    });
+    expect(navigate(at(2), 'RETOUR', CTX)).toEqual({
+      kind: 'page',
+      page: at(1),
+    });
     expect(navigate(at(0), 'RETOUR', CTX)).toEqual({ kind: 'back' });
   });
 
   it('treats ENVOI as commit on a form and as open elsewhere', () => {
-    expect(navigate({ id: 'CORRECTION', caseId: 'PC-4418' }, 'ENVOI', CTX)).toEqual({
+    expect(
+      navigate({ id: 'CORRECTION', caseId: 'PC-4418' }, 'ENVOI', CTX),
+    ).toEqual({
       kind: 'commit',
       page: { id: 'CORRECTION', caseId: 'PC-4418' },
     });
     expect(
-      navigate({ id: 'BULLETIN' }, 'ENVOI', { ...CTX, selectedCaseId: 'PC-4418' }),
-    ).toEqual({ kind: 'page', page: { id: 'CASE', caseId: 'PC-4418', index: 0 } });
+      navigate({ id: 'BULLETIN' }, 'ENVOI', {
+        ...CTX,
+        selectedCaseId: 'PC-4418',
+      }),
+    ).toEqual({
+      kind: 'page',
+      page: { id: 'CASE', caseId: 'PC-4418', index: 0 },
+    });
   });
 
   it('uses ANNULATION to cancel a form but to withdraw a page from a case', () => {
-    expect(navigate({ id: 'CORRECTION', caseId: 'PC-4418' }, 'ANNULATION', CTX)).toEqual(
-      { kind: 'back' },
-    );
-    expect(navigate({ id: 'CASE', caseId: 'PC-4418' }, 'ANNULATION', CTX)).toEqual({
+    expect(
+      navigate({ id: 'CORRECTION', caseId: 'PC-4418' }, 'ANNULATION', CTX),
+    ).toEqual({ kind: 'back' });
+    expect(
+      navigate({ id: 'CASE', caseId: 'PC-4418' }, 'ANNULATION', CTX),
+    ).toEqual({
       kind: 'page',
       page: { id: 'ANNULATION', caseId: 'PC-4418' },
     });
@@ -63,7 +92,9 @@ describe('navigate (pure key mapping)', () => {
 
   it('beeps (does nothing) when a key has no meaning on the page', () => {
     expect(navigate({ id: 'GUIDE' }, 'ENVOI', CTX)).toEqual({ kind: 'none' });
-    expect(navigate({ id: 'BULLETIN' }, 'CORRECTION', CTX)).toEqual({ kind: 'none' });
+    expect(navigate({ id: 'BULLETIN' }, 'CORRECTION', CTX)).toEqual({
+      kind: 'none',
+    });
   });
 });
 
@@ -79,7 +110,11 @@ describe('press (keys wired to the game)', () => {
     game.select('PC-4417');
     game.press('ENVOI');
 
-    expect(game.page.value).toEqual({ id: 'CASE', caseId: 'PC-4417', index: 0 });
+    expect(game.page.value).toEqual({
+      id: 'CASE',
+      caseId: 'PC-4417',
+      index: 0,
+    });
     expect(game.units.value).toBe(STARTING_UNITS - COSTS.READ_CASE);
     expect(game.accessLog.value.at(-1)!.text).toEqual({
       id: 'log.consulte',
@@ -116,7 +151,11 @@ describe('press (keys wired to the game)', () => {
     game.press('SUITE'); // CASE 1
 
     game.press('RETOUR');
-    expect(game.page.value).toEqual({ id: 'CASE', caseId: 'PC-4417', index: 0 });
+    expect(game.page.value).toEqual({
+      id: 'CASE',
+      caseId: 'PC-4417',
+      index: 0,
+    });
 
     game.press('RETOUR');
     expect(game.page.value).toEqual({ id: 'BULLETIN' });
@@ -172,7 +211,11 @@ describe('press (keys wired to the game)', () => {
     });
 
     game.press('ANNULATION');
-    expect(game.page.value).toEqual({ id: 'CASE', caseId: 'PC-4418', index: 0 });
+    expect(game.page.value).toEqual({
+      id: 'CASE',
+      caseId: 'PC-4418',
+      index: 0,
+    });
   });
 
   it('ENVOI on the resolution page returns to the new bulletin', () => {
