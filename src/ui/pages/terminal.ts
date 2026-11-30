@@ -15,6 +15,7 @@ import {
 import { locale, type MessageId, type TextRef, t, text } from '../../i18n';
 import {
   checkboxRow,
+  dialerChrome,
   framedBox,
   type KeycapItem,
   notePanel,
@@ -69,14 +70,10 @@ export function sommaireEntries(
   sweepstakesEntered = false,
 ): SommaireEntry[] {
   const entries: { action: SommaireAction; ref: TextRef }[] = [];
-  if (mode.kind === 'INBOX_CHECK') {
+  if (mode.kind === 'INBOX_CHECK' && sweepstakesEntered) {
     entries.push({
       action: 'CONNECT',
-      ref: {
-        id: sweepstakesEntered
-          ? 'menu.item.index.connectPrecog'
-          : 'menu.item.index.dialKiosque',
-      },
+      ref: { id: 'menu.item.index.connectPrecog' },
     });
   }
   if (caps.bulletin) {
@@ -223,7 +220,11 @@ export function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
     ),
   );
   b.moveTo(7, COLS - balance.length).print(balance, { fg: 'yellow' });
-  // Rows 9-15 carry the Menu component.
+  if (isHome) {
+    // Row 9 carries the dialer prompt; row 10 carries `<Dialer />` + `[ENVOI]`.
+    dialerChrome(b, 9, 10, COL.TEXT, t('form.label.kiosque.code'), WIDTH.TEXT);
+  }
+  // Rows 9-15 (or 12-15 on Home Terminal) carry the Menu component.
   const tallyRow = m.mode.kind === 'BRIEFING' ? 15 : 16;
   if (m.capabilities.bulletin) {
     b.moveTo(tallyRow, COL.TEXT).print(

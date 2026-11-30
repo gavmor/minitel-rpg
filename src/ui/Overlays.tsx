@@ -10,6 +10,7 @@
 import { Menu, Title } from 'videotex-ui';
 
 import { locale, t } from '../i18n';
+import { Dialer } from './Dialer';
 import { Field } from './Field';
 import { verbatim } from './format';
 import { COL, ROW, TITLE_WIDTH } from './layout';
@@ -40,25 +41,34 @@ export interface Handlers {
  */
 export function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
   switch (m.page.id) {
-    case 'SOMMAIRE':
+    case 'SOMMAIRE': {
+      const isHome = m.mode.kind === 'INBOX_CHECK';
       return (
         <>
           <Title level={1} row={ROW.SOMMAIRE_TITLE} col={COL.TITLE}>
             {verbatim(
-              t(m.mode.kind === 'INBOX_CHECK' ? 'title.home' : 'title.service'),
+              t(isHome ? 'title.home' : 'title.service'),
               locale.value,
               TITLE_WIDTH,
             )}
           </Title>
+          {isHome && (
+            <Dialer
+              row={10}
+              value={ui.kiosqueCode.value}
+              onChange={(v) => (ui.kiosqueCode.value = v)}
+            />
+          )}
           <Menu
             aria-label={t('aria.menu.index')}
             items={sommaireItems(m.capabilities, m.mode, m.sweepstakesEntered)}
-            row={ROW.SOMMAIRE_MENU}
+            row={isHome ? 12 : ROW.SOMMAIRE_MENU}
             col={COL.MENU}
             onSelect={h.onSommaire}
           />
         </>
       );
+    }
 
     case 'BULLETIN':
       if (m.bulletin.length === 0) return null;
@@ -143,11 +153,8 @@ export function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'KIOSQUE':
       return (
         <>
-          <Field
-            label={t('aria.zone.kiosqueCode')}
-            size={16}
+          <Dialer
             row={ROW.CORRECTION_FIELD}
-            col={COL.TEXT}
             value={ui.kiosqueCode.value}
             onChange={(v) => (ui.kiosqueCode.value = v)}
             {...TOUCH.CORRECTION_FIELD}

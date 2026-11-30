@@ -19,6 +19,32 @@ export interface KeycapItem {
 }
 
 /**
+ * Draw consistent Videotex dialer chrome around a `<Dialer />` field:
+ * a cyan prompt label on `labelRow` and an inverted-video `[ENVOI]` keycap
+ * signifier beside the 16-column input zone on `inputRow`.
+ */
+export function dialerChrome(
+  b: FoldingPageBuilder,
+  labelRow: number,
+  inputRow: number,
+  col: number,
+  label: string,
+  maxCols: number,
+  fieldSize = 16,
+): void {
+  b.moveTo(labelRow, col).print(verbatim(label, b.locale, maxCols), {
+    fg: 'cyan',
+  });
+  const badgeCol = col + fieldSize + 2;
+  if (badgeCol + 7 <= COLS) {
+    b.moveTo(inputRow, badgeCol).print(' ENVOI ', {
+      fg: 'black',
+      bg: 'cyan',
+    });
+  }
+}
+
+/**
  * Draw an inverted-video Minitel keycap bar on `row` (e.g. `[SUITE] page  [ANNUL] effacer`).
  *
  * Stops cleanly if an item would run past column 40 so nothing wraps or clips

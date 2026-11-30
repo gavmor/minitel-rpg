@@ -574,16 +574,17 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     const t = mount({ mode: { kind: 'INBOX_CHECK' } });
     const { game } = t;
 
-    // Layer 0: Sommaire has 4 items (Connect 3615 PRECOG, Mailbox, Free Guide, Skip),
-    // generic OS chrome (no 3615 PRECOG banner or Vallois yet), and 0 min credit.
+    // Layer 0: Home Terminal has the `<Dialer />` input plus 3 menu items
+    // (Mailbox, Free Guide, Skip) — generic OS chrome, no Vallois, 0 min credit.
     expect(t.text()).toContain('ACCUEIL');
     expect(t.text()).toContain('POSTE ABONNE');
     expect(t.text()).not.toContain('VALLOIS');
     expect(t.text()).not.toContain('BUREAU DE PREVISION');
-    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
 
-    // Trying to dial Kiosque at 0 min is refused diegetically
-    t.choose(/appeler 3615 kiosque/i);
+    // Dialing 3615 PRECOG via `<Dialer />` at 0 min is refused diegetically
+    t.type('Code service', '3615 PRECOG');
+    t.key('send');
     expect(game.mode.value).toEqual({ kind: 'INBOX_CHECK' });
     expect(screen.getByRole('status').textContent).toContain(
       'UNITES INSUFFISANTES',
@@ -601,10 +602,13 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     t.type('Votre nom', 'MOREAU');
     t.key('send');
 
-    // Redeeming returns to Home Terminal with +5 min and the mandatory summons
+    // Redeeming returns to Home Terminal with +5 min; dialing 3615 PRECOG via
+    // `<Dialer />` now connects to BRIEFING Stage 1
     expect(game.units.value).toBe(5);
     expect(game.page.value.id).toBe('SOMMAIRE');
-    t.choose(/convocation/i);
+    expect(screen.getByRole('button', { name: /convocation/i })).toBeTruthy();
+    t.type('Code service', '3615 PRECOG');
+    t.key('send');
 
     // Connects to BRIEFING Stage 1 with player's name and introduces Vallois
     expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });

@@ -533,6 +533,15 @@ export function createGame(options: GameOptions = {}): Game {
   function dialService(code: string): ActionResult<PageId> {
     const cleaned = code.trim().toUpperCase().replace(/\s+/g, ' ');
     if (!cleaned) return refuse('EMPTY');
+    if (mode.value.kind === 'INBOX_CHECK') {
+      if (units.value < SWEEPSTAKES_BONUS_MINUTES) return refuse('UNITS');
+      const short = cleaned.replace(/^361[15]\s*/, '');
+      if (short === 'PRECOG' || cleaned === '3615 PRECOG') {
+        setMode({ kind: 'BRIEFING', stage: 1 });
+        return { ok: true, cost: 0, value: 'SOMMAIRE' };
+      }
+      return refuse('NO_SUCH_CASE');
+    }
     const short = cleaned.replace(/^361[15]\s*/, '');
     const map: Record<string, PageId> = {
       PRECOG: 'SOMMAIRE',

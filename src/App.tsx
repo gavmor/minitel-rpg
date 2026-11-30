@@ -216,6 +216,24 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onKey(name: FunctionKeyName): void {
+    // On the Home Terminal, typing a 3611/3615 code into `<Dialer />` and
+    // pressing ENVOI dials that service directly; leaving it blank falls
+    // through to the default ENVOI navigation.
+    if (
+      name === 'send' &&
+      g.mode.value.kind === 'INBOX_CHECK' &&
+      g.page.value.id === 'SOMMAIRE' &&
+      ui.kiosqueCode.value.trim().length > 0
+    ) {
+      const res = g.dialService(ui.kiosqueCode.value);
+      if (!res.ok) {
+        say(REFUSAL[res.reason]);
+        return;
+      }
+      ui.resetForms();
+      say(null);
+      return;
+    }
     const before = g.units.value;
     const outcome = g.press(MINITEL_KEY[name]);
     switch (outcome.kind) {

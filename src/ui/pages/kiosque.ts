@@ -5,6 +5,7 @@ import type { Page } from 'videotex-ui';
 
 import { COSTS, type PageId } from '../../game';
 import { type TextRef, t, text } from '../../i18n';
+import { dialerChrome } from '../chrome';
 import { type FoldingPageBuilder, minutes, prose, verbatim } from '../format';
 import { COL, ROW, WIDTH } from '../layout';
 import {
@@ -49,8 +50,13 @@ export function kiosqueEntries(): KiosqueEntry[] {
 export function kiosquePage(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
   header(b, t('header.title.kiosque'), b.fold(minutes(m.units)));
-  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print(
-    verbatim(t('form.label.kiosque.code'), loc, WIDTH.TEXT),
+  dialerChrome(
+    b,
+    ROW.CORRECTION_FIELD - 1,
+    ROW.CORRECTION_FIELD,
+    COL.TEXT,
+    t('form.label.kiosque.code'),
+    WIDTH.TEXT,
   );
   keyboardHint(b, ROW.CORRECTION_FIELD);
   b.moveTo(7, COL.TEXT).print(

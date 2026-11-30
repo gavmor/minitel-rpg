@@ -374,7 +374,6 @@ export function createCatalogSchema(
 
     // --- menu items, 35 columns from column 4 --------------------------------
 
-    'menu.item.index.dialKiosque': MENU_ITEM,
     'menu.item.index.connectPrecog': MENU_ITEM,
     'menu.item.index.bulletin': MENU_ITEM,
     'menu.item.index.journal': MENU_ITEM,

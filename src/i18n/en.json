@@ -30,7 +30,6 @@
 
   "unit.minutes": "{count, number} min",
 
-  "menu.item.index.dialKiosque": "Dial 3615 Kiosque",
   "menu.item.index.connectPrecog": "3615 PRECOG — Summons",
   "menu.item.index.bulletin": "Prediction bulletin",
   "menu.item.index.journal": "Access log",
