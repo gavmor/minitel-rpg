@@ -7,7 +7,7 @@
  */
 import { COLS, type ColorInput } from 'videotex-ui';
 
-import { type FoldingPageBuilder, verbatim } from './format';
+import { type FoldingPageBuilder, prose, verbatim } from './format';
 
 export interface KeycapItem {
   /** Key legend printed in inverted video (e.g. "SUITE", "ANNULATION", "?"). */
@@ -112,4 +112,67 @@ export function framedBox(
   if (opts.bannerBg && height >= 3) {
     b.fill(top + 1, left + 1, 1, inner, { bg: opts.bannerBg });
   }
+}
+
+export interface NotePanelOptions {
+  borderFg?: ColorInput;
+  titleFg?: ColorInput;
+  bodyFg?: ColorInput;
+}
+
+/**
+ * Draw a discrete, titled Videotex dispatch/memo box (`+-- TITLE ---+`,
+ * wrapped body inside `| ... |`, `+--------+`).
+ */
+export function notePanel(
+  b: FoldingPageBuilder,
+  top: number,
+  height: number,
+  title: string,
+  body: string,
+  opts: NotePanelOptions = {},
+): void {
+  const borderFg = opts.borderFg ?? 'cyan';
+  const titleFg = opts.titleFg ?? 'yellow';
+  const bodyFg = opts.bodyFg ?? 'white';
+  framedBox(b, top, 0, COLS, height, { borderFg });
+  const foldedTitle = verbatim(title, b.locale, COLS - 6);
+  if (foldedTitle) {
+    b.moveTo(top, 2).print(` ${foldedTitle} `, { fg: titleFg });
+  }
+  const innerWidth = COLS - 4;
+  const maxBodyRows = Math.max(0, height - 2);
+  const wrapped = prose(body, b.locale, innerWidth).slice(0, maxBodyRows);
+  wrapped.forEach((line, i) => {
+    if (line.length > 0) {
+      b.moveTo(top + 1 + i, 2).print(line, { fg: bodyFg });
+    }
+  });
+}
+
+/**
+ * Draw a compact 1-2 row dispatch with an inverted-video sender badge
+ * (e.g. `[ VALLOIS ] File closed. ENVOI to continue.`).
+ */
+export function dispatchLine(
+  b: FoldingPageBuilder,
+  row: number,
+  col: number,
+  sender: string,
+  body: string,
+  opts: { badgeBg?: ColorInput; bodyFg?: ColorInput; maxLines?: number } = {},
+): void {
+  const badge = ` ${verbatim(sender, b.locale, 12)} `;
+  b.moveTo(row, col).print(badge, {
+    fg: 'black',
+    bg: opts.badgeBg ?? 'yellow',
+  });
+  const textCol = col + badge.length + 1;
+  const avail = Math.max(1, COLS - textCol);
+  const wrapped = prose(body, b.locale, avail).slice(0, opts.maxLines ?? 2);
+  wrapped.forEach((line, i) => {
+    if (line.length > 0) {
+      b.moveTo(row + i, textCol).print(line, { fg: opts.bodyFg ?? 'white' });
+    }
+  });
 }

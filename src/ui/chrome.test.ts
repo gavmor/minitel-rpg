@@ -1,7 +1,14 @@
 import { COLS, pageToText, toColor } from 'videotex-ui';
 import { describe, expect, it } from 'vitest';
 
-import { checkboxRow, framedBox, keycapBar, pageDots } from './chrome';
+import {
+  checkboxRow,
+  dispatchLine,
+  framedBox,
+  keycapBar,
+  notePanel,
+  pageDots,
+} from './chrome';
 import { FoldingPageBuilder } from './format';
 
 describe('Videotex chrome primitives', () => {
@@ -45,5 +52,30 @@ describe('Videotex chrome primitives', () => {
     expect(lines[3]).toBe(`+${'-'.repeat(COLS - 2)}+`);
     expect(lines[7]).toBe(`+${'-'.repeat(COLS - 2)}+`);
     expect(page.cells[4]?.[1]?.bg).toBe(toColor('magenta'));
+  });
+
+  it('notePanel renders a titled dispatch box with wrapped interior copy', () => {
+    const b = new FoldingPageBuilder('en');
+    notePanel(
+      b,
+      18,
+      5,
+      'VALLOIS — DESK CHIEF',
+      'Take the desk. Open the file, then request an intervention.',
+    );
+    const lines = pageToText(b.build()).split('\n');
+    expect(lines[18]).toContain('VALLOIS - DESK CHIEF');
+    expect(lines[19]).toContain('| TAKE THE DESK.');
+    expect(lines[22]).toBe(`+${'-'.repeat(COLS - 2)}+`);
+  });
+
+  it('dispatchLine prints an inverted-video sender badge alongside prose', () => {
+    const b = new FoldingPageBuilder('en');
+    dispatchLine(b, 21, 1, 'VALLOIS', 'File closed. ENVOI to continue.');
+    const page = b.build();
+    const lines = pageToText(page).split('\n');
+    expect(lines[21]).toContain('VALLOIS');
+    expect(page.cells[21]?.[2]?.bg).toBe(toColor('yellow'));
+    expect(page.cells[21]?.[2]?.fg).toBe(toColor('black'));
   });
 });

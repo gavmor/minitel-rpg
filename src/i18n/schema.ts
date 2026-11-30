@@ -649,6 +649,9 @@ export function createCatalogSchema(
     'keycap.next': { mode: 'verbatim', maxCols: 10 },
     'keycap.back': { mode: 'verbatim', maxCols: 10 },
     'keycap.delete': { mode: 'verbatim', maxCols: 10 },
+    'panel.title.vallois': { mode: 'verbatim', maxCols: 34 },
+    'panel.title.inboxFull': { mode: 'verbatim', maxCols: 34 },
+    'badge.vallois': { mode: 'verbatim', maxCols: 12 },
     'prose.sweepstakes.explain': {
       mode: 'wrap',
       maxCols: WIDTH.TEXT,
@@ -954,17 +957,17 @@ export function createCatalogSchema(
     'content.player.amendment.1': AMENDMENT,
     // --- onboarding directives & dossiers (PC-4410..4412) ---------------------
 
-    'prose.mode.inboxCheck': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'prose.tutorial.stage1': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'prose.tutorial.stage2': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'prose.tutorial.stage3': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'prose.tutorial.passed': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'prose.mode.inboxCheck': { mode: 'wrap', maxCols: 36, maxLines: 3 },
+    'prose.tutorial.stage1': { mode: 'wrap', maxCols: 36, maxLines: 3 },
+    'prose.tutorial.stage2': { mode: 'wrap', maxCols: 36, maxLines: 3 },
+    'prose.tutorial.stage3': { mode: 'wrap', maxCols: 36, maxLines: 3 },
+    'prose.tutorial.passed': { mode: 'wrap', maxCols: 29, maxLines: 2 },
     'prose.tutorial.handoff': {
       mode: 'wrap',
-      maxCols: WIDTH.TEXT,
+      maxCols: 29,
       maxLines: 2,
     },
-    'prose.tutorial.retry': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'prose.tutorial.retry': { mode: 'wrap', maxCols: 29, maxLines: 2 },
 
     'content.junk1.sender': TEXT_ROW,
     'content.junk1.subject': MENU_ITEM,

@@ -48,9 +48,11 @@ import {
 import { locale, type MessageId, type TextRef, t, text } from '../i18n';
 import {
   checkboxRow,
+  dispatchLine,
   framedBox,
   type KeycapItem,
   keycapBar,
+  notePanel,
   pageDots,
 } from './chrome';
 import {
@@ -584,9 +586,10 @@ function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
     ),
   );
   b.moveTo(7, COLS - balance.length).print(balance, { fg: 'yellow' });
-  // Rows 9-14 carry the Menu component.
+  // Rows 9-15 carry the Menu component.
+  const tallyRow = m.mode.kind === 'BRIEFING' ? 15 : 16;
   if (m.capabilities.bulletin) {
-    b.moveTo(16, COL.TEXT).print(
+    b.moveTo(tallyRow, COL.TEXT).print(
       verbatim(
         text({
           id: 'row.index.bulletinCount',
@@ -599,7 +602,7 @@ function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
     );
   }
   if (m.capabilities.log) {
-    b.moveTo(17, COL.TEXT).print(
+    b.moveTo(tallyRow + 1, COL.TEXT).print(
       verbatim(
         text({ id: 'row.index.journalCount', values: { count: m.log.length } }),
         loc,
@@ -612,14 +615,15 @@ function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
     );
   }
   if (m.modeNotice) {
-    lines(
-      b,
-      19,
-      COL.TEXT,
-      prose(text(m.modeNotice), loc, WIDTH.TEXT),
-      { fg: 'yellow' },
-      22,
-    );
+    const panelTitle =
+      m.mode.kind === 'INBOX_CHECK'
+        ? t('panel.title.inboxFull')
+        : t('panel.title.vallois');
+    notePanel(b, 18, 5, panelTitle, text(m.modeNotice), {
+      borderFg: m.mode.kind === 'INBOX_CHECK' ? 'magenta' : 'cyan',
+      titleFg: 'yellow',
+      bodyFg: 'white',
+    });
   } else {
     lines(b, 19, COL.TEXT, prose(t('prose.index.notice'), loc, WIDTH.TEXT), {
       fg: 'magenta',
@@ -1256,21 +1260,32 @@ function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
       },
     );
   } else if (r.briefing?.outcome === 'HANDOFF') {
-    lines(
+    dispatchLine(
       b,
       21,
       COL.TEXT,
-      prose(t('prose.tutorial.handoff'), loc, WIDTH.TEXT),
-      { fg: 'green' },
+      t('badge.vallois'),
+      t('prose.tutorial.handoff'),
+      { badgeBg: 'green', bodyFg: 'green' },
     );
   } else if (r.briefing?.outcome === 'PASSED') {
-    lines(b, 21, COL.TEXT, prose(t('prose.tutorial.passed'), loc, WIDTH.TEXT), {
-      fg: 'green',
-    });
+    dispatchLine(
+      b,
+      21,
+      COL.TEXT,
+      t('badge.vallois'),
+      t('prose.tutorial.passed'),
+      { badgeBg: 'cyan', bodyFg: 'green' },
+    );
   } else if (r.briefing?.outcome === 'RETRY') {
-    lines(b, 21, COL.TEXT, prose(t('prose.tutorial.retry'), loc, WIDTH.TEXT), {
-      fg: 'yellow',
-    });
+    dispatchLine(
+      b,
+      21,
+      COL.TEXT,
+      t('badge.vallois'),
+      t('prose.tutorial.retry'),
+      { badgeBg: 'yellow', bodyFg: 'yellow' },
+    );
   } else {
     lines(
       b,
