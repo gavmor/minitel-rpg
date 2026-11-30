@@ -635,18 +635,11 @@ export function createCatalogSchema(
     'prose.service.taxi': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.service.fleurs': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.service.stage': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'row.inbox.creditZero': {
+    'row.inbox.count': {
       mode: 'verbatim',
       maxCols: WIDTH.TEXT,
-      sampleValues: { need: 5 },
+      sampleValues: { count: WORST_CASE.count },
     },
-    'row.inbox.creditReady': {
-      mode: 'verbatim',
-      maxCols: WIDTH.TEXT,
-      sampleValues: { count: 5 },
-    },
-    'row.inbox.sweepstakesDone': TEXT_ROW,
-    'row.inbox.sweepstakesTodo': TEXT_ROW,
     'keycap.open': { mode: 'verbatim', maxCols: 10 },
     'keycap.index': { mode: 'verbatim', maxCols: 10 },
     'keycap.keys': { mode: 'verbatim', maxCols: 10 },

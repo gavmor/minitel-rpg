@@ -10,11 +10,9 @@ import {
   COSTS,
   type InboxItem,
   type ServiceMode,
-  SWEEPSTAKES_BONUS_MINUTES,
 } from '../../game';
 import { locale, type MessageId, type TextRef, t, text } from '../../i18n';
 import {
-  checkboxRow,
   dialerChrome,
   framedBox,
   type KeycapItem,
@@ -282,32 +280,20 @@ export function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
   header(b, t('header.title.mailbox'), issueTag(m));
   if (m.mode.kind === 'INBOX_CHECK') {
-    const ready = m.units >= SWEEPSTAKES_BONUS_MINUTES;
-    checkboxRow(
-      b,
-      3,
-      COL.TEXT,
-      ready,
-      ready
-        ? text({ id: 'row.inbox.creditReady', values: { count: m.units } })
-        : text({
-            id: 'row.inbox.creditZero',
-            values: { need: SWEEPSTAKES_BONUS_MINUTES },
-          }),
-      WIDTH.TEXT,
-    );
-    checkboxRow(
-      b,
-      4,
-      COL.TEXT,
-      m.sweepstakesEntered,
-      t(
-        m.sweepstakesEntered
-          ? 'row.inbox.sweepstakesDone'
-          : 'row.inbox.sweepstakesTodo',
+    const count = inboxMenuEntries(m.inboxItems, m.sweepstakesEntered).length;
+    b.moveTo(3, COL.TEXT).print(
+      verbatim(
+        text({ id: 'row.inbox.count', values: { count } }),
+        loc,
+        WIDTH.TEXT,
       ),
-      WIDTH.TEXT,
+      { fg: 'cyan' },
     );
+    if (count === 0) {
+      b.moveTo(5, COL.TEXT).print(
+        verbatim(t('row.mailbox.empty'), loc, WIDTH.TEXT),
+      );
+    }
     // Rows 7.. carry the inbox Menu component.
     keycapHint(b, [
       { key: 'ENVOI', label: t('keycap.open'), bg: 'cyan' },
