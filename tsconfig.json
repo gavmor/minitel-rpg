@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-    "types": ["vite/client", "vitest/globals"],
+    "types": ["vite/client", "vitest/globals", "node"],
 
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
@@ -25,5 +25,5 @@
       "react/jsx-runtime": ["./node_modules/preact/jsx-runtime/"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "scripts", "vite.config.ts"]
 }

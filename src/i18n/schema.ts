@@ -265,9 +265,16 @@ export function messageIds(): MessageId[] {
   return Object.keys(catalogSchema) as MessageId[];
 }
 
-/** The constraint for `id`, with the defaults applied. */
-export function resolveConstraint(id: MessageId): ResolvedConstraint {
-  const { mode, maxCols, maxLines, sampleValues, offGrid } = catalogSchema[id];
+/**
+ * One entry with its defaults filled in.
+ *
+ * Separate from {@link resolveConstraint} so that a checker driven by a
+ * *synthetic* entry — a test fixture that is deliberately too wide — applies
+ * exactly the same defaults as the shipped manifest, instead of restating
+ * them and drifting.
+ */
+export function resolve(constraint: MessageConstraint): ResolvedConstraint {
+  const { mode, maxCols, maxLines, sampleValues, offGrid } = constraint;
   return {
     mode,
     maxCols: maxCols ?? DEFAULT_MAX_COLS,
@@ -275,4 +282,9 @@ export function resolveConstraint(id: MessageId): ResolvedConstraint {
     sampleValues: sampleValues ?? {},
     offGrid: offGrid ?? false,
   };
+}
+
+/** The constraint for `id`, with the defaults applied. */
+export function resolveConstraint(id: MessageId): ResolvedConstraint {
+  return resolve(catalogSchema[id]);
 }
