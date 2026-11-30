@@ -1,27 +1,51 @@
-import { batch, computed, signal } from '@preact/signals-core';
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
-
-import { formatStamp, systemClock, type Clock } from './clock.js';
-import { buildPlayerCase, seedCases } from './content.js';
-import { navigate, type NavContext, type NavOutcome } from './navigation.js';
-import { countActorEntries, predictionRisk } from './prediction.js';
-import { NO_ACTIVITY, resolveCase, type CaseActivity } from './resolution.js';
-import { mulberry32, type Rng } from './rng.js';
+import { batch, computed, signal } from '@preact/signals-core';
 import type { MessageId, TextRef } from '../i18n/ids';
+import { type Clock, formatStamp, systemClock } from './clock.js';
+import {
+  briefingCases,
+  briefingSeedLog,
+  buildPlayerCase,
+  seedCases,
+  seedDirectory,
+  seedJunkMail,
+} from './content.js';
+import {
+  capabilitiesForMode,
+  type NavContext,
+  type NavOutcome,
+  navigate,
+} from './navigation.js';
+import { countActorEntries, predictionRisk } from './prediction.js';
+import {
+  type CaseActivity,
+  matchesTimeWindow,
+  NO_ACTIVITY,
+  resolveCase,
+} from './resolution.js';
+import { mulberry32, type Rng } from './rng.js';
 import type {
   AccessLogEntry,
   ActionResult,
   Annulment,
+  BriefingStage,
+  Capabilities,
   CaseResolution,
   Correction,
+  DirectoryEntry,
+  InboxItem,
   InterventionRequest,
   LogKind,
   Message,
   MinitelKey,
+  PageId,
   PageRef,
   PrecogCase,
   RefusalReason,
   ResolutionReport,
+  ServiceMode,
+  WorldAction,
+  WorldEffect,
 } from './types.js';
 
 /** Minutes online. Units are the only resource the player spends. */
@@ -33,6 +57,11 @@ export const COSTS = {
   INTERVENTION: 3,
   /** The premise charges for GUIDE on purpose: even help costs minutes. */
   GUIDE: 1,
+  /** Userspace Kiosque services: higher minute cost, 0% Bureau log risk. */
+  ANNU: 1,
+  TAXI: 5,
+  FLEURS: 5,
+  STAGE: 4,
 } as const;
 
 /** Allowance granted at the start of each issue. Unspent units carry over. */
@@ -49,6 +78,8 @@ export interface GameOptions {
   /** Override the seeded issue-1 bulletin. */
   cases?: PrecogCase[];
   startingUnits?: number;
+  /** Initial operating mode of the terminal (defaults to LIVE for tests). */
+  mode?: ServiceMode;
 }
 
 /**
@@ -82,26 +113,44 @@ const LOG_MESSAGE: Record<LogKind, MessageId> = {
 };
 
 export interface Game {
+  /** Current subscriber name (reactive via {@link subscriberName}). */
   readonly playerName: string;
 
   // --- state signals -------------------------------------------------------
+  /** Subscriber name — updated if the player enters their name in the sweepstakes. */
+  subscriberName: Signal<string>;
   /** Minutes of connection time left. */
   units: Signal<number>;
   issue: Signal<number>;
   cases: Signal<PrecogCase[]>;
   accessLog: Signal<AccessLogEntry[]>;
   mailbox: Signal<Message[]>;
+  /** Junk-mail flyers waiting in the inbox during INBOX_CHECK mode. */
+  inboxItems: Signal<InboxItem[]>;
+  /** True once the player has entered the Layer 0 sweepstakes. */
+  sweepstakesEntered: Signal<boolean>;
   corrections: Signal<Correction[]>;
   annulments: Signal<Annulment[]>;
   interventions: Signal<InterventionRequest[]>;
+  /** Off-log real-world actions booked through Kiosque userspace services. */
+  worldActions: Signal<WorldAction[]>;
+  /** Most recent 3611 ANNU directory lookup query and results. */
+  lastDirectoryQuery: Signal<string | null>;
+  lastDirectoryResults: Signal<DirectoryEntry[]>;
   page: Signal<PageRef>;
   history: Signal<PageRef[]>;
   selectedCaseId: Signal<string | null>;
   /** Bumped by REPETITION so a view can redraw without any state change. */
   repaints: Signal<number>;
   lastResolution: Signal<ResolutionReport | null>;
+  /** Active operating mode of the terminal (INBOX_CHECK, BRIEFING, or LIVE). */
+  mode: Signal<ServiceMode>;
 
   // --- computed ------------------------------------------------------------
+  /** Active feature gates for the current operating mode. */
+  capabilities: ReadonlySignal<Capabilities>;
+  /** Mode-specific notice for SOMMAIRE, or null in LIVE mode. */
+  modeNotice: ReadonlySignal<TextRef | null>;
   /** Chance the Bureau names the player in the next issue. */
   risk: ReadonlySignal<number>;
   /** Cases published up to and including the current issue. */
@@ -112,6 +161,7 @@ export interface Game {
 
   // --- queries -------------------------------------------------------------
   getCase(caseId: string): PrecogCase | undefined;
+  getInboxItem(itemId: string): InboxItem | undefined;
   caseView(caseId: string): CaseViewPage[];
   caseActivity(caseId: string, issue?: number): CaseActivity;
 
@@ -125,8 +175,19 @@ export interface Game {
     name: string,
     code: string,
   ): ActionResult<InterventionRequest>;
+  deleteInboxItem(itemId: string): ActionResult<undefined>;
+  enterSweepstakes(name: string): ActionResult<string>;
+  dialService(code: string): ActionResult<PageId>;
+  lookupDirectory(query: string): ActionResult<DirectoryEntry[]>;
+  submitWorldAction(
+    service: 'TAXI' | 'FLEURS' | 'STAGE',
+    targetName: string,
+    place: string,
+    datetime: string,
+  ): ActionResult<WorldAction>;
   openGuide(): ActionResult<undefined>;
   resolveIssue(): ResolutionReport;
+  setMode(next: ServiceMode): void;
 
   // --- navigation ----------------------------------------------------------
   select(caseId: string | null): void;
@@ -136,31 +197,69 @@ export interface Game {
 }
 
 export function createGame(options: GameOptions = {}): Game {
-  const playerName = options.playerName ?? 'DURAND';
   const rng = options.rng ?? mulberry32(0x3615);
   const clock = options.clock ?? systemClock;
 
-  const units = signal(options.startingUnits ?? STARTING_UNITS);
+  const startingUnits = options.startingUnits ?? STARTING_UNITS;
+  const initialMode: ServiceMode = options.mode ?? { kind: 'LIVE' };
+  const subscriberName = signal(options.playerName ?? 'DURAND');
+  const mode = signal<ServiceMode>(initialMode);
+  const units = signal(startingUnits);
   const issue = signal(1);
-  const cases = signal<PrecogCase[]>(options.cases ?? seedCases());
-  const accessLog = signal<AccessLogEntry[]>([]);
-  const mailbox = signal<Message[]>([]);
-  const corrections = signal<Correction[]>([]);
-  const annulments = signal<Annulment[]>([]);
-  const interventions = signal<InterventionRequest[]>([]);
-  const page = signal<PageRef>({ id: 'SOMMAIRE' });
-  const history = signal<PageRef[]>([]);
-  const selectedCaseId = signal<string | null>(null);
-  const repaints = signal(0);
-  const lastResolution = signal<ResolutionReport | null>(null);
+  const cases = signal<PrecogCase[]>(
+    initialMode.kind === 'BRIEFING'
+      ? briefingCases(initialMode.stage, 1)
+      : initialMode.kind === 'INBOX_CHECK'
+        ? []
+        : (options.cases ?? seedCases()),
+  );
+  const inboxItems = signal<InboxItem[]>(
+    initialMode.kind === 'INBOX_CHECK' ? seedJunkMail() : [],
+  );
+  const sweepstakesEntered = signal(false);
 
   let seq = 0;
   let nextCaseNumber = 4420;
   const nextSeq = () => (seq += 1);
   const stamp = () => formatStamp(clock());
 
+  const accessLog = signal<AccessLogEntry[]>(
+    initialMode.kind === 'BRIEFING'
+      ? briefingSeedLog(initialMode.stage, 1, stamp(), nextSeq)
+      : [],
+  );
+  const mailbox = signal<Message[]>([]);
+  const corrections = signal<Correction[]>([]);
+  const annulments = signal<Annulment[]>([]);
+  const interventions = signal<InterventionRequest[]>([]);
+  const worldActions = signal<WorldAction[]>([]);
+  const lastDirectoryQuery = signal<string | null>(null);
+  const lastDirectoryResults = signal<DirectoryEntry[]>([]);
+  const directory = seedDirectory();
+  const page = signal<PageRef>({ id: 'SOMMAIRE' });
+  const history = signal<PageRef[]>([]);
+  const selectedCaseId = signal<string | null>(null);
+  const repaints = signal(0);
+  const lastResolution = signal<ResolutionReport | null>(null);
+
+  const capabilities = computed(() => capabilitiesForMode(mode.value));
+  const modeNotice = computed<TextRef | null>(() => {
+    const m = mode.value;
+    if (m.kind === 'INBOX_CHECK') return { id: 'prose.mode.inboxCheck' };
+    if (m.kind === 'BRIEFING') {
+      const ids: Record<BriefingStage, MessageId> = {
+        1: 'prose.tutorial.stage1',
+        2: 'prose.tutorial.stage2',
+        3: 'prose.tutorial.stage3',
+      };
+      return { id: ids[m.stage] };
+    }
+    return null;
+  });
   const risk = computed(() =>
-    predictionRisk(accessLog.value, issue.value, playerName),
+    capabilities.value.riskActive
+      ? predictionRisk(accessLog.value, issue.value, subscriberName.value)
+      : 0,
   );
   const bulletin = computed(() =>
     cases.value.filter((c) => c.issue <= issue.value),
@@ -174,6 +273,8 @@ export function createGame(options: GameOptions = {}): Game {
   });
 
   const getCase = (caseId: string) => cases.value.find((c) => c.id === caseId);
+  const getInboxItem = (itemId: string) =>
+    inboxItems.value.find((item) => item.id === itemId);
 
   /**
    * The SUITE-reachable screens of a case: the majority report first, then one
@@ -256,7 +357,7 @@ export function createGame(options: GameOptions = {}): Game {
   function log(
     kind: LogKind,
     caseId: string | null,
-    actor = playerName,
+    actor = subscriberName.value,
   ): AccessLogEntry {
     const entry: AccessLogEntry = {
       seq: nextSeq(),
@@ -299,12 +400,38 @@ export function createGame(options: GameOptions = {}): Game {
     const filed = interventions.value.filter(
       (x) => x.issue === forIssue && x.caseId === caseId,
     );
+    const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
+    const casePlace = norm(c.place);
+    const caseName = norm(c.name);
+    const issueActions = worldActions.value.filter((w) => w.issue === forIssue);
+    const witnessed = issueActions.some(
+      (w) =>
+        w.effect === 'WITNESS' &&
+        norm(w.place) === casePlace &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
+    const relocated = issueActions.some(
+      (w) =>
+        w.effect === 'RELOCATE' &&
+        norm(w.place) === casePlace &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
+    const alibi = issueActions.some(
+      (w) =>
+        (w.effect === 'ALIBI' ||
+          (w.service === 'TAXI' && norm(w.targetName) === caseName)) &&
+        norm(w.targetName) === caseName &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
     return {
       reads,
       corrected,
       annulled,
       intervention: filed.length > 0,
       validIntervention: filed.some((x) => x.valid),
+      witnessed,
+      relocated,
+      alibi,
     };
   }
 
@@ -375,7 +502,10 @@ export function createGame(options: GameOptions = {}): Game {
                 ...x.amendments,
                 {
                   id: 'content.amendment.correction',
-                  values: { version: x.version + 1, actor: playerName },
+                  values: {
+                    version: x.version + 1,
+                    actor: subscriberName.value,
+                  },
                 },
               ],
             }
@@ -442,13 +572,161 @@ export function createGame(options: GameOptions = {}): Game {
     return { ok: true, cost: COSTS.INTERVENTION, value: request };
   }
 
-  function openGuide(): ActionResult<undefined> {
-    if (units.value < COSTS.GUIDE) return refuse('UNITS');
+  function deleteInboxItem(itemId: string): ActionResult<undefined> {
+    if (!getInboxItem(itemId)) return refuse('NO_SUCH_CASE');
     batch(() => {
-      spend(COSTS.GUIDE);
+      inboxItems.value = inboxItems.value.filter((item) => item.id !== itemId);
+      if (
+        mode.value.kind === 'INBOX_CHECK' &&
+        inboxItems.value.length === 0 &&
+        sweepstakesEntered.value
+      ) {
+        setMode({ kind: 'BRIEFING', stage: 1 });
+      } else {
+        back();
+      }
+    });
+    return { ok: true, cost: 0, value: undefined };
+  }
+
+  function enterSweepstakes(name: string): ActionResult<string> {
+    const cleaned = name.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!cleaned) return refuse('EMPTY');
+    batch(() => {
+      subscriberName.value = cleaned;
+      sweepstakesEntered.value = true;
+      if (mode.value.kind === 'INBOX_CHECK' && inboxItems.value.length === 0) {
+        setMode({ kind: 'BRIEFING', stage: 1 });
+      } else {
+        back();
+      }
+    });
+    return { ok: true, cost: 0, value: cleaned };
+  }
+
+  function dialService(code: string): ActionResult<PageId> {
+    const cleaned = code.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!cleaned) return refuse('EMPTY');
+    const short = cleaned.replace(/^361[15]\s*/, '');
+    const map: Record<string, PageId> = {
+      PRECOG: 'SOMMAIRE',
+      '3615 PRECOG': 'SOMMAIRE',
+      ANNU: 'SERVICE_ANNU',
+      '3611': 'SERVICE_ANNU',
+      TAXI: 'SERVICE_TAXI',
+      FLEURS: 'SERVICE_FLEURS',
+      STAGE: 'SERVICE_STAGE',
+    };
+    const target = map[short] ?? map[cleaned];
+    if (!target) return refuse('NO_SUCH_CASE');
+    pushPage({ id: target });
+    return { ok: true, cost: 0, value: target };
+  }
+
+  function lookupDirectory(query: string): ActionResult<DirectoryEntry[]> {
+    const q = query.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!q) return refuse('EMPTY');
+    if (units.value < COSTS.ANNU) return refuse('UNITS');
+    const matches = directory.filter(
+      (entry) =>
+        entry.name.toUpperCase().includes(q) ||
+        entry.place.toUpperCase().includes(q),
+    );
+    batch(() => {
+      spend(COSTS.ANNU);
+      lastDirectoryQuery.value = q;
+      lastDirectoryResults.value = matches;
+    });
+    return { ok: true, cost: COSTS.ANNU, value: matches };
+  }
+
+  function submitWorldAction(
+    service: 'TAXI' | 'FLEURS' | 'STAGE',
+    targetName: string,
+    place: string,
+    datetime: string,
+  ): ActionResult<WorldAction> {
+    const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
+    const name = norm(targetName);
+    const placeCode = norm(place);
+    const when = datetime.trim();
+    if (!when) return refuse('EMPTY');
+    if (service === 'FLEURS' && !placeCode) return refuse('EMPTY');
+    if (service === 'STAGE' && !name) return refuse('EMPTY');
+    if (service === 'TAXI' && !placeCode && !name) return refuse('EMPTY');
+
+    const cost = COSTS[service];
+    if (units.value < cost) return refuse('UNITS');
+
+    const effect: WorldEffect =
+      service === 'FLEURS'
+        ? 'WITNESS'
+        : service === 'STAGE'
+          ? 'ALIBI'
+          : placeCode
+            ? 'RELOCATE'
+            : 'ALIBI';
+
+    let action!: WorldAction;
+    batch(() => {
+      spend(cost);
+      action = {
+        seq: nextSeq(),
+        issue: issue.value,
+        service,
+        effect,
+        targetName: name || subscriberName.value,
+        place: placeCode,
+        datetime: when,
+        timestamp: stamp(),
+      };
+      worldActions.value = [...worldActions.value, action];
+    });
+    return { ok: true, cost, value: action };
+  }
+
+  function openGuide(): ActionResult<undefined> {
+    const cost = capabilities.value.guideFree ? 0 : COSTS.GUIDE;
+    if (units.value < cost) return refuse('UNITS');
+    batch(() => {
+      if (cost > 0) spend(cost);
       pushPage({ id: 'GUIDE' });
     });
-    return { ok: true, cost: COSTS.GUIDE, value: undefined };
+    return { ok: true, cost, value: undefined };
+  }
+
+  function setMode(next: ServiceMode): void {
+    batch(() => {
+      mode.value = next;
+      issue.value = 1;
+      units.value = startingUnits;
+      mailbox.value = [];
+      corrections.value = [];
+      annulments.value = [];
+      interventions.value = [];
+      worldActions.value = [];
+      lastDirectoryQuery.value = null;
+      lastDirectoryResults.value = [];
+      lastResolution.value = null;
+      selectedCaseId.value = null;
+      history.value = [];
+      page.value = { id: 'SOMMAIRE' };
+
+      if (next.kind === 'INBOX_CHECK') {
+        cases.value = [];
+        accessLog.value = [];
+        inboxItems.value = seedJunkMail();
+        sweepstakesEntered.value = false;
+      } else if (next.kind === 'BRIEFING') {
+        cases.value = briefingCases(next.stage, 1);
+        accessLog.value = briefingSeedLog(next.stage, 1, stamp(), nextSeq);
+        inboxItems.value = [];
+      } else {
+        cases.value = options.cases ?? seedCases();
+        accessLog.value = [];
+        inboxItems.value = [];
+      }
+    });
   }
 
   /**
@@ -461,6 +739,98 @@ export function createGame(options: GameOptions = {}): Game {
     const changes: CaseResolution[] = cases.value
       .filter((c) => c.issue <= closing)
       .map((c) => resolveCase(c, caseActivity(c.id, closing)));
+
+    const activeMode = mode.value;
+    if (activeMode.kind === 'BRIEFING') {
+      const { stage } = activeMode;
+      const passed =
+        changes.length > 0 && changes.every((r) => r.to === 'PREVENTED');
+
+      if (!passed) {
+        const nextIssue = closing + 1;
+        const nextCases = briefingCases(stage, nextIssue);
+        const seeded = briefingSeedLog(stage, nextIssue, stamp(), nextSeq);
+        const report: ResolutionReport = {
+          issue: closing,
+          changes,
+          risk: 0,
+          roll: 1,
+          playerNamed: false,
+          newCases: [],
+          briefing: { stage, outcome: 'RETRY' },
+        };
+        batch(() => {
+          cases.value = nextCases;
+          if (seeded.length > 0) {
+            accessLog.value = [...accessLog.value, ...seeded];
+          }
+          issue.value = nextIssue;
+          units.value = startingUnits;
+          lastResolution.value = report;
+          selectedCaseId.value = null;
+          pushPage({ id: 'RESOLUTION' });
+        });
+        return report;
+      }
+
+      if (stage < 3) {
+        const nextStage = (stage + 1) as BriefingStage;
+        const nextIssue = closing + 1;
+        const nextCases = briefingCases(nextStage, nextIssue);
+        const seeded = briefingSeedLog(nextStage, nextIssue, stamp(), nextSeq);
+        const report: ResolutionReport = {
+          issue: closing,
+          changes,
+          risk: 0,
+          roll: 1,
+          playerNamed: false,
+          newCases: [],
+          briefing: { stage, outcome: 'PASSED' },
+        };
+        batch(() => {
+          mode.value = { kind: 'BRIEFING', stage: nextStage };
+          cases.value = nextCases;
+          if (seeded.length > 0) {
+            accessLog.value = [...accessLog.value, ...seeded];
+          }
+          issue.value = nextIssue;
+          units.value = startingUnits;
+          lastResolution.value = report;
+          selectedCaseId.value = null;
+          pushPage({ id: 'RESOLUTION' });
+        });
+        return report;
+      }
+
+      // Stage 3 complete — clean handoff to LIVE sandbox (Issue 1).
+      // No forced naming here: the player's own name surfaces organically
+      // from their live Access Log consultations in Issue 2+.
+      const report: ResolutionReport = {
+        issue: closing,
+        changes,
+        risk: 0,
+        roll: 1,
+        playerNamed: false,
+        newCases: [],
+        briefing: { stage: 3, outcome: 'HANDOFF' },
+      };
+      batch(() => {
+        mode.value = { kind: 'LIVE' };
+        issue.value = 1;
+        units.value = startingUnits;
+        cases.value = options.cases ?? seedCases();
+        accessLog.value = [];
+        mailbox.value = [];
+        corrections.value = [];
+        annulments.value = [];
+        interventions.value = [];
+        lastResolution.value = report;
+        selectedCaseId.value = null;
+        pushPage({ id: 'RESOLUTION' });
+      });
+      return report;
+    }
+
     const byId = new Map(changes.map((r) => [r.caseId, r]));
 
     const currentRisk = risk.value;
@@ -469,7 +839,7 @@ export function createGame(options: GameOptions = {}): Game {
     const reads = countActorEntries(
       accessLog.value,
       closing,
-      playerName,
+      subscriberName.value,
       'CONSULTE',
     );
 
@@ -478,7 +848,7 @@ export function createGame(options: GameOptions = {}): Game {
       newCases.push(
         buildPlayerCase({
           id: `PC-${nextCaseNumber++}`,
-          name: playerName,
+          name: subscriberName.value,
           issue: closing + 1,
           reads,
         }),
@@ -541,6 +911,10 @@ export function createGame(options: GameOptions = {}): Game {
     caseIds: bulletin.value.map((c) => c.id),
     selectedCaseId: selectedCaseId.value,
     caseViewLength: (caseId: string) => caseView(caseId).length,
+    inboxItemLength: (itemId: string) =>
+      getInboxItem(itemId)?.pages.length ?? 1,
+    capabilities: capabilities.value,
+    modeKind: mode.value.kind,
   });
 
   /**
@@ -585,6 +959,10 @@ export function createGame(options: GameOptions = {}): Game {
           page.value = target;
           return outcome;
         }
+        if (target.id === 'INBOX_ITEM' && from.id === 'INBOX_ITEM') {
+          page.value = target;
+          return outcome;
+        }
         pushPage(target);
         return outcome;
       }
@@ -592,25 +970,37 @@ export function createGame(options: GameOptions = {}): Game {
   }
 
   return {
-    playerName,
+    get playerName() {
+      return subscriberName.value;
+    },
+    subscriberName,
     units,
     issue,
     cases,
     accessLog,
     mailbox,
+    inboxItems,
+    sweepstakesEntered,
     corrections,
     annulments,
     interventions,
+    worldActions,
+    lastDirectoryQuery,
+    lastDirectoryResults,
     page,
     history,
     selectedCaseId,
     repaints,
     lastResolution,
+    mode,
+    capabilities,
+    modeNotice,
     risk,
     bulletin,
     currentCase,
     currentLog,
     getCase,
+    getInboxItem,
     caseView,
     caseActivity,
     readCase,
@@ -618,8 +1008,14 @@ export function createGame(options: GameOptions = {}): Game {
     fileCorrection,
     annul,
     requestIntervention,
+    deleteInboxItem,
+    enterSweepstakes,
+    dialService,
+    lookupDirectory,
+    submitWorldAction,
     openGuide,
     resolveIssue,
+    setMode,
     select,
     goto,
     back,

@@ -41,6 +41,34 @@ export interface PrecogReading {
   dissenting: boolean;
 }
 
+/** Whether a predicted crime requires isolation (disrupted by a witness) or happens in public. */
+export type CaseSetting = 'PRIVATE' | 'PUBLIC';
+
+/** Userspace Teletel services reachable from the 3615 Kiosque (outside 3615 PRECOG). */
+export type UserspaceService = 'ANNU' | 'TAXI' | 'FLEURS' | 'STAGE';
+
+/** Systemic real-world effect produced by a userspace service. */
+export type WorldEffect = 'LOOKUP' | 'WITNESS' | 'RELOCATE' | 'ALIBI';
+
+/** One subscriber record returned by 3611 ANNU (electronic phone directory). */
+export interface DirectoryEntry {
+  name: string;
+  place: string;
+  occupation: TextRef;
+}
+
+/** One off-log real-world action booked through a userspace service. */
+export interface WorldAction {
+  seq: number;
+  issue: number;
+  service: UserspaceService;
+  effect: WorldEffect;
+  targetName: string;
+  place: string;
+  datetime: string;
+  timestamp: string;
+}
+
 export interface PrecogCase {
   /** Bulletin identifier, e.g. "PC-4417". */
   id: string;
@@ -71,11 +99,17 @@ export interface PrecogCase {
   truth: CaseTruth;
   /** True when the subject is the player. */
   isPlayer: boolean;
+  /** Optional environmental trait grounded in the readings (PRIVATE crimes are disrupted by a WITNESS). */
+  setting?: CaseSetting;
 }
 
 /** Kinds of entry that appear in the public access log. */
 export type LogKind =
-  'CONSULTE' | 'CORRECTION' | 'ANNULATION' | 'INTERVENTION' | 'MESSAGE';
+  | 'CONSULTE'
+  | 'CORRECTION'
+  | 'ANNULATION'
+  | 'INTERVENTION'
+  | 'MESSAGE';
 
 export interface AccessLogEntry {
   /** Monotonic sequence number, oldest first. */
@@ -137,6 +171,13 @@ export type PageId =
   | 'CASE'
   | 'LOG'
   | 'MAILBOX'
+  | 'INBOX_ITEM'
+  | 'SWEEPSTAKES'
+  | 'KIOSQUE'
+  | 'SERVICE_ANNU'
+  | 'SERVICE_TAXI'
+  | 'SERVICE_FLEURS'
+  | 'SERVICE_STAGE'
   | 'MESSAGE'
   | 'CORRECTION'
   | 'ANNULATION'
@@ -148,7 +189,9 @@ export interface PageRef {
   id: PageId;
   /** Case the page is about, when the page needs one. */
   caseId?: string;
-  /** Index within a paged case view (majority report then precog readings). */
+  /** Inbox junk-mail item id when reading an INBOX_ITEM page. */
+  inboxItemId?: string;
+  /** Index within a paged view (case view or multi-page inbox item). */
   index?: number;
 }
 
@@ -165,7 +208,11 @@ export type MinitelKey =
 
 /** Why an action was refused. */
 export type RefusalReason =
-  'UNITS' | 'NO_SUCH_CASE' | 'CASE_CLOSED' | 'EMPTY' | 'ALREADY_ANNULLED';
+  | 'UNITS'
+  | 'NO_SUCH_CASE'
+  | 'CASE_CLOSED'
+  | 'EMPTY'
+  | 'ALREADY_ANNULLED';
 
 export type ActionResult<T = undefined> =
   | { ok: true; cost: number; value: T }
@@ -182,6 +229,41 @@ export interface CaseResolution {
   reason: TextRef;
 }
 
+/** Desk-handoff stage number during BRIEFING mode. */
+export type BriefingStage = 1 | 2 | 3;
+
+/** Operating mode of the 3615 PRECOG terminal. */
+export type ServiceMode =
+  | { kind: 'INBOX_CHECK' }
+  | { kind: 'BRIEFING'; stage: BriefingStage }
+  | { kind: 'LIVE' };
+
+/** Outcome of closing an issue during BRIEFING mode. */
+export type BriefingOutcome = 'PASSED' | 'RETRY' | 'HANDOFF';
+
+/** One junk-mail flyer sitting in the inbox during INBOX_CHECK mode. */
+export interface InboxItem {
+  id: string;
+  sender: TextRef;
+  subject: TextRef;
+  /** One entry per SUITE-reachable screen. */
+  pages: TextRef[];
+}
+
+/** Feature gates active under the current ServiceMode; all true in LIVE mode. */
+export interface Capabilities {
+  bulletin: boolean;
+  log: boolean;
+  mailbox: boolean;
+  kiosque: boolean;
+  guide: boolean;
+  guideFree: boolean;
+  intervention: boolean;
+  correction: boolean;
+  annulation: boolean;
+  riskActive: boolean;
+}
+
 export interface ResolutionReport {
   /** Issue that just closed. */
   issue: number;
@@ -194,4 +276,9 @@ export interface ResolutionReport {
   playerNamed: boolean;
   /** Pages added for the next issue. */
   newCases: PrecogCase[];
+  /** Present when this resolution closed a BRIEFING shift. */
+  briefing?: {
+    stage: BriefingStage;
+    outcome: BriefingOutcome;
+  };
 }

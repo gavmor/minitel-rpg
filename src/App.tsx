@@ -11,49 +11,53 @@
 import { computed } from '@preact/signals';
 import { useMemo, useState } from 'preact/hooks';
 import {
+  type FunctionKeyName,
   Menu,
   Screen,
   StatusRow,
   Title,
-  type FunctionKeyName,
 } from 'videotex-ui';
 
 import {
+  type ActionResult,
   COSTS,
   game as defaultGame,
-  type ActionResult,
   type Game,
   type PageRef,
 } from './game';
+import { locale, type TextRef, t } from './i18n';
 import { createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
 import { verbatim } from './ui/format';
 import { MINITEL_KEY } from './ui/keys';
-import { useTerminalShortcuts } from './ui/shortcuts';
 import { COL, ROW, TITLE_WIDTH } from './ui/layout';
+import { markOnboardingDone } from './ui/mode';
 import {
-  TOUCH,
   buildInfoPage,
-  bulletinItems,
   buildPage,
+  bulletinItems,
   caseItems,
+  inboxMenuEntries,
+  kiosqueEntries,
   mailboxItems,
   revealKeyOf,
-  screenModel,
-  sommaireItems,
   type ScreenModel,
+  screenModel,
+  sommaireEntries,
+  sommaireItems,
+  TOUCH,
 } from './ui/pages';
+import { useTerminalShortcuts } from './ui/shortcuts';
+import { createUiState, type UiState } from './ui/state';
 import {
-  DONE,
-  INERT,
-  REFUSAL,
   charged,
   consulted,
+  DONE,
+  INERT,
   issueClosed,
+  REFUSAL,
   serviceRow,
 } from './ui/status';
-import { createUiState, type UiState } from './ui/state';
-import { locale, t, type TextRef } from './i18n';
 
 /**
  * A Minitel draws at 1200 baud, which is the point of the thing. The speed is
@@ -142,6 +146,77 @@ export function App({ game, baud }: AppProps = {}) {
         if (ok) leaveForm();
         return;
       }
+      case 'INBOX_ITEM': {
+        if (!ref.inboxItemId) return;
+        const res = g.deleteInboxItem(ref.inboxItemId);
+        if (res.ok) say(DONE.JUNK_CLEARED);
+        return;
+      }
+      case 'SWEEPSTAKES': {
+        const res = g.enterSweepstakes(ui.sweepstakesName.value);
+        if (!res.ok) {
+          say(REFUSAL[res.reason]);
+          return;
+        }
+        ui.resetForms();
+        say(DONE.SWEEPSTAKES);
+        return;
+      }
+      case 'KIOSQUE': {
+        const res = g.dialService(ui.kiosqueCode.value);
+        if (!res.ok) {
+          say(REFUSAL[res.reason]);
+          return;
+        }
+        ui.resetForms();
+        say(null);
+        return;
+      }
+      case 'SERVICE_ANNU': {
+        report(g.lookupDirectory(ui.annuQuery.value), DONE.ANNU);
+        return;
+      }
+      case 'SERVICE_TAXI': {
+        const raw = ui.serviceTarget.value.trim();
+        const looksLikePlace = /^PL\.|\d{4,5}/i.test(raw);
+        const ok = report(
+          g.submitWorldAction(
+            'TAXI',
+            looksLikePlace ? '' : raw,
+            looksLikePlace ? raw : '',
+            ui.serviceWhen.value,
+          ),
+          DONE.TAXI,
+        );
+        if (ok) leaveForm();
+        return;
+      }
+      case 'SERVICE_FLEURS': {
+        const ok = report(
+          g.submitWorldAction(
+            'FLEURS',
+            '',
+            ui.serviceTarget.value,
+            ui.serviceWhen.value,
+          ),
+          DONE.FLEURS,
+        );
+        if (ok) leaveForm();
+        return;
+      }
+      case 'SERVICE_STAGE': {
+        const ok = report(
+          g.submitWorldAction(
+            'STAGE',
+            ui.serviceTarget.value,
+            '',
+            ui.serviceWhen.value,
+          ),
+          DONE.STAGE,
+        );
+        if (ok) leaveForm();
+        return;
+      }
       default:
         return;
     }
@@ -188,31 +263,44 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onSommaire(index: number): void {
-    switch (index) {
-      case 0:
+    const entry = sommaireEntries(m.capabilities, m.mode)[index];
+    if (!entry) return;
+    switch (entry.action) {
+      case 'BULLETIN':
         g.goto({ id: 'BULLETIN' });
         say(null);
         return;
-      case 1:
+      case 'LOG':
         g.goto({ id: 'LOG' });
         say(null);
         return;
-      case 2:
+      case 'MAILBOX':
         g.goto({ id: 'MAILBOX' });
         say(null);
         return;
-      case 3:
+      case 'MESSAGE':
         ui.resetForms();
         g.goto({ id: 'MESSAGE' });
         say(null);
         return;
-      case 4: {
+      case 'CLOSE': {
         const closed = g.resolveIssue();
+        if (closed.briefing?.outcome === 'HANDOFF') markOnboardingDone();
         say(issueClosed(closed.issue, closed.playerNamed));
         return;
       }
-      case 5:
+      case 'GUIDE':
         onKey('guide');
+        return;
+      case 'KIOSQUE':
+        ui.resetForms();
+        g.goto({ id: 'KIOSQUE' });
+        say(null);
+        return;
+      case 'SKIP':
+        g.setMode({ kind: 'LIVE' });
+        markOnboardingDone();
+        say(null);
         return;
     }
   }
@@ -235,9 +323,29 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onMailbox(index: number): void {
+    if (m.mode.kind === 'INBOX_CHECK') {
+      const entry = inboxMenuEntries(m.inboxItems, m.sweepstakesEntered)[index];
+      if (!entry) return;
+      if (entry.kind === 'ITEM') {
+        g.goto({ id: 'INBOX_ITEM', inboxItemId: entry.itemId, index: 0 });
+      } else {
+        ui.resetForms();
+        g.goto({ id: 'SWEEPSTAKES' });
+      }
+      say(null);
+      return;
+    }
     if (index !== 0) return;
     ui.resetForms();
     g.goto({ id: 'MESSAGE' });
+    say(null);
+  }
+
+  function onKiosque(index: number): void {
+    const entry = kiosqueEntries()[index];
+    if (!entry) return;
+    ui.resetForms();
+    g.goto({ id: entry.target });
     say(null);
   }
 
@@ -261,7 +369,13 @@ export function App({ game, baud }: AppProps = {}) {
     >
       <StatusRow {...serviceRow(ui.message.value, m.units)} />
       {!infoOpen &&
-        overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
+        overlay(m, ui, {
+          onSommaire,
+          onBulletin,
+          onCaseAction,
+          onMailbox,
+          onKiosque,
+        })}
     </Screen>
   );
 }
@@ -271,6 +385,7 @@ interface Handlers {
   onBulletin: (index: number) => void;
   onCaseAction: (index: number) => void;
   onMailbox: (index: number) => void;
+  onKiosque: (index: number) => void;
 }
 
 /**
@@ -292,7 +407,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}
-            items={sommaireItems()}
+            items={sommaireItems(m.capabilities, m.mode)}
             row={ROW.SOMMAIRE_MENU}
             col={COL.MENU}
             onSelect={h.onSommaire}
@@ -328,6 +443,19 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     }
 
     case 'MAILBOX':
+      if (m.mode.kind === 'INBOX_CHECK') {
+        const entries = inboxMenuEntries(m.inboxItems, m.sweepstakesEntered);
+        if (entries.length === 0) return null;
+        return (
+          <Menu
+            aria-label={t('aria.menu.mailbox')}
+            items={entries.map((e) => e.label)}
+            row={7}
+            col={COL.MENU}
+            onSelect={h.onMailbox}
+          />
+        );
+      }
       return (
         <Menu
           aria-label={t('aria.menu.mailbox')}
@@ -336,6 +464,84 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           col={COL.MENU}
           onSelect={h.onMailbox}
         />
+      );
+
+    case 'SWEEPSTAKES':
+      return (
+        <Field
+          label={t('aria.zone.sweepstakesName')}
+          size={30}
+          row={ROW.CORRECTION_FIELD}
+          col={COL.TEXT}
+          value={ui.sweepstakesName.value}
+          onChange={(v) => (ui.sweepstakesName.value = v)}
+          {...TOUCH.CORRECTION_FIELD}
+          autoFocus
+        />
+      );
+
+    case 'KIOSQUE':
+      return (
+        <>
+          <Field
+            label={t('aria.zone.kiosqueCode')}
+            size={16}
+            row={ROW.CORRECTION_FIELD}
+            col={COL.TEXT}
+            value={ui.kiosqueCode.value}
+            onChange={(v) => (ui.kiosqueCode.value = v)}
+            {...TOUCH.CORRECTION_FIELD}
+            autoFocus
+          />
+          <Menu
+            aria-label={t('aria.menu.kiosque')}
+            items={kiosqueEntries().map((e) => e.label)}
+            row={ROW.SOMMAIRE_MENU}
+            col={COL.MENU}
+            onSelect={h.onKiosque}
+          />
+        </>
+      );
+
+    case 'SERVICE_ANNU':
+      return (
+        <Field
+          label={t('aria.zone.annuQuery')}
+          size={28}
+          row={ROW.CORRECTION_FIELD}
+          col={COL.TEXT}
+          value={ui.annuQuery.value}
+          onChange={(v) => (ui.annuQuery.value = v)}
+          {...TOUCH.CORRECTION_FIELD}
+          autoFocus
+        />
+      );
+
+    case 'SERVICE_TAXI':
+    case 'SERVICE_FLEURS':
+    case 'SERVICE_STAGE':
+      return (
+        <>
+          <Field
+            label={t('aria.zone.serviceTarget')}
+            size={30}
+            row={ROW.INTERVENTION_NAME}
+            col={COL.TEXT}
+            value={ui.serviceTarget.value}
+            onChange={(v) => (ui.serviceTarget.value = v)}
+            {...TOUCH.INTERVENTION_NAME}
+            autoFocus
+          />
+          <Field
+            label={t('aria.zone.serviceWhen')}
+            size={14}
+            row={ROW.INTERVENTION_CODE}
+            col={COL.TEXT}
+            value={ui.serviceWhen.value}
+            onChange={(v) => (ui.serviceWhen.value = v)}
+            {...TOUCH.INTERVENTION_CODE}
+          />
+        </>
       );
 
     case 'MESSAGE':

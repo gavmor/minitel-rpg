@@ -12,6 +12,12 @@ export interface CaseActivity {
   validIntervention: boolean;
   /** An intervention request was filed at all. */
   intervention: boolean;
+  /** A userspace WITNESS (e.g. 3615 FLEURS) matched this case's place & window. */
+  witnessed?: boolean;
+  /** A userspace RELOCATE (e.g. 3615 TAXI) matched this case's place & window. */
+  relocated?: boolean;
+  /** A userspace ALIBI (e.g. 3615 STAGE / TAXI) matched this subject & window. */
+  alibi?: boolean;
 }
 
 export const NO_ACTIVITY: CaseActivity = {
@@ -20,7 +26,53 @@ export const NO_ACTIVITY: CaseActivity = {
   annulled: false,
   validIntervention: false,
   intervention: false,
+  witnessed: false,
+  relocated: false,
+  alibi: false,
 };
+
+/**
+ * Parse `"DD/MM HH:MM"` or `"HH:MM"` into `{ day, minutes }` for window checks.
+ * Accepts `:` or `h`/`H` separators (French Minitel style `19h35` or `19:35`).
+ */
+function parseTimeSpec(
+  raw: string,
+): { day: string | null; minutes: number } | null {
+  const s = raw.trim();
+  const full = /^(\d{1,2}\/\d{1,2})\s+(\d{1,2})[:hH](\d{2})$/.exec(s);
+  if (full) {
+    const [, day, hh, mm] = full;
+    const h = Number(hh);
+    const m = Number(mm);
+    if (h >= 0 && h < 24 && m >= 0 && m < 60) {
+      return { day: day ?? null, minutes: h * 60 + m };
+    }
+    return null;
+  }
+  const timeOnly = /^(\d{1,2})[:hH](\d{2})$/.exec(s);
+  if (timeOnly) {
+    const [, hh, mm] = timeOnly;
+    const h = Number(hh);
+    const m = Number(mm);
+    if (h >= 0 && h < 24 && m >= 0 && m < 60) {
+      return { day: null, minutes: h * 60 + m };
+    }
+  }
+  return null;
+}
+
+/** True when `actionDatetime` falls within `±windowMinutes` of `caseDatetime`. */
+export function matchesTimeWindow(
+  caseDatetime: string,
+  actionDatetime: string,
+  windowMinutes = 30,
+): boolean {
+  const c = parseTimeSpec(caseDatetime);
+  const a = parseTimeSpec(actionDatetime);
+  if (!c || !a) return false;
+  if (a.day !== null && c.day !== null && a.day !== c.day) return false;
+  return Math.abs(c.minutes - a.minutes) <= windowMinutes;
+}
 
 /**
  * Resolve one case against its hidden truth and the logged actions.
@@ -54,6 +106,20 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
           ...base,
           to: 'PREVENTED',
           reason: { id: 'prose.resolution.reason.prevented' },
+        };
+      }
+      if (a.relocated) {
+        return {
+          ...base,
+          to: 'PREVENTED',
+          reason: { id: 'prose.resolution.reason.relocated' },
+        };
+      }
+      if (a.witnessed && c.setting === 'PRIVATE') {
+        return {
+          ...base,
+          to: 'PREVENTED',
+          reason: { id: 'prose.resolution.reason.witnessed' },
         };
       }
       if (a.intervention) {
@@ -112,6 +178,13 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
           ...base,
           to: 'PREVENTED',
           reason: { id: 'prose.resolution.reason.annulledPrevented' },
+        };
+      }
+      if (c.isPlayer && a.alibi) {
+        return {
+          ...base,
+          to: 'PREVENTED',
+          reason: { id: 'prose.resolution.reason.alibi' },
         };
       }
       if (a.corrected) {
