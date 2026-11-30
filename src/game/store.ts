@@ -25,6 +25,11 @@ import {
   resolveCase,
 } from './resolution.js';
 import { mulberry32, type Rng } from './rng.js';
+import {
+  resolveDialCode,
+  SERVICE_BY_ID,
+  type WorldActionServiceId,
+} from './services.js';
 import type {
   AccessLogEntry,
   ActionResult,
@@ -59,10 +64,10 @@ export const COSTS = {
   /** The premise charges for GUIDE on purpose: even help costs minutes. */
   GUIDE: 1,
   /** Userspace Kiosque services: higher minute cost, 0% Bureau log risk. */
-  ANNU: 1,
-  TAXI: 5,
-  FLEURS: 5,
-  STAGE: 4,
+  ANNU: SERVICE_BY_ID.ANNU.cost,
+  TAXI: SERVICE_BY_ID.TAXI.cost,
+  FLEURS: SERVICE_BY_ID.FLEURS.cost,
+  STAGE: SERVICE_BY_ID.STAGE.cost,
 } as const;
 
 /** Allowance granted at the start of each issue. Unspent units carry over. */
@@ -531,31 +536,21 @@ export function createGame(options: GameOptions = {}): Game {
   }
 
   function dialService(code: string): ActionResult<PageId> {
-    const cleaned = code.trim().toUpperCase().replace(/\s+/g, ' ');
-    if (!cleaned) return refuse('EMPTY');
+    if (!code.trim()) return refuse('EMPTY');
+    const spec = resolveDialCode(code);
     if (mode.value.kind === 'INBOX_CHECK') {
-      if (units.value < SWEEPSTAKES_BONUS_MINUTES) return refuse('UNITS');
-      const short = cleaned.replace(/^361[15]\s*/, '');
-      if (short === 'PRECOG' || cleaned === '3615 PRECOG') {
+      if (!spec?.tollFree && units.value < SWEEPSTAKES_BONUS_MINUTES) {
+        return refuse('UNITS');
+      }
+      if (spec?.id === 'PRECOG') {
         setMode({ kind: 'BRIEFING', stage: 1 });
-        return { ok: true, cost: 0, value: 'SOMMAIRE' };
+        return { ok: true, cost: 0, value: spec.pageId };
       }
       return refuse('NO_SUCH_CASE');
     }
-    const short = cleaned.replace(/^361[15]\s*/, '');
-    const map: Record<string, PageId> = {
-      PRECOG: 'SOMMAIRE',
-      '3615 PRECOG': 'SOMMAIRE',
-      ANNU: 'SERVICE_ANNU',
-      '3611': 'SERVICE_ANNU',
-      TAXI: 'SERVICE_TAXI',
-      FLEURS: 'SERVICE_FLEURS',
-      STAGE: 'SERVICE_STAGE',
-    };
-    const target = map[short] ?? map[cleaned];
-    if (!target) return refuse('NO_SUCH_CASE');
-    pushPage({ id: target });
-    return { ok: true, cost: 0, value: target };
+    if (!spec) return refuse('NO_SUCH_CASE');
+    pushPage({ id: spec.pageId });
+    return { ok: true, cost: 0, value: spec.pageId };
   }
 
   function lookupDirectory(query: string): ActionResult<DirectoryEntry[]> {
@@ -576,31 +571,35 @@ export function createGame(options: GameOptions = {}): Game {
   }
 
   function submitWorldAction(
-    service: 'TAXI' | 'FLEURS' | 'STAGE',
+    service: WorldActionServiceId,
     targetName: string,
     place: string,
     datetime: string,
   ): ActionResult<WorldAction> {
+    const spec = SERVICE_BY_ID[service];
+    const worldSpec = spec.worldAction;
+    if (!worldSpec) return refuse('NO_SUCH_CASE');
+
     const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
     const name = norm(targetName);
     const placeCode = norm(place);
     const when = datetime.trim();
     if (!when) return refuse('EMPTY');
-    if (service === 'FLEURS' && !placeCode) return refuse('EMPTY');
-    if (service === 'STAGE' && !name) return refuse('EMPTY');
-    if (service === 'TAXI' && !placeCode && !name) return refuse('EMPTY');
+    if (worldSpec.targetKind === 'PLACE' && !placeCode) return refuse('EMPTY');
+    if (worldSpec.targetKind === 'NAME' && !name) return refuse('EMPTY');
+    if (worldSpec.targetKind === 'PLACE_OR_NAME' && !placeCode && !name) {
+      return refuse('EMPTY');
+    }
 
-    const cost = COSTS[service];
+    const cost = spec.cost;
     if (units.value < cost) return refuse('UNITS');
 
     const effect: WorldEffect =
-      service === 'FLEURS'
-        ? 'WITNESS'
-        : service === 'STAGE'
-          ? 'ALIBI'
-          : placeCode
-            ? 'RELOCATE'
-            : 'ALIBI';
+      worldSpec.effect === 'RELOCATE_OR_ALIBI'
+        ? placeCode
+          ? 'RELOCATE'
+          : 'ALIBI'
+        : worldSpec.effect;
 
     let action!: WorldAction;
     batch(() => {

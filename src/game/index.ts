@@ -12,14 +12,16 @@
  *   game.press('ENVOI');
  *   game.bulletin.value;   // reactive
  */
-export * from './types.js';
-export * from './rng.js';
+
 export * from './clock.js';
 export * from './content.js';
+export * from './navigation.js';
 export * from './prediction.js';
 export * from './resolution.js';
-export * from './navigation.js';
+export * from './rng.js';
+export * from './services.js';
 export * from './store.js';
+export * from './types.js';
 
 import { createGame } from './store.js';
 

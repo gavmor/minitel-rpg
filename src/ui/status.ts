@@ -30,7 +30,12 @@
  * too, and the clamp would be out by however much the fold adds.
  */
 
-import type { PageId, RefusalReason, ServiceMode } from '../game';
+import {
+  type PageId,
+  type RefusalReason,
+  type ServiceMode,
+  serviceByPageId,
+} from '../game';
 import { type TextRef, text } from '../i18n';
 import { fitWidth, fold, minutes } from './format';
 import { SCREEN, SERVICE } from './layout';
@@ -46,20 +51,10 @@ export const SERVICE_NAME: TextRef = { id: 'status.service' };
  */
 export function channelForScreen(mode: ServiceMode, pageId: PageId): TextRef {
   if (mode.kind === 'INBOX_CHECK') return { id: 'status.channel.home' };
-  switch (pageId) {
-    case 'KIOSQUE':
-      return { id: 'status.channel.kiosque' };
-    case 'SERVICE_ANNU':
-      return { id: 'status.channel.annu' };
-    case 'SERVICE_TAXI':
-      return { id: 'status.channel.taxi' };
-    case 'SERVICE_FLEURS':
-      return { id: 'status.channel.fleurs' };
-    case 'SERVICE_STAGE':
-      return { id: 'status.channel.stage' };
-    default:
-      return SERVICE_NAME;
-  }
+  if (pageId === 'KIOSQUE') return { id: 'status.channel.kiosque' };
+  const service = serviceByPageId(pageId);
+  if (service) return { id: service.i18n.channel };
+  return SERVICE_NAME;
 }
 
 /** What the service row prints when the Bureau refuses. */

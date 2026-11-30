@@ -18,6 +18,8 @@ import {
   game as defaultGame,
   type Game,
   type PageRef,
+  serviceByPageId,
+  type WorldActionServiceId,
 } from './game';
 import { type TextRef, t } from './i18n';
 import { createDisplaySetting } from './ui/display';
@@ -164,43 +166,25 @@ export function App({ game, baud }: AppProps = {}) {
         report(g.lookupDirectory(ui.annuQuery.value), DONE.ANNU);
         return;
       }
-      case 'SERVICE_TAXI': {
-        const raw = ui.serviceTarget.value.trim();
-        const looksLikePlace = /^PL\.|\d{4,5}/i.test(raw);
-        const ok = report(
-          g.submitWorldAction(
-            'TAXI',
-            looksLikePlace ? '' : raw,
-            looksLikePlace ? raw : '',
-            ui.serviceWhen.value,
-          ),
-          DONE.TAXI,
-        );
-        if (ok) leaveForm();
-        return;
-      }
-      case 'SERVICE_FLEURS': {
-        const ok = report(
-          g.submitWorldAction(
-            'FLEURS',
-            '',
-            ui.serviceTarget.value,
-            ui.serviceWhen.value,
-          ),
-          DONE.FLEURS,
-        );
-        if (ok) leaveForm();
-        return;
-      }
+      case 'SERVICE_TAXI':
+      case 'SERVICE_FLEURS':
       case 'SERVICE_STAGE': {
+        const spec = serviceByPageId(ref.id);
+        const worldSpec = spec?.worldAction;
+        if (!spec || !worldSpec || !spec.i18n.done) return;
+        const raw = ui.serviceTarget.value.trim();
+        const isPlace =
+          worldSpec.targetKind === 'PLACE' ||
+          (worldSpec.targetKind === 'PLACE_OR_NAME' &&
+            /^PL\.|\d{4,5}/i.test(raw));
         const ok = report(
           g.submitWorldAction(
-            'STAGE',
-            ui.serviceTarget.value,
-            '',
+            spec.id as WorldActionServiceId,
+            isPlace ? '' : raw,
+            isPlace ? raw : '',
             ui.serviceWhen.value,
           ),
-          DONE.STAGE,
+          { id: spec.i18n.done },
         );
         if (ok) leaveForm();
         return;

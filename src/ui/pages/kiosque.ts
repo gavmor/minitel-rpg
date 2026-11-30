@@ -3,7 +3,13 @@
  */
 import type { Page } from 'videotex-ui';
 
-import { COSTS, type PageId } from '../../game';
+import {
+  COSTS,
+  type PageId,
+  SERVICE_BY_ID,
+  SERVICES,
+  type WorldActionServiceId,
+} from '../../game';
 import { type TextRef, t, text } from '../../i18n';
 import { dialerChrome } from '../chrome';
 import { type FoldingPageBuilder, minutes, prose, verbatim } from '../format';
@@ -23,28 +29,15 @@ export interface KiosqueEntry {
   label: string;
 }
 
-/** Known Teletel services listed on the 3615 Kiosque screen. */
+/** Known Teletel services listed on the 3615 Kiosque screen, derived from {@link SERVICES}. */
 export function kiosqueEntries(): KiosqueEntry[] {
-  const list: { target: PageId; ref: TextRef }[] = [
-    {
-      target: 'SERVICE_ANNU',
-      ref: { id: 'menu.item.kiosque.annu', values: { cost: COSTS.ANNU } },
-    },
-    {
-      target: 'SERVICE_TAXI',
-      ref: { id: 'menu.item.kiosque.taxi', values: { cost: COSTS.TAXI } },
-    },
-    {
-      target: 'SERVICE_FLEURS',
-      ref: { id: 'menu.item.kiosque.fleurs', values: { cost: COSTS.FLEURS } },
-    },
-    {
-      target: 'SERVICE_STAGE',
-      ref: { id: 'menu.item.kiosque.stage', values: { cost: COSTS.STAGE } },
-    },
-    { target: 'SOMMAIRE', ref: { id: 'menu.item.kiosque.precog' } },
-  ];
-  return list.map(({ target, ref }) => ({ target, label: menuLabel(ref) }));
+  return SERVICES.map((spec) => {
+    const ref: TextRef =
+      spec.cost > 0
+        ? { id: spec.i18n.menu, values: { cost: spec.cost } }
+        : { id: spec.i18n.menu };
+    return { target: spec.pageId, label: menuLabel(ref) };
+  });
 }
 
 export function kiosquePage(m: ScreenModel, b: FoldingPageBuilder): Page {
@@ -111,47 +104,34 @@ export function serviceAnnuPage(m: ScreenModel, b: FoldingPageBuilder): Page {
 }
 
 export function worldServicePage(
-  service: 'TAXI' | 'FLEURS' | 'STAGE',
+  service: WorldActionServiceId,
   m: ScreenModel,
   b: FoldingPageBuilder,
 ): Page {
   const loc = b.locale;
-  const titleId =
-    service === 'TAXI'
-      ? 'header.title.serviceTaxi'
-      : service === 'FLEURS'
-        ? 'header.title.serviceFleurs'
-        : 'header.title.serviceStage';
-  const targetLabelId =
-    service === 'TAXI'
-      ? 'form.label.service.placeOrName'
-      : service === 'FLEURS'
-        ? 'form.label.service.place'
-        : 'form.label.service.name';
-  const explainId =
-    service === 'TAXI'
-      ? 'prose.service.taxi'
-      : service === 'FLEURS'
-        ? 'prose.service.fleurs'
-        : 'prose.service.stage';
+  const spec = SERVICE_BY_ID[service];
 
-  header(b, t(titleId), b.fold(minutes(m.units)));
-  b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print(
-    verbatim(t(targetLabelId), loc, WIDTH.TEXT),
-  );
+  header(b, t(spec.i18n.header), b.fold(minutes(m.units)));
+  if (spec.i18n.targetLabel) {
+    b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print(
+      verbatim(t(spec.i18n.targetLabel), loc, WIDTH.TEXT),
+    );
+  }
   b.moveTo(ROW.INTERVENTION_CODE - 1, COL.TEXT).print(
     verbatim(t('form.label.service.when'), loc, WIDTH.TEXT),
   );
   keyboardHint(b, ROW.INTERVENTION_CODE);
-  lines(
-    b,
-    10,
-    COL.TEXT,
-    prose(t(explainId), loc, WIDTH.TEXT),
-    { fg: 'cyan' },
-    13,
-  );
-  cost(b, 15, COSTS[service]);
+  if (spec.i18n.explain) {
+    lines(
+      b,
+      10,
+      COL.TEXT,
+      prose(t(spec.i18n.explain), loc, WIDTH.TEXT),
+      { fg: 'cyan' },
+      13,
+    );
+  }
+  cost(b, 15, spec.cost);
   lines(
     b,
     17,
