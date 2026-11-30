@@ -1,7 +1,9 @@
 {
   "title.service": "3615 PRECOG",
+  "title.home": "Home terminal",
 
   "header.title.index": "3615 PRECOG",
+  "header.title.home": "Home terminal",
   "header.title.bulletin": "Prediction bulletin",
   "header.title.journal": "Access log",
   "header.title.mailbox": "Mailbox",
@@ -59,6 +61,7 @@
   "menu.state.occurred": "Occurred",
 
   "row.index.subtitle": "Bureau of Offence Prediction",
+  "row.index.homeSubtitle": "Public network — Subscriber line",
   "row.index.subscriber": "Subscriber: {name}",
   "row.index.balance": "Balance: {amount}",
   "row.index.bulletinCount": "Files on the bulletin: {count, plural, =0 {none} other {#}}",
@@ -138,7 +141,7 @@
   "keycap.back": "back",
   "keycap.delete": "delete",
   "panel.title.vallois": "Vallois — Desk chief",
-  "panel.title.inboxFull": "3615 Kiosque",
+  "panel.title.inboxFull": "Public network",
   "badge.vallois": "Vallois",
   "prose.sweepstakes.explain": "5 free min + 1-in-2-billion shot at the Grand Prize! Enter your name to credit your line. Prize acceptance is binding.",
   "prose.message.explain": "The message is filed under your name.",
@@ -219,6 +222,12 @@
   "footer.hint.guide": "RETOUR=previous page  SOMMAIRE=index",
 
   "status.service": "3615 PRECOG",
+  "status.channel.home": "Terminal",
+  "status.channel.kiosque": "Kiosque",
+  "status.channel.annu": "3611 Annu",
+  "status.channel.taxi": "3615 Taxi",
+  "status.channel.fleurs": "3615 Fleurs",
+  "status.channel.stage": "3615 Stage",
   "status.charged": "{what}  -{amount}",
   "status.consulted": "{ref} consulted",
   "status.issueClosed": "Issue {issue} closed.{named, select, yes { Notice.} other {}}",

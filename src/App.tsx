@@ -51,6 +51,7 @@ import {
 import { useTerminalShortcuts } from './ui/shortcuts';
 import { createUiState, type UiState } from './ui/state';
 import {
+  channelForScreen,
   charged,
   consulted,
   DONE,
@@ -398,7 +399,13 @@ export function App({ game, baud }: AppProps = {}) {
       className="app__screen"
       aria-label={t('aria.screen')}
     >
-      <StatusRow {...serviceRow(ui.message.value, m.units)} />
+      <StatusRow
+        {...serviceRow(
+          ui.message.value,
+          m.units,
+          channelForScreen(m.mode, m.page.id),
+        )}
+      />
       {!infoOpen &&
         overlay(m, ui, {
           onSommaire,
@@ -436,7 +443,11 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       return (
         <>
           <Title level={1} row={ROW.SOMMAIRE_TITLE} col={COL.TITLE}>
-            {verbatim(t('title.service'), locale.value, TITLE_WIDTH)}
+            {verbatim(
+              t(m.mode.kind === 'INBOX_CHECK' ? 'title.home' : 'title.service'),
+              locale.value,
+              TITLE_WIDTH,
+            )}
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}

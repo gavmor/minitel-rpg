@@ -311,11 +311,13 @@ export function createCatalogSchema(
      * one is a double-size banner — nineteen characters, see
      * {@link WIDTH.TITLE_BANNER} — the other a 28-column header field. */
     'title.service': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
+    'title.home': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
 
     // --- the blue header, row 1 ----------------------------------------------
 
     /** The title field of the header, cut at 28 by `header()`. */
     'header.title.index': HEADER_TITLE,
+    'header.title.home': HEADER_TITLE,
     'header.title.bulletin': HEADER_TITLE,
     'header.title.journal': HEADER_TITLE,
     'header.title.mailbox': HEADER_TITLE,
@@ -420,6 +422,7 @@ export function createCatalogSchema(
 
     /** One row under the double-size title, row 6. */
     'row.index.subtitle': TEXT_ROW,
+    'row.index.homeSubtitle': TEXT_ROW,
     /** Row 7, left of the balance. See {@link WIDTH.SUBSCRIBER}: the balance is
      * printed flush right and this takes what is left. */
     'row.index.subscriber': {
@@ -830,6 +833,12 @@ export function createCatalogSchema(
      * own id: a translation free to be longer here would eat the message, and
      * the header's 28-column title has no such constraint. */
     'status.service': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.home': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.kiosque': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.annu': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.taxi': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.fleurs': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    'status.channel.stage': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
     /** `WHAT  -N MN`: the frame, with the deed and the price nested in it. */
     'status.charged': {
       mode: 'verbatim',

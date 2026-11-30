@@ -577,10 +577,19 @@ function unknownCase(b: FoldingPageBuilder, title: TextRef): Page {
 
 function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
-  header(b, t('header.title.index'), issueTag(m));
+  const isHome = m.mode.kind === 'INBOX_CHECK';
+  header(
+    b,
+    t(isHome ? 'header.title.home' : 'header.title.index'),
+    issueTag(m),
+  );
   // Rows 3-4 carry the double-size Title component.
   b.moveTo(6, COL.TEXT).print(
-    verbatim(t('row.index.subtitle'), loc, WIDTH.TEXT),
+    verbatim(
+      t(isHome ? 'row.index.homeSubtitle' : 'row.index.subtitle'),
+      loc,
+      WIDTH.TEXT,
+    ),
     { fg: 'cyan' },
   );
   // The balance is printed flush right and the name is cut at whatever is

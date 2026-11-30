@@ -9,20 +9,22 @@
  * how a message outgrows its row: `CORRECTION DEPOSEE` is eighteen columns,
  * `REQUEST TRANSMITTED` is nineteen, and the row has no reflow to absorb it.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { COLS, statusRegion } from 'videotex-ui';
 
-import { DEFAULT_LOCALE, LOCALES, locale, text, type TextRef } from '../i18n';
+import { COLS, statusRegion } from 'videotex-ui';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { DEFAULT_LOCALE, LOCALES, locale, type TextRef, text } from '../i18n';
 import { fold, minutes } from './format';
 import {
-  DONE,
-  INERT,
-  REFUSAL,
-  SERVICE_NAME,
+  channelForScreen,
   charged,
   consulted,
+  DONE,
+  INERT,
   issueClosed,
   messageWidth,
+  REFUSAL,
+  SERVICE_NAME,
   serviceRow,
 } from './status';
 
@@ -130,6 +132,23 @@ describe('the service row', () => {
       }
     });
   }
+
+  it('reflects the active OS channel on row 0 instead of hardcoding 3615 PRECOG', () => {
+    expect(
+      serviceRow(null, 0, channelForScreen({ kind: 'INBOX_CHECK' }, 'SOMMAIRE'))
+        .left,
+    ).toBe('TERMINAL');
+    expect(
+      serviceRow(null, 20, channelForScreen({ kind: 'LIVE' }, 'KIOSQUE')).left,
+    ).toBe('KIOSQUE');
+    expect(
+      serviceRow(null, 20, channelForScreen({ kind: 'LIVE' }, 'SERVICE_FLEURS'))
+        .left,
+    ).toBe('3615 FLEURS');
+    expect(
+      serviceRow(null, 20, channelForScreen({ kind: 'LIVE' }, 'BULLETIN')).left,
+    ).toBe('3615 PRECOG');
+  });
 
   it('clamps a message that would otherwise reach the balance', () => {
     const units = 100;

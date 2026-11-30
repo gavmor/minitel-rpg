@@ -30,13 +30,37 @@
  * too, and the clamp would be out by however much the fold adds.
  */
 
-import type { RefusalReason } from '../game';
+import type { PageId, RefusalReason, ServiceMode } from '../game';
 import { type TextRef, text } from '../i18n';
 import { fit, fold, minutes } from './format';
 import { SCREEN, SERVICE } from './layout';
 
-/** The service's own name, shown on row 0 whenever there is no message. */
+/** The Bureau's service name, shown on row 0 while connected to 3615 PRECOG. */
 export const SERVICE_NAME: TextRef = { id: 'status.service' };
+
+/**
+ * Active OS / network carrier label for row 0.
+ *
+ * The terminal itself is a generic civic OS; `3615 PRECOG` is only one dialed
+ * service on the wire, so row 0 reflects whichever channel is currently open.
+ */
+export function channelForScreen(mode: ServiceMode, pageId: PageId): TextRef {
+  if (mode.kind === 'INBOX_CHECK') return { id: 'status.channel.home' };
+  switch (pageId) {
+    case 'KIOSQUE':
+      return { id: 'status.channel.kiosque' };
+    case 'SERVICE_ANNU':
+      return { id: 'status.channel.annu' };
+    case 'SERVICE_TAXI':
+      return { id: 'status.channel.taxi' };
+    case 'SERVICE_FLEURS':
+      return { id: 'status.channel.fleurs' };
+    case 'SERVICE_STAGE':
+      return { id: 'status.channel.stage' };
+    default:
+      return SERVICE_NAME;
+  }
+}
 
 /** What the service row prints when the Bureau refuses. */
 export const REFUSAL: Readonly<Record<RefusalReason, TextRef>> = {
@@ -130,11 +154,15 @@ export interface ServiceRow {
   right: string;
 }
 
-export function serviceRow(message: TextRef | null, units: number): ServiceRow {
+export function serviceRow(
+  message: TextRef | null,
+  units: number,
+  channel: TextRef = SERVICE_NAME,
+): ServiceRow {
   const right = fold(minutes(units));
   const printed = message ? fold(text(message)) : '';
   return {
-    left: printed ? '' : fold(text(SERVICE_NAME)),
+    left: printed ? '' : fold(text(channel)),
     message: fit(printed, messageWidth(right)),
     right,
   };

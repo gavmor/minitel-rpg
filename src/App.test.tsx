@@ -574,10 +574,12 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     const t = mount({ mode: { kind: 'INBOX_CHECK' } });
     const { game } = t;
 
-    // Layer 0: Sommaire has 4 items (Connect 3615 PRECOG, Mailbox, Free Guide, Skip)
-    // and no Vallois yet — line starts at 0 min.
+    // Layer 0: Sommaire has 4 items (Connect 3615 PRECOG, Mailbox, Free Guide, Skip),
+    // generic OS chrome (no 3615 PRECOG banner or Vallois yet), and 0 min credit.
     expect(t.text()).toContain('ACCUEIL');
+    expect(t.text()).toContain('POSTE ABONNE');
     expect(t.text()).not.toContain('VALLOIS');
+    expect(t.text()).not.toContain('BUREAU DE PREVISION');
     expect(screen.getAllByRole('button')).toHaveLength(4);
 
     // Trying to connect at 0 min is refused diegetically

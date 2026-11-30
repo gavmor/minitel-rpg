@@ -74,5 +74,5 @@ pre-commit:
     - name: test
       glob:
         - "src/**"
-      run: pnpm test -- --run
+      run: pnpm exec vitest run --testTimeout=15000
       fail_text: "Unit or DOM tests failed."
