@@ -15,7 +15,7 @@ const entry = (
   issue: 1,
   caseId: 'PC-4417',
   timestamp: '09/03 21:00',
-  text: 'X',
+  text: { id: 'log.consulte', values: { actor: over.actor } },
   ...over,
 });
 
@@ -115,7 +115,12 @@ describe('the Bureau naming the player', () => {
       status: 'PENDING',
       issue: 2,
     });
-    expect(mine.majorityReport[0]).toContain('1 CONSULTATION(S)');
+    // The page is built from the log, not from prose: it carries the count of
+    // consultations as an ICU plural argument for the catalog to decline.
+    expect(mine.majorityReport[0]).toEqual({
+      id: 'case.player.report',
+      values: { reads: 1 },
+    });
     expect(game.bulletin.value.map((c) => c.id)).toContain(mine.id);
   });
 

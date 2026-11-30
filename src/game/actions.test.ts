@@ -26,7 +26,7 @@ describe('readCase', () => {
       kind: 'CONSULTE',
       caseId: 'PC-4417',
       actor: 'DURAND',
-      text: 'CONSULTE PAR DURAND',
+      text: { id: 'log.consulte', values: { actor: 'DURAND' } },
       timestamp: '09/03 21:00',
       issue: 1,
     });
@@ -39,9 +39,10 @@ describe('readCase', () => {
     game.readCase('PC-4417');
 
     expect(game.units.value).toBe(STARTING_UNITS - 2 * COSTS.READ_CASE);
+    // The log stores what happened, not a French sentence about it.
     expect(game.accessLog.value.map((e) => e.text)).toEqual([
-      'CONSULTE PAR DURAND',
-      'CONSULTE PAR DURAND',
+      { id: 'log.consulte', values: { actor: 'DURAND' } },
+      { id: 'log.consulte', values: { actor: 'DURAND' } },
     ]);
     expect(game.accessLog.value.map((e) => e.timestamp)).toEqual([
       '09/03 21:00',
@@ -89,14 +90,15 @@ describe('fileCorrection', () => {
     // Published means visible on the page itself: version bumped + amendment.
     const amended = game.getCase('PC-4418')!;
     expect(amended.version).toBe(4);
-    expect(amended.amendments.at(-1)).toBe(
-      'V4: CORRECTION DEPOSEE PAR DURAND.',
-    );
+    expect(amended.amendments.at(-1)).toEqual({
+      id: 'amendment.correction',
+      values: { version: 4, actor: 'DURAND' },
+    });
 
     expect(game.accessLog.value.at(-1)).toMatchObject({
       kind: 'CORRECTION',
       caseId: 'PC-4418',
-      text: 'CORRECTION DEPOSEE PAR DURAND',
+      text: { id: 'log.correction', values: { actor: 'DURAND' } },
     });
   });
 
@@ -125,7 +127,7 @@ describe('annul', () => {
     expect(game.accessLog.value.at(-1)).toMatchObject({
       kind: 'ANNULATION',
       caseId: 'PC-4419',
-      text: 'ANNULATION PAR DURAND',
+      text: { id: 'log.annulation', values: { actor: 'DURAND' } },
     });
 
     expect(refusalOf(game.annul('PC-4419'))).toBe('ALREADY_ANNULLED');
@@ -148,7 +150,7 @@ describe('sendMessage', () => {
     expect(game.accessLog.value.at(-1)).toMatchObject({
       kind: 'MESSAGE',
       caseId: null,
-      text: 'MESSAGE DEPOSE PAR DURAND',
+      text: { id: 'log.message', values: { actor: 'DURAND' } },
     });
   });
 
@@ -177,9 +179,10 @@ describe('requestIntervention', () => {
     expect(
       game.accessLog.value.filter((e) => e.kind === 'INTERVENTION'),
     ).toHaveLength(2);
-    expect(game.accessLog.value.at(-1)!.text).toBe(
-      'INTERVENTION DEMANDEE PAR DURAND',
-    );
+    expect(game.accessLog.value.at(-1)!.text).toEqual({
+      id: 'log.intervention',
+      values: { actor: 'DURAND' },
+    });
   });
 });
 

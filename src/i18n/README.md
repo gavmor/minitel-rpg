@@ -61,6 +61,83 @@ taken from every page in every locale — so its text is not folded either.
 - **Missing translations fall back to French**, not to the raw id, and are
   recorded in `missingTranslations()` so a parity suite can read the backlog.
 
+## What is in the catalogs, and what is not
+
+Everything the service *says* is here, keyed by page: `service.*`, `menu.*`,
+`bulletin.*`, `case.*`, `journal.*`, `log.*`, `mailbox.*`, `form.*`,
+`resolution.*`, `guide.*`, `tariff.*`, `hint.*`, `status.*`, `error.*`,
+`setting.*`, `aria.*`, and the seeded fiction of issue 1 under
+`case.4417.*` … `case.player.*`.
+
+What is **not** here is anything that is not language: dossier references
+(`PC-4418`), place codes (`PL. 92044-A`), timestamps, subject names, the
+Minitel key legends (`ENVOI`, `SOMMAIRE` — they are printed on the hardware),
+and whatever the subscriber typed into a form.
+
+### Messages, not sentences
+
+`src/game` never holds a finished string. A log entry is
+`{ id: 'log.consulte', values: { actor } }`, a resolution reason is
+`{ id: 'resolution.reason.read' }`, an amendment is `amendment.correction`
+with its version and actor. The type is `TextRef` (`src/i18n/ids.ts`), it is a
+**type-only** import on the core side so no formatter and no signal library
+leaks into `src/game`, and `text(ref)` turns it into characters at the render
+boundary.
+
+That is not purity for its own sake: it is the only reason a language switch
+re-letters the access log, the resolution report and the amendment trail that
+were written several minutes — and possibly one language — ago.
+
+`values` may hold another `TextRef`, and `text()` resolves the inner one
+first. `CORRECTION DEPOSEE  -6 MN` is `status.charged` (`"{what}  -{amount}"`)
+wrapping `status.done.correction` and `unit.minutes`, so a language that puts
+the price first can say so in its own catalog.
+
+### No message is pre-wrapped
+
+A catalog entry holds a whole paragraph. The only `\n` in one is a paragraph
+break, and `wrap()` at the render boundary does the line breaking at 40
+columns *after* folding. Structure that must not re-flow — the rule under a
+report heading, the DATE/LIEU line, the bulletin columns, the key legends of
+the guide — is not in the catalog as pre-spaced text either: it is composed in
+`src/ui/pages.ts` from `verbatim()` and `column()`, so a longer translation
+re-pads instead of drifting out of line.
+
+### Spacing before French punctuation
+
+The catalogs use U+202F (narrow no-break space) before a colon, as French
+typography wants, and the fold *removes* it: `Abonné\u202f:` prints `ABONNE:`,
+which is what the page printed before the migration. Before `?` and `!` the
+catalogs use an ordinary space, which the fold keeps: `cette page ?` prints
+`PAGE ?`. The rule is in `FRENCH_SPACING` in `src/ui/format.ts`.
+
+## Intentional differences from the pre-catalog French
+
+The page renders as it did, with these deliberate exceptions:
+
+- **Elisions have their apostrophe back.** `JOURNAL D ACCES` is now
+  `JOURNAL D'ACCES`, `FIN D EDITION` is `FIN D'EDITION`, `CONFIRMEZ-VOUS L
+  ANNULATION` is `CONFIRMEZ-VOUS L'ANNULATION`. The old pages dropped the
+  apostrophe because the author was typing ASCII by hand; the catalog writes
+  `’` and the fold turns it into `'`.
+- **Counts are declined, not suffixed.** `JOURNAL D ACCES: 0 LIGNE(S)` is now
+  `JOURNAL D'ACCES: AUCUNE LIGNE`, then `1 LIGNE`, then `N LIGNES` — ICU
+  `=0` / `one` / `other`. Same for the player's own page, which used to read
+  `ETABLI SUR 1 CONSULTATION(S) PORTEES`.
+- **The majority report's heading follows the page's current version.** It
+  used to be frozen in the seed text, so a corrected PC-4418 still printed
+  `VERSION 3` while its header said `V4`. The amendment rubric is the history;
+  the heading is the page as it stands.
+- **Prose re-wraps.** Paragraphs that were hand-broken now break wherever 40
+  columns falls, so a line or two differs on the resolution and precog pages.
+  The precog readings lost their hand-wrapped mid-sentence line breaks.
+- **ARIA labels have their accents.** `Bulletin des previsions` is now
+  `Bulletin des prévisions`: nothing reads a label aloud through the
+  teleprinter.
+- **The display setting speaks the catalog.** `AFFICHAGE INSTANTANE / OUI` is
+  now `Affichage instantané / Oui`, like the language switcher beside it —
+  both are chrome outside the 40 × 25 frame and neither is folded.
+
 ## The English catalog is a FIRST DRAFT, not reviewed
 
 `en.json` was written alongside `fr.json` to exercise parity, live

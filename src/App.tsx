@@ -27,19 +27,20 @@ import {
 } from './game';
 import { createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
+import { verbatim } from './ui/format';
 import { MINITEL_KEY } from './ui/keys';
 import { TerminalKeys } from './ui/TerminalKeys';
 import {
   COL,
-  MAILBOX_ITEMS,
   ROW,
-  SOMMAIRE_ITEMS,
   TOUCH,
   bulletinItems,
   buildPage,
   caseItems,
+  mailboxItems,
   revealKeyOf,
   screenModel,
+  sommaireItems,
   type ScreenModel,
 } from './ui/pages';
 import {
@@ -52,6 +53,7 @@ import {
   serviceRow,
 } from './ui/status';
 import { createUiState, type UiState } from './ui/state';
+import { locale, t, type TextRef } from './i18n';
 
 /**
  * A Minitel draws at 1200 baud, which is the point of the thing. The speed is
@@ -83,11 +85,11 @@ export function App({ game, baud }: AppProps = {}) {
   const rate = baud ?? display.baud.value;
 
   const m = model.value;
-  const say = (text: string) => {
-    ui.message.value = text;
+  const say = (message: TextRef | null) => {
+    ui.message.value = message;
   };
 
-  function report<T>(result: ActionResult<T>, done: string): boolean {
+  function report<T>(result: ActionResult<T>, done: TextRef): boolean {
     if (!result.ok) {
       say(REFUSAL[result.reason]);
       return false;
@@ -154,7 +156,7 @@ export function App({ game, baud }: AppProps = {}) {
         return;
       case 'back':
         ui.resetForms();
-        say('');
+        say(null);
         return;
       case 'repeat':
         say(INERT.REPEATED);
@@ -169,7 +171,7 @@ export function App({ game, baud }: AppProps = {}) {
       case 'page': {
         const spent = before - g.units.value;
         if (spent === 0) {
-          say('');
+          say(null);
           return;
         }
         const what =
@@ -186,20 +188,20 @@ export function App({ game, baud }: AppProps = {}) {
     switch (index) {
       case 0:
         g.goto({ id: 'BULLETIN' });
-        say('');
+        say(null);
         return;
       case 1:
         g.goto({ id: 'LOG' });
-        say('');
+        say(null);
         return;
       case 2:
         g.goto({ id: 'MAILBOX' });
-        say('');
+        say(null);
         return;
       case 3:
         ui.resetForms();
         g.goto({ id: 'MESSAGE' });
-        say('');
+        say(null);
         return;
       case 4: {
         const closed = g.resolveIssue();
@@ -226,14 +228,14 @@ export function App({ game, baud }: AppProps = {}) {
     if (!c || index !== 0) return;
     ui.resetForms();
     g.goto({ id: 'INTERVENTION', caseId: c.id });
-    say('');
+    say(null);
   }
 
   function onMailbox(index: number): void {
     if (index !== 0) return;
     ui.resetForms();
     g.goto({ id: 'MESSAGE' });
-    say('');
+    say(null);
   }
 
   return (
@@ -245,7 +247,7 @@ export function App({ game, baud }: AppProps = {}) {
         crt
         palette="color"
         className="app__screen"
-        aria-label="3615 PRECOG"
+        aria-label={t('service.title')}
       >
         <StatusRow {...serviceRow(ui.message.value, m.units)} />
         {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
@@ -262,18 +264,26 @@ interface Handlers {
   onMailbox: (index: number) => void;
 }
 
-/** The interactive parts of each page, positioned on the grid. */
+/**
+ * The interactive parts of each page, positioned on the grid.
+ *
+ * Two voices here, and the split is deliberate. A `Menu` item is drawn as grid
+ * cells inside the `Screen`, so its label is the Bureau's folded ASCII and it
+ * comes out of `src/ui/pages.ts` already folded. An `aria-label` and a zone's
+ * `label` are read by a person or a screen reader, never printed, so they come
+ * straight from `t()` with their accents on.
+ */
 function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
   switch (m.page.id) {
     case 'SOMMAIRE':
       return (
         <>
           <Title level={1} row={ROW.SOMMAIRE_TITLE} col={2}>
-            3615 PRECOG
+            {verbatim(t('service.title'), locale.value, 28)}
           </Title>
           <Menu
-            aria-label="Sommaire"
-            items={[...SOMMAIRE_ITEMS]}
+            aria-label={t('aria.menu.index')}
+            items={sommaireItems()}
             row={ROW.SOMMAIRE_MENU}
             col={COL.MENU}
             onSelect={h.onSommaire}
@@ -285,7 +295,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       if (m.bulletin.length === 0) return null;
       return (
         <Menu
-          aria-label="Bulletin des previsions"
+          aria-label={t('aria.menu.bulletin')}
           items={bulletinItems(m.bulletin)}
           row={ROW.BULLETIN_FIRST}
           col={COL.MENU}
@@ -299,7 +309,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       if (items.length === 0) return null;
       return (
         <Menu
-          aria-label="Actions sur le dossier"
+          aria-label={t('aria.menu.case')}
           items={items}
           row={ROW.CASE_MENU}
           col={COL.MENU}
@@ -311,8 +321,8 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'MAILBOX':
       return (
         <Menu
-          aria-label="Boite aux lettres"
-          items={[...MAILBOX_ITEMS]}
+          aria-label={t('aria.menu.mailbox')}
+          items={mailboxItems()}
           row={ROW.MAILBOX_MENU}
           col={COL.MENU}
           onSelect={h.onMailbox}
@@ -323,7 +333,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       return (
         <>
           <Field
-            label="Destinataire"
+            label={t('aria.zone.recipient')}
             size={20}
             row={ROW.MESSAGE_TO}
             col={COL.MESSAGE_TO}
@@ -333,7 +343,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             autoFocus
           />
           <Field
-            label="Texte du message"
+            label={t('aria.zone.messageBody')}
             size={38}
             row={ROW.MESSAGE_BODY}
             col={COL.TEXT}
@@ -347,7 +357,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'CORRECTION':
       return (
         <Field
-          label="Motif de la correction"
+          label={t('aria.zone.correctionReason')}
           size={38}
           row={ROW.CORRECTION_FIELD}
           col={COL.TEXT}
@@ -362,7 +372,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
       return (
         <>
           <Field
-            label="Nom du sujet"
+            label={t('aria.zone.subjectName')}
             size={30}
             row={ROW.INTERVENTION_NAME}
             col={COL.TEXT}
@@ -372,7 +382,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             autoFocus
           />
           <Field
-            label="Code de lieu"
+            label={t('aria.zone.placeCode')}
             size={14}
             row={ROW.INTERVENTION_CODE}
             col={COL.TEXT}

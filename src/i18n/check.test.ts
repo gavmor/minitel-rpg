@@ -104,25 +104,33 @@ describe('a broken catalog', () => {
   });
 
   it('fails on ICU a formatter would silently swallow', () => {
-    const [violation, ...rest] = check('session.minutes', '{count, plural, one {# minute}', {
-      mode: 'verbatim',
-      maxCols: 39,
-      sampleValues: { count: 1 },
-    });
+    const [violation, ...rest] = check(
+      'service.journalCount',
+      '{count, plural, one {# ligne}',
+      {
+        mode: 'verbatim',
+        maxCols: 39,
+        sampleValues: { count: 1 },
+      },
+    );
 
     expect(rest).toEqual([]);
     expect(violation.kind).toBe('icu');
-    expect(formatViolation(violation)).toContain('fr session.minutes 1:');
+    expect(formatViolation(violation)).toContain('fr service.journalCount 1:');
     expect(formatViolation(violation)).toContain('invalid ICU');
   });
 
   it('fails on a plural that has lost a branch', () => {
     // `formatjs verify --structural-equality` passes this; the parser does not.
-    const [violation, ...rest] = check('session.minutes', '{count, plural, one {# minute}}', {
-      mode: 'verbatim',
-      maxCols: 39,
-      sampleValues: { count: 9999 },
-    });
+    const [violation, ...rest] = check(
+      'service.journalCount',
+      '{count, plural, one {# ligne}}',
+      {
+        mode: 'verbatim',
+        maxCols: 39,
+        sampleValues: { count: 9999 },
+      },
+    );
 
     expect(rest).toEqual([]);
     expect(violation.kind).toBe('icu');

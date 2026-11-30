@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import fr from './fr.json';
 import { DEFAULT_LOCALE, LOCALES, catalogs, locale, t } from './index';
-import { catalogSchema, messageIds, resolveConstraint } from './schema';
+import {
+  WORST_CASE,
+  catalogSchema,
+  messageIds,
+  resolveConstraint,
+} from './schema';
 
 afterEach(() => {
   locale.value = DEFAULT_LOCALE;
@@ -58,11 +63,17 @@ describe('catalogSchema', () => {
   });
 
   it('exercises the longest value each zone can hold', () => {
-    // The message body zone is 38 columns (src/App.tsx:335) and the
-    // intervention's name zone 30 (src/App.tsx:364). A sample shorter than its
-    // zone would make the width suite pass on text no subscriber is limited to.
-    const { sampleValues } = resolveConstraint('mailbox.quoted');
-    expect(String(sampleValues.subject)).toHaveLength(38);
+    // A sample shorter than its zone would make the width suite pass on text
+    // no subscriber is limited to. The intervention's name zone is 30 columns
+    // (`src/App.tsx`) and the message form's recipient zone 20.
+    expect(WORST_CASE.name).toHaveLength(30);
+    expect(WORST_CASE.recipient).toHaveLength(20);
+    expect(String(resolveConstraint('summary.subject').sampleValues.name)).toBe(
+      WORST_CASE.name,
+    );
+    expect(String(resolveConstraint('mailbox.to').sampleValues.name)).toBe(
+      WORST_CASE.recipient,
+    );
   });
 
   it('keeps the English catalog inside the same boxes it claims for French', () => {

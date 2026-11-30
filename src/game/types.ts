@@ -4,7 +4,18 @@
  * This module is framework-agnostic: nothing under src/game may import a UI
  * library. State lives in @preact/signals-core signals so that a Preact (or
  * any other) front end can subscribe without the core knowing about it.
+ *
+ * It is language-agnostic too. Everything the service will eventually *say* is
+ * held as a {@link TextRef} — a message id plus its values — and never as a
+ * finished sentence. The core therefore imports `src/i18n` for a type only
+ * (erased by `verbatimModuleSyntax`), pulls in no formatter, and, more to the
+ * point, cannot freeze a language into state: an access-log line written in
+ * French re-letters itself into English the moment the reader asks, because
+ * what was stored was the fact, not the wording.
  */
+import type { TextRef } from '../i18n/ids';
+
+export type { TextRef };
 
 /** Public status of a predicted crime, as printed on the bulletin page. */
 export type CaseStatus = 'PENDING' | 'PREVENTED' | 'OCCURRED';
@@ -24,8 +35,8 @@ export type PrecogName = 'DONNA' | 'MIKE' | 'JERRY';
 
 export interface PrecogReading {
   precog: PrecogName;
-  /** Body text, one screen's worth. */
-  text: string;
+  /** What the precog saw, as prose: one paragraph, wrapped at the boundary. */
+  text: TextRef;
   /** True when this reading contradicts the majority report (minority report). */
   dissenting: boolean;
 }
@@ -39,15 +50,22 @@ export interface PrecogCase {
   datetime: string;
   /** Teletel place code, e.g. "PL. 75015-C". */
   place: string;
+  /** What the page predicts the subject will do ("FAIT PREVU"). */
+  offence: TextRef;
   status: CaseStatus;
   /** Issue in which the page first appeared. */
   issue: number;
   /** Page version counter; amendments bump it. */
   version: number;
   /** Visible amendment trail ("the evidence trail" each case is required to have). */
-  amendments: string[];
-  /** Majority report, split into 40x25-sized pages reachable with SUITE. */
-  majorityReport: string[];
+  amendments: TextRef[];
+  /**
+   * Majority report, one entry per SUITE-reachable screen. Each is the prose
+   * of that screen; the heading, the rule and the subject block above it are
+   * composed at render time from the fields of this case, so a longer
+   * translation re-wraps instead of running off the row.
+   */
+  majorityReport: TextRef[];
   precogReadings: PrecogReading[];
   /** Hidden; UI must not render this. */
   truth: CaseTruth;
@@ -74,8 +92,8 @@ export interface AccessLogEntry {
   actor: string;
   /** "JJ/MM HH:MM" as printed. */
   timestamp: string;
-  /** The published line, e.g. "CONSULTE PAR DURAND". */
-  text: string;
+  /** The published line, e.g. `log.consulte` with the subscriber's name. */
+  text: TextRef;
 }
 
 export interface Message {
@@ -168,8 +186,8 @@ export interface CaseResolution {
   from: CaseStatus;
   to: CaseStatus;
   truth: CaseTruth;
-  /** Printable explanation for the resolution page. */
-  reason: string;
+  /** Why, for the resolution page. */
+  reason: TextRef;
 }
 
 export interface ResolutionReport {

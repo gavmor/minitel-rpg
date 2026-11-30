@@ -7,6 +7,7 @@ import { navigate, type NavContext, type NavOutcome } from './navigation.js';
 import { countActorEntries, predictionRisk } from './prediction.js';
 import { NO_ACTIVITY, resolveCase, type CaseActivity } from './resolution.js';
 import { mulberry32, type Rng } from './rng.js';
+import type { MessageId, TextRef } from '../i18n/ids';
 import type {
   AccessLogEntry,
   ActionResult,
@@ -50,19 +51,34 @@ export interface GameOptions {
   startingUnits?: number;
 }
 
+/**
+ * One block of a case screen, and how it may be set.
+ *
+ * The distinction is the whole reason the migration could drop `join('\n')`:
+ * `prose` is re-flowed by `wrap()` at the render boundary, `verbatim` and
+ * `rule` keep the shape they were given. A translation that grows re-wraps its
+ * paragraphs and leaves the rules and the column-aligned header alone.
+ */
+export type CaseViewBlock =
+  | { mode: 'prose'; text: TextRef }
+  | { mode: 'verbatim'; text: TextRef }
+  | { mode: 'rule' }
+  | { mode: 'blank' };
+
 /** One SUITE-reachable screen inside a case. */
 export interface CaseViewPage {
   kind: 'REPORT' | 'READING' | 'AMENDMENTS';
-  title: string;
-  body: string;
+  title: TextRef;
+  body: CaseViewBlock[];
 }
 
-const LOG_TEXT: Record<LogKind, (actor: string) => string> = {
-  CONSULTE: (a) => `CONSULTE PAR ${a}`,
-  CORRECTION: (a) => `CORRECTION DEPOSEE PAR ${a}`,
-  ANNULATION: (a) => `ANNULATION PAR ${a}`,
-  INTERVENTION: (a) => `INTERVENTION DEMANDEE PAR ${a}`,
-  MESSAGE: (a) => `MESSAGE DEPOSE PAR ${a}`,
+/** What the access log publishes for each kind of entry. */
+const LOG_MESSAGE: Record<LogKind, MessageId> = {
+  CONSULTE: 'log.consulte',
+  CORRECTION: 'log.correction',
+  ANNULATION: 'log.annulation',
+  INTERVENTION: 'log.intervention',
+  MESSAGE: 'log.message',
 };
 
 export interface Game {
@@ -159,26 +175,76 @@ export function createGame(options: GameOptions = {}): Game {
 
   const getCase = (caseId: string) => cases.value.find((c) => c.id === caseId);
 
+  /**
+   * The SUITE-reachable screens of a case: the majority report first, then one
+   * screen per precog reading, then the amendment trail if there is one.
+   *
+   * Every screen is a list of blocks rather than a block of text. The report's
+   * heading, rule and SUJET / FAIT PREVU / DATE lines are built here from the
+   * case's own fields, so they are the same three lines in both languages and
+   * the narrative under them is the only part `wrap()` re-flows.
+   */
   function caseView(caseId: string): CaseViewPage[] {
     const c = getCase(caseId);
     if (!c) return [];
-    const pages: CaseViewPage[] = c.majorityReport.map((body, i) => ({
-      kind: 'REPORT' as const,
-      title: `${c.id} RAPPORT ${i + 1}/${c.majorityReport.length}`,
-      body,
-    }));
+    const total = c.majorityReport.length;
+    const pages: CaseViewPage[] = c.majorityReport.map((body, i) => {
+      const heading: TextRef =
+        i === 0
+          ? { id: 'report.heading', values: { ref: c.id, version: c.version } }
+          : { id: 'report.heading.continued', values: { ref: c.id } };
+      const blocks: CaseViewBlock[] = [
+        { mode: 'verbatim', text: heading },
+        { mode: 'rule' },
+      ];
+      if (i === 0) {
+        blocks.push(
+          { mode: 'prose', text: { id: 'report.subject', values: { name: c.name } } },
+          {
+            mode: 'prose',
+            text: { id: 'report.offence', values: { offence: c.offence } },
+          },
+          {
+            mode: 'verbatim',
+            text: {
+              id: 'report.when',
+              values: { date: c.datetime, place: c.place },
+            },
+          },
+        );
+      }
+      blocks.push({ mode: 'blank' }, { mode: 'prose', text: body });
+      return {
+        kind: 'REPORT',
+        title: {
+          id: 'case.report.title',
+          values: { ref: c.id, page: i + 1, total },
+        },
+        body: blocks,
+      };
+    });
     for (const r of c.precogReadings) {
       pages.push({
         kind: 'READING',
-        title: `${c.id} LECTURE ${r.precog}${r.dissenting ? ' (MINORITAIRE)' : ''}`,
-        body: r.text,
+        title: {
+          id: 'case.reading.title',
+          values: {
+            ref: c.id,
+            precog: r.precog,
+            dissenting: r.dissenting ? 'yes' : 'no',
+          },
+        },
+        body: [{ mode: 'prose', text: r.text }],
       });
     }
     if (c.amendments.length > 0) {
       pages.push({
         kind: 'AMENDMENTS',
-        title: `${c.id} AMENDEMENTS (V${c.version})`,
-        body: c.amendments.join('\n'),
+        title: {
+          id: 'case.amendments.title',
+          values: { ref: c.id, version: c.version },
+        },
+        body: c.amendments.map((text) => ({ mode: 'prose' as const, text })),
       });
     }
     return pages;
@@ -196,7 +262,7 @@ export function createGame(options: GameOptions = {}): Game {
       kind,
       actor,
       timestamp: stamp(),
-      text: LOG_TEXT[kind](actor),
+      text: { id: LOG_MESSAGE[kind], values: { actor } },
     };
     accessLog.value = [...accessLog.value, entry];
     return entry;
@@ -300,7 +366,10 @@ export function createGame(options: GameOptions = {}): Game {
               version: x.version + 1,
               amendments: [
                 ...x.amendments,
-                `V${x.version + 1}: CORRECTION DEPOSEE PAR ${playerName}.`,
+                {
+                  id: 'amendment.correction',
+                  values: { version: x.version + 1, actor: playerName },
+                },
               ],
             }
           : x,

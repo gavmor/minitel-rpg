@@ -11,6 +11,7 @@ import {
   locale,
   missingTranslations,
   t,
+  text,
 } from './index';
 
 afterEach(() => {
@@ -36,19 +37,28 @@ describe('t()', () => {
   });
 
   it('formats ICU placeholders in the language of the reader', () => {
-    expect(t('session.minutes', { count: 1 })).toBe('1 minute de connexion');
-    expect(t('session.minutes', { count: 7 })).toBe('7 minutes de connexion');
-    expect(t('bulletin.count', { count: 0 })).toBe('Aucune prévision au bulletin');
+    expect(t('service.journalCount', { count: 1 })).toBe(
+      'Journal d’accès\u202f: 1 ligne',
+    );
+    expect(t('service.journalCount', { count: 7 })).toBe(
+      'Journal d’accès\u202f: 7 lignes',
+    );
+    // `=0` is an exact case, not a plural category: French has no `zero`.
+    expect(t('service.bulletinCount', { count: 0 })).toBe(
+      'Dossiers au bulletin\u202f: aucun',
+    );
 
     locale.value = 'en';
 
-    expect(t('session.minutes', { count: 1 })).toBe('1 minute connected');
-    expect(t('session.minutes', { count: 7 })).toBe('7 minutes connected');
-    expect(t('bulletin.count', { count: 0 })).toBe('No prediction on the bulletin');
+    expect(t('service.journalCount', { count: 1 })).toBe('Access log: 1 entry');
+    expect(t('service.journalCount', { count: 7 })).toBe('Access log: 7 entries');
+    expect(t('service.bulletinCount', { count: 0 })).toBe(
+      'Files on the bulletin: none',
+    );
   });
 
   it('interpolates values', () => {
-    expect(t('mailbox.quoted', { subject: 'VOL' })).toBe('Le bureau a noté : « VOL »');
+    expect(t('log.consulte', { actor: 'DURAND' })).toBe('Consulté par DURAND');
   });
 
   it('falls back to the French string for an id a catalog has not translated yet', () => {
@@ -65,6 +75,40 @@ describe('t()', () => {
     } finally {
       draft[id] = english;
     }
+  });
+});
+
+/**
+ * `text()` is what the game core's stored references go through: the core
+ * holds `{ id, values }` and never a sentence, so a log line written in
+ * French prints in English the moment the reader switches.
+ */
+describe('text()', () => {
+  it('prints a stored reference in the current language', () => {
+    const logged = { id: 'log.consulte', values: { actor: 'DURAND' } } as const;
+    expect(text(logged)).toBe('Consulté par DURAND');
+
+    locale.value = 'en';
+
+    expect(text(logged)).toBe('Consulted by DURAND');
+  });
+
+  it('prints a nested reference before the frame that holds it', () => {
+    // What src/ui/status.ts builds for `CORRECTION DEPOSEE  -6 MN`: the frame
+    // and the deed are each a message, so neither is glued together in French
+    // word order.
+    const charged = {
+      id: 'status.charged',
+      values: {
+        what: { id: 'status.done.correction' },
+        amount: { id: 'unit.minutes', values: { count: 6 } },
+      },
+    } as const;
+    expect(text(charged)).toBe('Correction déposée  -6 mn');
+
+    locale.value = 'en';
+
+    expect(text(charged)).toBe('Correction filed  -6 min');
   });
 });
 
@@ -133,7 +177,8 @@ describe('what reaches the render boundary', () => {
   it('is UTF-8 out of the catalogs: accents, guillemets, curly apostrophes', () => {
     expect(t('service.title')).toBe('3615 PRÉCOG');
     expect(t('menu.journal')).toContain('\u2019'); // curly apostrophe
-    expect(t('mailbox.quoted', { subject: 'X' })).toContain('\u00ab'); // guillemets
+    expect(t('form.annulation.confirm')).toContain('\u2019');
+    expect(t('setting.language.control', { code: 'fr' })).toContain('\u2019');
     expect(ASCII.test(t('service.title'))).toBe(false);
   });
 

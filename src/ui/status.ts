@@ -19,53 +19,79 @@
  * 2. It then clamps the message to {@link messageWidth} anyway, so no future
  *    string can reach the balance even if nobody re-reads this file. The clamp
  *    is a backstop, not the fix: src/ui/status.test.ts asserts that nothing
- *    this module can build is long enough to trip it.
+ *    this module can build is long enough to trip it — in every shipped
+ *    language, because a translation is exactly how a message outgrows a row.
+ *
+ * Nothing here is a finished sentence. Every export is a `TextRef`, or a
+ * function that builds one, and {@link serviceRow} is the single place that
+ * turns one into characters: translate, then fold to the Bureau's ASCII (the
+ * row is drawn on the grid, so it has the page's voice), then measure. In
+ * that order — measuring first would count `Œ` as one column and `É` as one
+ * too, and the clamp would be out by however much the fold adds.
  */
 import { COLS } from 'videotex-ui';
 
 import type { RefusalReason } from '../game';
-import { fit, minutes } from './format';
+import { text, type TextRef } from '../i18n';
+import { fit, fold, minutes } from './format';
 
 /** The service's own name, shown on row 0 whenever there is no message. */
-export const SERVICE_NAME = '3615 PRECOG';
+export const SERVICE_NAME: TextRef = { id: 'service.title' };
 
 /** What the service row prints when the Bureau refuses. */
-export const REFUSAL: Readonly<Record<RefusalReason, string>> = {
-  UNITS: 'UNITES INSUFFISANTES',
-  NO_SUCH_CASE: 'REFERENCE INCONNUE',
-  CASE_CLOSED: 'DOSSIER CLOS',
-  EMPTY: 'SAISIE INCOMPLETE',
-  ALREADY_ANNULLED: 'PAGE DEJA ANNULEE',
+export const REFUSAL: Readonly<Record<RefusalReason, TextRef>> = {
+  UNITS: { id: 'status.refusal.units' },
+  NO_SUCH_CASE: { id: 'status.refusal.unknownRef' },
+  CASE_CLOSED: { id: 'status.refusal.caseClosed' },
+  EMPTY: { id: 'status.refusal.empty' },
+  ALREADY_ANNULLED: { id: 'status.refusal.alreadyAnnulled' },
 };
 
 /** What the service row prints when a key did nothing it could do. */
-export const INERT = {
-  REPEATED: 'PAGE REAFFICHEE',
-  NO_EFFECT: 'TOUCHE SANS EFFET',
-} as const;
+export const INERT: Readonly<Record<'REPEATED' | 'NO_EFFECT', TextRef>> = {
+  REPEATED: { id: 'status.repeated' },
+  NO_EFFECT: { id: 'status.noEffect' },
+};
 
 /** What each committed action calls itself. */
-export const DONE = {
-  MESSAGE: 'MESSAGE DEPOSE',
-  CORRECTION: 'CORRECTION DEPOSEE',
-  ANNULATION: 'PAGE ANNULEE',
-  INTERVENTION: 'DEMANDE TRANSMISE',
-  GUIDE: 'GUIDE',
-} as const;
+export const DONE: Readonly<
+  Record<
+    'MESSAGE' | 'CORRECTION' | 'ANNULATION' | 'INTERVENTION' | 'GUIDE',
+    TextRef
+  >
+> = {
+  MESSAGE: { id: 'status.done.message' },
+  CORRECTION: { id: 'status.done.correction' },
+  ANNULATION: { id: 'status.done.annulation' },
+  INTERVENTION: { id: 'status.done.intervention' },
+  GUIDE: { id: 'status.done.guide' },
+};
 
-/** `WHAT  -N MN`: what happened and what it cost. */
-export function charged(what: string, cost: number): string {
-  return `${what}  -${minutes(cost)}`;
+/**
+ * `WHAT  -N MN`: what happened and what it cost.
+ *
+ * The frame is a message in its own right with the deed nested inside it, so
+ * a language that would put the price first can say so in its own catalog
+ * instead of being handed a string already glued together in French order.
+ */
+export function charged(what: TextRef, cost: number): TextRef {
+  return {
+    id: 'status.charged',
+    values: { what, amount: { id: 'unit.minutes', values: { count: cost } } },
+  };
 }
 
 /** Opening a dossier, which is the one action named after its subject. */
-export function consulted(caseId: string): string {
-  return `${caseId} CONSULTE`;
+export function consulted(caseId: string): TextRef {
+  return { id: 'status.consulted', values: { ref: caseId } };
 }
 
 /** Closing the issue; `named` when a new page carries the subscriber's name. */
-export function issueClosed(issue: number, named: boolean): string {
-  return named ? `EDITION ${issue} CLOSE. AVIS.` : `EDITION ${issue} CLOSE.`;
+export function issueClosed(issue: number, named: boolean): TextRef {
+  return {
+    id: 'status.issueClosed',
+    values: { issue, named: named ? 'yes' : 'no' },
+  };
 }
 
 /**
@@ -74,7 +100,8 @@ export function issueClosed(issue: number, named: boolean): string {
  * The kit prints `right` flush at column `39 - right.length` and keeps one
  * blank column before it; column 0 is left blank too. So the message gets
  * everything between — `40 - 2 - right.length` — and only when `left` is
- * empty, which is why {@link serviceRow} empties it.
+ * empty, which is why {@link serviceRow} empties it. `right` is the *folded*
+ * balance: those are the cells it occupies.
  */
 export function messageWidth(right: string): number {
   return COLS - 2 - right.length;
@@ -87,11 +114,12 @@ export interface ServiceRow {
   right: string;
 }
 
-export function serviceRow(message: string, units: number): ServiceRow {
-  const right = minutes(units);
+export function serviceRow(message: TextRef | null, units: number): ServiceRow {
+  const right = fold(minutes(units));
+  const printed = message ? fold(text(message)) : '';
   return {
-    left: message ? '' : SERVICE_NAME,
-    message: fit(message, messageWidth(right)),
+    left: printed ? '' : fold(text(SERVICE_NAME)),
+    message: fit(printed, messageWidth(right)),
     right,
   };
 }

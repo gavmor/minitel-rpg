@@ -38,11 +38,10 @@ import {
 import fr from './fr.json';
 import en from './en.json';
 import { DEFAULT_LOCALE, locale, type Locale } from './locale';
+import { isTextRef, type MessageId, type TextRef, type TextValues } from './ids';
 
 export * from './locale';
-
-/** Every message the service can print. The French catalog is the source of truth. */
-export type MessageId = keyof typeof fr;
+export * from './ids';
 
 /** A catalog may be a draft: English is filled in as the content migrates. */
 type Catalog = Partial<Record<MessageId, string>>;
@@ -108,6 +107,29 @@ export function t(id: MessageId, values?: TranslationValues): string {
   // interleave, so the pieces are all strings.
   const message = intl.value.formatMessage({ id, defaultMessage: fr[id] }, values);
   return typeof message === 'string' ? message : message.join('');
+}
+
+/**
+ * The translated string for a {@link TextRef} — the form the game core stores
+ * and the render boundary prints.
+ *
+ * Nested refs are printed first, innermost out, so a frame and the sentence it
+ * frames are each translated in their own right: `status.charged` holds
+ * `"{what}  -{amount}"` and `what` is itself a message, not a word glued on in
+ * French order.
+ */
+export function text(ref: TextRef): string {
+  const { id, values } = ref;
+  if (!values) return t(id);
+  return t(id, resolve(values));
+}
+
+function resolve(values: TextValues): TranslationValues {
+  const out: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(values)) {
+    out[name] = isTextRef(value) ? text(value) : value;
+  }
+  return out;
 }
 
 /** A date, in the reader's language. */

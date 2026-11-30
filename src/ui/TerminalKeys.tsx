@@ -24,6 +24,7 @@
  */
 import { FunctionKeys, type FunctionKeyName } from 'videotex-ui';
 
+import { t } from '../i18n';
 import type { DisplaySetting } from './display';
 import { LocaleSetting } from './LocaleSetting';
 import './terminal-keys.css';
@@ -51,8 +52,10 @@ export function TerminalKeys({ onKey, display }: TerminalKeysProps) {
         aria-pressed={skip}
         onClick={() => display.setSkipReveal(!skip)}
       >
-        <span>AFFICHAGE INSTANTANE</span>
-        <span className="app__setting-value">{skip ? 'OUI' : 'NON'}</span>
+        <span>{t('setting.display')}</span>
+        <span className="app__setting-value">
+          {t('setting.display.value', { on: skip ? 'yes' : 'no' })}
+        </span>
       </button>
     </div>
   );

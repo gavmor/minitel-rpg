@@ -10,10 +10,10 @@ import {
   type PageId,
 } from '../game';
 import {
-  KEYBOARD_HINT,
   ROW,
   buildPage,
   bulletinItems,
+  keyboardHintText,
   screenModel,
 } from './pages';
 
@@ -124,7 +124,7 @@ describe('case pages', () => {
     expect(textOf(game)).toContain('RAPPORT MAJORITAIRE  PC-4418  VERSION 3');
     expect(linesOf(game)[1]).toContain('1/' + view.length);
 
-    const dissent = view.findIndex((p) => p.title.includes('MINORITAIRE'));
+    const dissent = view.findIndex((p) => p.title.values?.dissenting === 'yes');
     expect(dissent).toBeGreaterThan(0);
     game.page.value = { id: 'CASE', caseId: 'PC-4418', index: dissent };
     expect(textOf(game)).toContain('(MINORITAIRE)');
@@ -151,7 +151,9 @@ describe('access log', () => {
     game.readCase('PC-4417');
     game.page.value = { id: 'LOG' };
     const text = textOf(game);
-    expect(text).toContain('JOURNAL D ACCES');
+    // The catalog spells the elision with a real apostrophe; the fold turns
+    // the curly one into `'` rather than into the space the page used to use.
+    expect(text).toContain("JOURNAL D'ACCES");
     expect(text).toContain('CONSULTE PAR DURAND');
     expect(text).toContain('PC-4417');
   });
@@ -183,7 +185,7 @@ describe('mailbox and forms', () => {
     expect(at('MESSAGE')).toContain('MESSAGE DEPOSE PAR DURAND.');
     expect(at('CORRECTION')).toContain(`COUT: ${COSTS.CORRECTION} MN`);
     expect(at('ANNULATION')).toContain(`COUT: ${COSTS.ANNULATION} MN`);
-    expect(at('ANNULATION')).toContain('CONFIRMEZ-VOUS L ANNULATION');
+    expect(at('ANNULATION')).toContain("CONFIRMEZ-VOUS L'ANNULATION");
     expect(at('INTERVENTION')).toContain(`COUT: ${COSTS.INTERVENTION} MN`);
   });
 
@@ -206,11 +208,12 @@ describe('mailbox and forms', () => {
   it('tells the player the keyboard key that is ENVOI, next to the zones', () => {
     const game = newGame();
     const WITH_ZONES: PageId[] = ['MESSAGE', 'CORRECTION', 'INTERVENTION'];
+    const hint = keyboardHintText();
 
     for (const id of WITH_ZONES) {
       game.page.value = { id, caseId: 'PC-4417' };
       const lines = linesOf(game);
-      const row = lines.findIndex((line) => line.includes(KEYBOARD_HINT));
+      const row = lines.findIndex((line) => line.includes(hint));
       expect(row, id).toBeGreaterThan(0);
       expect(row, `${id}: the hint is below the fold in landscape`).toBeLessThanOrEqual(
         ROW.FORM_FIELD_LIMIT + 1,
@@ -219,7 +222,7 @@ describe('mailbox and forms', () => {
 
     // ANNULATION opens no keyboard: it has no zone to focus.
     game.page.value = { id: 'ANNULATION', caseId: 'PC-4417' };
-    expect(textOf(game)).not.toContain(KEYBOARD_HINT);
+    expect(textOf(game)).not.toContain(hint);
   });
 });
 
@@ -229,7 +232,7 @@ describe('resolution page', () => {
     game.readCase('PC-4419');
     game.resolveIssue();
     const text = textOf(game);
-    expect(text).toContain('FIN D EDITION N.1');
+    expect(text).toContain("FIN D'EDITION N.1");
     expect(text).toContain('PC-4419');
     expect(text).toContain('EN COURS  -> CONSTATE');
     expect(text).toContain('PAGE CONSULTEE. PREVISION REALISEE.');

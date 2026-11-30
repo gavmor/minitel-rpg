@@ -6,27 +6,49 @@
  * `Page`, so they can be tested without a DOM. Anything interactive (menus,
  * input zones, the service row, the function keys) is a kit component laid over
  * the page by src/App.tsx at the rows declared in {@link ROW}.
+ *
+ * Not a word of the service is written here. Every line comes out of the
+ * catalogs through `t()` / `text()` and is then folded and measured by
+ * src/ui/format.ts, in that order — fold, then wrap, then pad or fit, because
+ * folding changes length. The page functions read `locale.value` (through the
+ * defaults of `prose()`, `verbatim()`, `column()` and `FoldingPageBuilder`), so
+ * calling {@link buildPage} inside a computed re-draws the whole screen when
+ * the reader switches language, with no reload and no second source of truth
+ * about which language that is.
+ *
+ * Two shapes of text, kept apart on purpose:
+ *
+ * - **Prose** — notices, explanations, precog readings, resolution reasons —
+ *   is handed to `prose()` whole and wrapped at the column budget of the place
+ *   it lands in. No catalog string is pre-wrapped; a longer English sentence
+ *   re-flows instead of overrunning.
+ * - **Verbatim** rows — rules, the bulletin's columns, the key legends of the
+ *   guide, the DATE/LIEU line of a report — are `verbatim()` or `column()` and
+ *   are never re-flowed, because their meaning is in their alignment.
  */
 import { COLS, LAST_ROW, type Page } from 'videotex-ui';
 
-import type {
-  AccessLogEntry,
-  CaseViewPage,
-  Game,
-  Message,
-  PageRef,
-  PrecogCase,
-  ResolutionReport,
+import {
+  COSTS,
+  type AccessLogEntry,
+  type CaseViewBlock,
+  type CaseViewPage,
+  type Game,
+  type Message,
+  type PageRef,
+  type PrecogCase,
+  type ResolutionReport,
 } from '../game';
 import {
   FoldingPageBuilder,
-  STATUS_LABEL,
   column,
-  pad,
+  fold,
+  minutes,
   prose,
+  statusLabel,
   verbatim,
 } from './format';
-import { DEFAULT_LOCALE, type Locale } from '../i18n/locale';
+import { locale, t, text, type TextRef } from '../i18n';
 
 /**
  * Rows and columns shared by the page text and the overlaid components.
@@ -62,6 +84,8 @@ export const COL = {
   MENU_LABEL: 4,
   TEXT: 1,
   MESSAGE_TO: 15,
+  /** Where the mailbox prints a message's timestamp. */
+  MAILBOX_STAMP: 27,
 } as const;
 
 /**
@@ -116,46 +140,70 @@ export const TOUCH = {
  * It goes directly under the last zone rather than on the hint row at the
  * bottom, because row 24 is itself behind the keyboard at 375x812 and well
  * behind it in landscape, where only about the first nine rows survive.
+ *
+ * A function rather than a constant: the hint is a sentence about a key, and
+ * it is a different sentence in each language.
  */
-export const KEYBOARD_HINT = 'ENVOI = TOUCHE ENTREE DU CLAVIER';
+export function keyboardHintText(): string {
+  return verbatim(t('form.keyboardHint'), locale.value, COLS - COL.TEXT);
+}
 
 /** The hint, one row under the form's last input zone. */
 function keyboardHint(b: FoldingPageBuilder, lastFieldRow: number): void {
-  b.moveTo(lastFieldRow + 1, COL.TEXT).print(KEYBOARD_HINT, { fg: 'cyan' });
+  b.moveTo(lastFieldRow + 1, COL.TEXT).print(keyboardHintText(), { fg: 'cyan' });
 }
 
 /** Widest a menu label may be before the kit clips it. */
 const MENU_LABEL_WIDTH = COLS - COL.MENU_LABEL - 1;
 
-/** The index menu. Indices are wired to actions in src/App.tsx. */
-export const SOMMAIRE_ITEMS = [
-  'BULLETIN DES PREVISIONS',
-  'JOURNAL D ACCES',
-  'BOITE AUX LETTRES',
-  'DEPOSER UN MESSAGE (1 MN)',
-  'CLORE L EDITION EN COURS',
-  'GUIDE DU SERVICE (1 MN)',
-] as const;
+/** A menu label: translated, folded, and cut to what the kit will show. */
+function menuLabel(ref: TextRef): string {
+  return verbatim(text(ref), locale.value, MENU_LABEL_WIDTH);
+}
 
-export const MAILBOX_ITEMS = ['DEPOSER UN MESSAGE (1 MN)'] as const;
+/** The index menu. Indices are wired to actions in src/App.tsx. */
+export function sommaireItems(): string[] {
+  const items: TextRef[] = [
+    { id: 'menu.bulletin' },
+    { id: 'menu.journal' },
+    { id: 'menu.mailbox' },
+    { id: 'menu.message', values: { cost: COSTS.MESSAGE } },
+    { id: 'menu.close' },
+    { id: 'menu.guide', values: { cost: COSTS.GUIDE } },
+  ];
+  return items.map(menuLabel);
+}
+
+export function mailboxItems(): string[] {
+  return [menuLabel({ id: 'menu.message', values: { cost: COSTS.MESSAGE } })];
+}
 
 /** Case actions that no function key reaches; empty once the dossier is closed. */
 export function caseItems(c: PrecogCase | null): string[] {
   if (!c || c.status !== 'PENDING') return [];
-  return ['DEMANDER UNE INTERVENTION (3 MN)'];
+  return [
+    menuLabel({
+      id: 'menu.intervention',
+      values: { cost: COSTS.INTERVENTION },
+    }),
+  ];
 }
 
-/** Bulletin rows, as the Menu component prints them. */
-export function bulletinItems(
-  cases: readonly PrecogCase[],
-  locale: Locale = DEFAULT_LOCALE,
-): string[] {
+/**
+ * Bulletin rows, as the Menu component prints them.
+ *
+ * Three columns that have to line up down the page, so every field is folded
+ * before it is padded: `Œ` is one character raw and two printed, and padding
+ * the raw value would shift the column by one for that row alone.
+ */
+export function bulletinItems(cases: readonly PrecogCase[]): string[] {
+  const loc = locale.value;
   return cases.map((c) =>
     verbatim(
-      `${column(c.id, 7, locale)} ${column(c.name, 18, locale)} ${
-        STATUS_LABEL[c.status]
-      }`,
-      locale,
+      `${column(c.id, 7, loc)} ${column(c.name, 18, loc)} ${statusLabel(
+        c.status,
+      )}`,
+      loc,
       MENU_LABEL_WIDTH,
     ),
   );
@@ -231,9 +279,9 @@ function header(b: FoldingPageBuilder, title: string, right: string): void {
   });
 }
 
-function hint(b: FoldingPageBuilder, text: string): void {
+function hint(b: FoldingPageBuilder, ref: TextRef): void {
   b.moveTo(ROW.RULE, 0).print('-'.repeat(COLS), { fg: 'blue' });
-  b.moveTo(ROW.HINT, 0).print(verbatim(text, b.locale, COLS - 1), {
+  b.moveTo(ROW.HINT, 0).print(verbatim(text(ref), b.locale, COLS - 1), {
     fg: 'cyan',
   });
 }
@@ -257,122 +305,237 @@ function lines(
   return row;
 }
 
+/**
+ * Flatten the blocks of a case screen into rows.
+ *
+ * This is where the prose/verbatim distinction earns its keep: a `prose` block
+ * is folded and re-wrapped to the width it has been given, a `verbatim` one is
+ * folded and cut, and a `rule` is drawn to the width rather than carried in a
+ * catalog as forty hyphens that a translator could shorten.
+ */
+function blockRows(blocks: readonly CaseViewBlock[], width: number): string[] {
+  const loc = locale.value;
+  const out: string[] = [];
+  for (const block of blocks) {
+    switch (block.mode) {
+      case 'prose':
+        out.push(...prose(text(block.text), loc, width));
+        break;
+      case 'verbatim':
+        out.push(verbatim(text(block.text), loc, width));
+        break;
+      case 'rule':
+        out.push('-'.repeat(width));
+        break;
+      case 'blank':
+        out.push(' ');
+        break;
+    }
+  }
+  return out;
+}
+
 function caseSummary(b: FoldingPageBuilder, c: PrecogCase, top: number): void {
-  b.moveTo(top, COL.TEXT).print(`REF.: ${b.fold(c.id)}`, { fg: 'yellow' });
-  b.moveTo(top + 1, COL.TEXT).print(`SUJET: ${verbatim(c.name, b.locale, 30)}`);
+  const loc = b.locale;
+  b.moveTo(top, COL.TEXT).print(
+    verbatim(text({ id: 'summary.ref', values: { ref: c.id } }), loc, COLS - 2),
+    { fg: 'yellow' },
+  );
+  b.moveTo(top + 1, COL.TEXT).print(
+    verbatim(
+      text({ id: 'summary.subject', values: { name: c.name } }),
+      loc,
+      COLS - COL.TEXT,
+    ),
+  );
   b.moveTo(top + 2, COL.TEXT).print(
     verbatim(
-      `DATE: ${b.fold(c.datetime)}   LIEU: ${b.fold(c.place)}`,
-      b.locale,
+      text({
+        id: 'summary.when',
+        values: { date: c.datetime, place: c.place },
+      }),
+      loc,
       COLS - COL.TEXT,
     ),
   );
   b.moveTo(top + 3, COL.TEXT).print(
-    `ETAT: ${column(STATUS_LABEL[c.status], 9, b.locale)} VERSION ${c.version}`,
+    verbatim(
+      text({
+        id: 'summary.state',
+        // Padded before it is interpolated, so VERSION starts in the same
+        // column whichever status the dossier is in.
+        values: { status: column(statusLabel(c.status), 9, loc), version: c.version },
+      }),
+      loc,
+      COLS - COL.TEXT,
+    ),
     { fg: 'green' },
   );
 }
 
 /** Printed where a case is expected but the reference is gone. */
-function unknownCase(b: FoldingPageBuilder, title: string): Page {
-  header(b, title, 'ERREUR');
-  b.moveTo(5, COL.TEXT).print('REFERENCE INCONNUE.', { fg: 'red' });
-  hint(b, 'SOMMAIRE=INDEX  RETOUR=PAGE PRECEDENTE');
+function unknownCase(b: FoldingPageBuilder, title: TextRef): Page {
+  header(b, text(title), text({ id: 'error.title' }));
+  b.moveTo(5, COL.TEXT).print(
+    verbatim(t('error.unknownRef'), b.locale, COLS - COL.TEXT),
+    { fg: 'red' },
+  );
+  hint(b, { id: 'hint.unknownCase' });
   return b.build();
 }
 
 // --- pages -----------------------------------------------------------------
 
 function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, '3615 PRECOG', `N.${m.issue}`);
+  const loc = b.locale;
+  header(b, t('service.title'), `N.${m.issue}`);
   // Rows 3-4 carry the double-size Title component.
-  b.moveTo(6, COL.TEXT).print('BUREAU DE PREVISION DES DELITS', { fg: 'cyan' });
-  b.moveTo(7, COL.TEXT).print(`ABONNE: ${verbatim(m.playerName, b.locale, 16)}`);
-  b.moveTo(7, 24).print(`SOLDE: ${pad(`${m.units} MN`, 7)}`, { fg: 'yellow' });
+  b.moveTo(6, COL.TEXT).print(
+    verbatim(t('service.subtitle'), loc, COLS - COL.TEXT),
+    { fg: 'cyan' },
+  );
+  // The balance is printed flush right and the name is cut at whatever is
+  // left, so a longer word for "subscriber" — or a four-figure balance —
+  // eats into the name rather than colliding with the figure beside it.
+  const balance = verbatim(
+    text({ id: 'service.balance', values: { amount: minutes(m.units) } }),
+    loc,
+    COLS - COL.TEXT,
+  );
+  b.moveTo(7, COL.TEXT).print(
+    verbatim(
+      text({ id: 'service.subscriber', values: { name: m.playerName } }),
+      loc,
+      COLS - COL.TEXT - balance.length - 1,
+    ),
+  );
+  b.moveTo(7, COLS - balance.length).print(balance, { fg: 'yellow' });
   // Rows 9-14 carry the Menu component.
   b.moveTo(16, COL.TEXT).print(
-    `DOSSIERS AU BULLETIN: ${m.bulletin.length}`,
+    verbatim(
+      text({ id: 'service.bulletinCount', values: { count: m.bulletin.length } }),
+      loc,
+      COLS - COL.TEXT,
+    ),
     { fg: 'green' },
   );
   b.moveTo(17, COL.TEXT).print(
-    `JOURNAL D ACCES: ${m.log.length} LIGNE(S)`,
+    verbatim(
+      text({ id: 'service.journalCount', values: { count: m.log.length } }),
+      loc,
+      COLS - COL.TEXT,
+    ),
     { fg: 'green' },
   );
-  b.moveTo(19, COL.TEXT).print('TOUTE CONSULTATION EST PORTEE AU', {
+  lines(b, 19, COL.TEXT, prose(t('service.notice'), loc, COLS - COL.TEXT), {
     fg: 'magenta',
   });
-  b.moveTo(20, COL.TEXT).print('JOURNAL, VISIBLE PAR TOUS LES ABONNES.', {
-    fg: 'magenta',
-  });
-  hint(b, 'ENVOI=BULLETIN  SUITE=PAGE SUIVANTE');
+  hint(b, { id: 'hint.sommaire' });
   return b.build();
 }
 
 function bulletin(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, 'BULLETIN DES PREVISIONS', `N.${m.issue}`);
+  const loc = b.locale;
+  header(b, t('bulletin.title'), `N.${m.issue}`);
   if (m.bulletin.length === 0) {
-    b.moveTo(5, COL.TEXT).print('AUCUNE PREVISION PUBLIEE.');
-    hint(b, 'SOMMAIRE=INDEX  SUITE=JOURNAL D ACCES');
+    b.moveTo(5, COL.TEXT).print(
+      verbatim(t('bulletin.empty'), loc, COLS - COL.TEXT),
+    );
+    hint(b, { id: 'hint.bulletin.empty' });
     return b.build();
   }
   b.moveTo(3, COL.MENU_LABEL).print(
-    `${pad('REF.', 8)}${pad('SUJET', 19)}ETAT`,
+    verbatim(
+      `${column(t('field.ref'), 8, loc)}${column(t('field.subject'), 19, loc)}${t(
+        'field.state',
+      )}`,
+      loc,
+      MENU_LABEL_WIDTH,
+    ),
     { fg: 'cyan' },
   );
   m.bulletin.forEach((c, i) => {
     // Row BULLETIN_FIRST + i * 3 is the Menu item itself.
     const row = ROW.BULLETIN_FIRST + i * ROW.BULLETIN_SPACING;
-    b.moveTo(row + 1, COL.MENU_LABEL).print(`${c.datetime}  ${c.place}`, {
-      fg: 'white',
-    });
+    b.moveTo(row + 1, COL.MENU_LABEL).print(
+      verbatim(`${c.datetime}  ${c.place}`, loc, MENU_LABEL_WIDTH),
+      { fg: 'white' },
+    );
     b.moveTo(row + 2, COL.MENU_LABEL).print(
-      `VERSION ${c.version}  AMENDEMENTS: ${c.amendments.length}`,
+      verbatim(
+        text({
+          id: 'bulletin.amendments',
+          values: { version: c.version, count: c.amendments.length },
+        }),
+        loc,
+        MENU_LABEL_WIDTH,
+      ),
       { fg: c.amendments.length > 0 ? 'magenta' : 'green' },
     );
   });
-  hint(b, 'ENVOI=LIRE (2 MN)  SUITE=JOURNAL');
+  hint(b, {
+    id: 'hint.bulletin',
+    values: { amount: { id: 'unit.minutes', values: { count: COSTS.READ_CASE } } },
+  });
   return b.build();
 }
 
 function casePage(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
   const c = m.currentCase;
-  if (!c) return unknownCase(b, 'DOSSIER');
+  if (!c) return unknownCase(b, { id: 'case.unknownTitle' });
   const index = Math.min(m.page.index ?? 0, Math.max(0, m.caseView.length - 1));
   const view = m.caseView[index];
   header(b, c.id, `${index + 1}/${Math.max(1, m.caseView.length)}`);
   if (!view) {
-    b.moveTo(5, COL.TEXT).print('PAGE VIDE.');
-    hint(b, 'RETOUR=PAGE PRECEDENTE');
+    b.moveTo(5, COL.TEXT).print(verbatim(t('case.empty'), loc, COLS - COL.TEXT));
+    hint(b, { id: 'hint.case.empty' });
     return b.build();
   }
-  b.moveTo(3, COL.TEXT).print(verbatim(view.title, b.locale, COLS - 2), {
+  b.moveTo(3, COL.TEXT).print(verbatim(text(view.title), loc, COLS - 2), {
     fg: 'yellow',
   });
-  lines(b, 5, 0, prose(view.body, b.locale, COLS), undefined, 18);
+  lines(b, 5, 0, blockRows(view.body, COLS), undefined, 18);
   b.moveTo(19, COL.TEXT).print(
-    `ETAT: ${column(STATUS_LABEL[c.status], 9, b.locale)} V${c.version}  ${
-      b.fold(c.datetime)
-    }`,
+    verbatim(
+      text({
+        id: 'case.state',
+        values: {
+          status: column(statusLabel(c.status), 9, loc),
+          version: c.version,
+          date: c.datetime,
+        },
+      }),
+      loc,
+      COLS - COL.TEXT,
+    ),
     { fg: 'green' },
   );
   // Row CASE_MENU carries the Menu component when the dossier is open.
   hint(
     b,
     c.status === 'PENDING'
-      ? 'SUITE=PAGE  CORRECTION=6MN  ANNUL.=1MN'
-      : 'DOSSIER CLOS. SUITE=PAGE  RETOUR=LISTE',
+      ? {
+          id: 'hint.case.open',
+          values: { correction: COSTS.CORRECTION, annul: COSTS.ANNULATION },
+        }
+      : { id: 'hint.case.closed' },
   );
   return b.build();
 }
 
 function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, 'JOURNAL D ACCES', `N.${m.issue}`);
-  b.moveTo(3, COL.TEXT).print('REGISTRE PUBLIC DES CONSULTATIONS', {
-    fg: 'cyan',
-  });
+  const loc = b.locale;
+  header(b, t('journal.title'), `N.${m.issue}`);
+  b.moveTo(3, COL.TEXT).print(
+    verbatim(t('journal.subtitle'), loc, COLS - COL.TEXT),
+    { fg: 'cyan' },
+  );
   if (m.log.length === 0) {
-    b.moveTo(5, COL.TEXT).print('AUCUNE LIGNE POUR CE NUMERO.');
-    hint(b, 'SUITE=BOITE AUX LETTRES  RETOUR=LISTE');
+    b.moveTo(5, COL.TEXT).print(
+      verbatim(t('journal.empty'), loc, COLS - COL.TEXT),
+    );
+    hint(b, { id: 'hint.journal' });
     return b.build();
   }
   const shown = m.log.slice(-LOG_CAPACITY);
@@ -380,226 +543,358 @@ function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
     const row = 5 + i * 2;
     b.moveTo(row, COL.TEXT).print(
       verbatim(
-        `${b.fold(entry.timestamp)}  ${b.fold(entry.caseId ?? 'SERVICE')}`,
-        b.locale,
+        text({
+          id: 'journal.entry',
+          values: {
+            time: entry.timestamp,
+            ref: entry.caseId ?? t('journal.service'),
+          },
+        }),
+        loc,
         COLS - COL.TEXT,
       ),
       { fg: 'cyan' },
     );
     b.moveTo(row + 1, COL.TEXT + 1).print(
-      verbatim(entry.text, b.locale, COLS - 3),
+      verbatim(text(entry.text), loc, COLS - 3),
     );
   });
-  hint(b, 'SUITE=BOITE AUX LETTRES  RETOUR=LISTE');
+  hint(b, { id: 'hint.journal' });
   return b.build();
 }
 
 function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, 'BOITE AUX LETTRES', `N.${m.issue}`);
-  b.moveTo(3, COL.TEXT).print(`MESSAGES DEPOSES: ${m.mailbox.length}`, {
-    fg: 'cyan',
-  });
+  const loc = b.locale;
+  header(b, t('mailbox.title'), `N.${m.issue}`);
+  b.moveTo(3, COL.TEXT).print(
+    verbatim(
+      text({ id: 'mailbox.count', values: { count: m.mailbox.length } }),
+      loc,
+      COLS - COL.TEXT,
+    ),
+    { fg: 'cyan' },
+  );
   if (m.mailbox.length === 0) {
-    b.moveTo(5, COL.TEXT).print('AUCUN MESSAGE DEPOSE.');
+    b.moveTo(5, COL.TEXT).print(
+      verbatim(t('mailbox.empty'), loc, COLS - COL.TEXT),
+    );
   } else {
     m.mailbox.slice(-MAILBOX_CAPACITY).forEach((msg, i) => {
       const row = 5 + i * 4;
-      b.moveTo(row, COL.TEXT).print(`A: ${verbatim(msg.to, b.locale, 20)}`, {
-        fg: 'yellow',
-      });
-      b.moveTo(row, 27).print(b.fold(msg.timestamp), { fg: 'cyan' });
-      lines(
-        b,
-        row + 1,
-        COL.TEXT + 1,
-        prose(msg.body, b.locale, COLS - 3).slice(0, 2),
+      b.moveTo(row, COL.TEXT).print(
+        verbatim(
+          text({ id: 'mailbox.to', values: { name: msg.to } }),
+          loc,
+          COL.MAILBOX_STAMP - COL.TEXT - 1,
+        ),
+        { fg: 'yellow' },
       );
+      b.moveTo(row, COL.MAILBOX_STAMP).print(b.fold(msg.timestamp), {
+        fg: 'cyan',
+      });
+      // The body is what the subscriber typed: never translated, only wrapped.
+      lines(b, row + 1, COL.TEXT + 1, prose(msg.body, loc, COLS - 3).slice(0, 2));
     });
   }
   // Row MAILBOX_MENU carries the Menu component.
-  hint(b, 'SOMMAIRE=INDEX  RETOUR=JOURNAL D ACCES');
+  hint(b, { id: 'hint.mailbox' });
   return b.build();
 }
 
+/** `Coût : N mn`, the one line every form ends its explanation with. */
+function cost(b: FoldingPageBuilder, row: number, units: number): void {
+  b.moveTo(row, COL.TEXT).print(
+    verbatim(
+      text({ id: 'form.cost', values: { amount: minutes(units) } }),
+      b.locale,
+      COLS - COL.TEXT,
+    ),
+    { fg: 'yellow' },
+  );
+}
+
 function messageForm(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, 'DEPOT DE MESSAGE', `${m.units} MN`);
+  const loc = b.locale;
+  header(b, t('form.message.title'), b.fold(minutes(m.units)));
   // Rows MESSAGE_TO and MESSAGE_BODY carry the InputField components: first
   // on the page, so the phone keyboard cannot cover what is being typed.
-  b.moveTo(ROW.MESSAGE_TO, COL.TEXT).print('DESTINATAIRE:');
-  b.moveTo(ROW.MESSAGE_BODY - 1, COL.TEXT).print('TEXTE:');
+  b.moveTo(ROW.MESSAGE_TO, COL.TEXT).print(
+    verbatim(t('form.message.recipient'), loc, COL.MESSAGE_TO - COL.TEXT - 1),
+  );
+  b.moveTo(ROW.MESSAGE_BODY - 1, COL.TEXT).print(
+    verbatim(t('form.message.text'), loc, COLS - COL.TEXT),
+  );
   keyboardHint(b, ROW.MESSAGE_BODY);
-  b.moveTo(8, COL.TEXT).print('LE MESSAGE EST DEPOSE SOUS VOTRE NOM.', {
+  lines(b, 8, COL.TEXT, prose(t('form.message.explain'), loc, COLS - COL.TEXT), {
     fg: 'cyan',
   });
-  b.moveTo(10, COL.TEXT).print('COUT: 1 MN', { fg: 'yellow' });
-  b.moveTo(12, COL.TEXT).print('LE DEPOT EST PORTE AU JOURNAL:', {
-    fg: 'magenta',
-  });
+  cost(b, 10, COSTS.MESSAGE);
+  b.moveTo(12, COL.TEXT).print(
+    verbatim(t('form.message.trace'), loc, COLS - COL.TEXT),
+    { fg: 'magenta' },
+  );
   b.moveTo(13, COL.TEXT).print(
     verbatim(
-      `MESSAGE DEPOSE PAR ${b.fold(m.playerName)}.`,
-      b.locale,
+      text({ id: 'form.message.traceLine', values: { name: m.playerName } }),
+      loc,
       COLS - 2,
     ),
     { fg: 'magenta' },
   );
-  hint(b, 'ENVOI=DEPOSER   ANNULATION=RENONCER');
+  hint(b, { id: 'hint.form.send' });
   return b.build();
 }
 
 function correctionForm(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
   const c = m.currentCase;
-  if (!c) return unknownCase(b, 'CORRECTION DE PAGE');
-  header(b, 'CORRECTION DE PAGE', c.id);
+  if (!c) return unknownCase(b, { id: 'form.correction.title' });
+  header(b, t('form.correction.title'), c.id);
   // Row CORRECTION_FIELD carries the InputField component, above the summary
   // of the dossier so the phone keyboard cannot cover it.
-  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print('MOTIF DE LA CORRECTION:');
+  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print(
+    verbatim(t('form.correction.reason'), loc, COLS - COL.TEXT),
+  );
   keyboardHint(b, ROW.CORRECTION_FIELD);
   caseSummary(b, c, 7);
-  b.moveTo(12, COL.TEXT).print('UNE CORRECTION EST PUBLIEE: LA PAGE', {
-    fg: 'magenta',
-  });
-  b.moveTo(13, COL.TEXT).print('GAGNE UNE VERSION ET UN AMENDEMENT', {
-    fg: 'magenta',
-  });
-  b.moveTo(14, COL.TEXT).print('VISIBLE PAR TOUS LES ABONNES.', {
-    fg: 'magenta',
-  });
-  b.moveTo(16, COL.TEXT).print('COUT: 6 MN', { fg: 'yellow' });
-  hint(b, 'ENVOI=DEPOSER   ANNULATION=RENONCER');
+  lines(
+    b,
+    12,
+    COL.TEXT,
+    prose(t('form.correction.explain'), loc, COLS - COL.TEXT),
+    { fg: 'magenta' },
+    15,
+  );
+  cost(b, 16, COSTS.CORRECTION);
+  hint(b, { id: 'hint.form.send' });
   return b.build();
 }
 
 function annulationForm(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
   const c = m.currentCase;
-  if (!c) return unknownCase(b, 'ANNULATION DE PAGE');
-  header(b, 'ANNULATION DE PAGE', c.id);
+  if (!c) return unknownCase(b, { id: 'form.annulation.title' });
+  header(b, t('form.annulation.title'), c.id);
   caseSummary(b, c, 3);
-  b.moveTo(9, COL.TEXT).print('CONFIRMEZ-VOUS L ANNULATION DE', { fg: 'white' });
-  b.moveTo(10, COL.TEXT).print('CETTE PAGE ?', { fg: 'white' });
-  b.moveTo(12, COL.TEXT).print('L ANNULATION EST PORTEE AU JOURNAL', {
-    fg: 'magenta',
-  });
-  b.moveTo(13, COL.TEXT).print('D ACCES SOUS VOTRE NOM.', { fg: 'magenta' });
-  b.moveTo(15, COL.TEXT).print('COUT: 1 MN', { fg: 'yellow' });
-  hint(b, 'ENVOI=CONFIRMER  ANNULATION=RENONCER');
+  lines(
+    b,
+    9,
+    COL.TEXT,
+    prose(t('form.annulation.confirm'), loc, COLS - COL.TEXT),
+    { fg: 'white' },
+    11,
+  );
+  lines(
+    b,
+    12,
+    COL.TEXT,
+    prose(t('form.annulation.trace'), loc, COLS - COL.TEXT),
+    { fg: 'magenta' },
+    14,
+  );
+  cost(b, 15, COSTS.ANNULATION);
+  hint(b, { id: 'hint.form.confirm' });
   return b.build();
 }
 
 function interventionForm(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
   const c = m.currentCase;
-  if (!c) return unknownCase(b, 'DEMANDE D INTERVENTION');
-  header(b, 'DEMANDE D INTERVENTION', c.id);
+  if (!c) return unknownCase(b, { id: 'form.intervention.title' });
+  header(b, t('form.intervention.title'), c.id);
   // Rows INTERVENTION_NAME and INTERVENTION_CODE carry the InputFields, at the
   // top of the page so the phone keyboard cannot cover either zone.
-  b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print('NOM DU SUJET:');
-  b.moveTo(ROW.INTERVENTION_CODE - 1, COL.TEXT).print('CODE DE LIEU:');
+  b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print(
+    verbatim(t('form.intervention.name'), loc, COLS - COL.TEXT),
+  );
+  b.moveTo(ROW.INTERVENTION_CODE - 1, COL.TEXT).print(
+    verbatim(t('form.intervention.place'), loc, COLS - COL.TEXT),
+  );
   keyboardHint(b, ROW.INTERVENTION_CODE);
-  b.moveTo(9, COL.TEXT).print(`REF.: ${c.id}`, { fg: 'yellow' });
-  b.moveTo(11, COL.TEXT).print('LE BUREAU N ACCEPTE QUE LES DEMANDES', {
-    fg: 'cyan',
-  });
-  b.moveTo(12, COL.TEXT).print('DONT LE NOM DU SUJET ET LE CODE DE', {
-    fg: 'cyan',
-  });
-  b.moveTo(13, COL.TEXT).print('LIEU CONCORDENT AVEC LA PAGE.', { fg: 'cyan' });
-  b.moveTo(15, COL.TEXT).print('COUT: 3 MN', { fg: 'yellow' });
-  b.moveTo(17, COL.TEXT).print('LA DEMANDE EST PORTEE AU JOURNAL.', {
-    fg: 'magenta',
-  });
-  hint(b, 'ENVOI=TRANSMETTRE  ANNULATION=RENONCER');
+  b.moveTo(9, COL.TEXT).print(
+    verbatim(text({ id: 'summary.ref', values: { ref: c.id } }), loc, COLS - 2),
+    { fg: 'yellow' },
+  );
+  lines(
+    b,
+    11,
+    COL.TEXT,
+    prose(t('form.intervention.explain'), loc, COLS - COL.TEXT),
+    { fg: 'cyan' },
+    14,
+  );
+  cost(b, 15, COSTS.INTERVENTION);
+  lines(
+    b,
+    17,
+    COL.TEXT,
+    prose(t('form.intervention.trace'), loc, COLS - COL.TEXT),
+    { fg: 'magenta' },
+    18,
+  );
+  hint(b, { id: 'hint.form.transmit' });
   return b.build();
 }
 
 function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
   const r = m.resolution;
   if (!r) {
-    header(b, 'FIN D EDITION', '');
-    b.moveTo(5, COL.TEXT).print('AUCUNE EDITION CLOSE.');
-    hint(b, 'SOMMAIRE=INDEX');
+    header(b, t('resolution.noneTitle'), '');
+    b.moveTo(5, COL.TEXT).print(
+      verbatim(t('resolution.none'), loc, COLS - COL.TEXT),
+    );
+    hint(b, { id: 'hint.sommaireOnly' });
     return b.build();
   }
-  header(b, `FIN D EDITION N.${r.issue}`, `${m.units} MN`);
-  b.moveTo(3, COL.TEXT).print('ETAT DES DOSSIERS APRES CLOTURE:', {
-    fg: 'cyan',
-  });
+  header(
+    b,
+    text({ id: 'resolution.title', values: { issue: r.issue } }),
+    b.fold(minutes(m.units)),
+  );
+  b.moveTo(3, COL.TEXT).print(
+    verbatim(t('resolution.intro'), loc, COLS - COL.TEXT),
+    { fg: 'cyan' },
+  );
   r.changes.slice(0, RESOLUTION_CAPACITY).forEach((change, i) => {
     const row = 5 + i * 3;
     const moved = change.from !== change.to;
     b.moveTo(row, COL.TEXT).print(
-      `${column(change.caseId, 8, b.locale)}${column(
-        STATUS_LABEL[change.from],
-        9,
-        b.locale,
-      )} -> ${b.fold(STATUS_LABEL[change.to])}`,
+      verbatim(
+        `${column(change.caseId, 8, loc)}${column(
+          statusLabel(change.from),
+          9,
+          loc,
+        )} -> ${statusLabel(change.to)}`,
+        loc,
+        COLS - COL.TEXT,
+      ),
       { fg: moved ? 'yellow' : 'white' },
     );
     lines(
       b,
       row + 1,
       COL.TEXT + 1,
-      prose(change.reason, b.locale, COLS - 3).slice(0, 2),
+      prose(text(change.reason), loc, COLS - 3).slice(0, 2),
       { fg: 'green' },
       20,
     );
   });
   if (r.playerNamed) {
-    b.moveTo(21, COL.TEXT).print('UNE PAGE A VOTRE NOM PARAIT AU', {
+    lines(b, 21, COL.TEXT, prose(t('resolution.named'), loc, COLS - COL.TEXT), {
       fg: 'red',
       blink: true,
     });
-    b.moveTo(22, COL.TEXT).print('NUMERO SUIVANT.', { fg: 'red', blink: true });
   } else {
-    b.moveTo(21, COL.TEXT).print('AUCUNE PAGE NOUVELLE NE VOUS NOMME.', {
-      fg: 'green',
-    });
+    lines(
+      b,
+      21,
+      COL.TEXT,
+      prose(t('resolution.notNamed'), loc, COLS - COL.TEXT),
+      { fg: 'green' },
+    );
   }
-  hint(b, 'ENVOI=BULLETIN DU NUMERO SUIVANT');
+  hint(b, { id: 'hint.resolution' });
   return b.build();
 }
 
-const GUIDE_KEYS = [
-  'SOMMAIRE ... INDEX DU SERVICE',
-  'GUIDE ...... CETTE PAGE (1 MN)',
-  'SUITE ...... PAGE SUIVANTE',
-  'RETOUR ..... PAGE PRECEDENTE',
-  'REPETITION . REAFFICHER LA PAGE',
-  'CORRECTION . CORRIGER LA PAGE EN COURS',
-  'ANNULATION . ANNULER LA PAGE EN COURS',
-  'ENVOI ...... VALIDER / CONSULTER',
+/**
+ * The eight Minitel keys and what each does here.
+ *
+ * The key names are legends printed on a Minitel 1B keyboard, not words of
+ * French, so they are the same in every language; only the gloss is
+ * translated. The dots are drawn to a fixed column rather than typed into the
+ * catalog, which is what keeps the legend aligned when the gloss changes.
+ */
+const GUIDE_KEYS: readonly { name: string; gloss: TextRef }[] = [
+  { name: 'SOMMAIRE', gloss: { id: 'guide.key.sommaire' } },
+  { name: 'GUIDE', gloss: { id: 'guide.key.guide', values: { cost: COSTS.GUIDE } } },
+  { name: 'SUITE', gloss: { id: 'guide.key.suite' } },
+  { name: 'RETOUR', gloss: { id: 'guide.key.retour' } },
+  { name: 'REPETITION', gloss: { id: 'guide.key.repetition' } },
+  { name: 'CORRECTION', gloss: { id: 'guide.key.correction' } },
+  { name: 'ANNULATION', gloss: { id: 'guide.key.annulation' } },
+  { name: 'ENVOI', gloss: { id: 'guide.key.envoi' } },
 ];
 
+/** Column the gloss of a key legend starts in: `REPETITION . ` is 13 wide. */
+const GUIDE_GLOSS_COL = 13;
+
+function guideKeyRows(): string[] {
+  return GUIDE_KEYS.map(({ name, gloss }) => {
+    const dots = '.'.repeat(Math.max(1, GUIDE_GLOSS_COL - 2 - name.length));
+    return `${name} ${dots} ${text(gloss)}`;
+  });
+}
+
+/**
+ * The tariff table: two columns, so the first is padded rather than spaced.
+ *
+ * The width is the widest first cell plus a blank, floored at the 16 the
+ * French table has always used. Hard-coding 16 was enough until
+ * `CORRECTION 6 MIN` arrived and filled it exactly, leaving `CANCEL 1 MIN`
+ * glued to it; a width derived from the cells cannot do that in any language.
+ */
+function tariffRows(): string[] {
+  const loc = locale.value;
+  const cell = (
+    id:
+      | 'tariff.read'
+      | 'tariff.message'
+      | 'tariff.correction'
+      | 'tariff.annulation'
+      | 'tariff.intervention',
+    units: number,
+  ) => text({ id, values: { amount: minutes(units) } });
+
+  const pairs: [string, string][] = [
+    [cell('tariff.read', COSTS.READ_CASE), cell('tariff.message', COSTS.MESSAGE)],
+    [
+      cell('tariff.correction', COSTS.CORRECTION),
+      cell('tariff.annulation', COSTS.ANNULATION),
+    ],
+  ];
+  const width = Math.max(
+    16,
+    ...pairs.map(([left]) => fold(left, loc).length + 1),
+  );
+  return [
+    ...pairs.map(([left, right]) => `${column(left, width, loc)}${right}`),
+    cell('tariff.intervention', COSTS.INTERVENTION),
+  ];
+}
+
 function guide(m: ScreenModel, b: FoldingPageBuilder): Page {
-  header(b, 'GUIDE DU SERVICE', `${m.units} MN`);
-  b.moveTo(3, COL.TEXT).print('TOUCHES DU MINITEL:', { fg: 'cyan' });
-  lines(b, 5, COL.TEXT, GUIDE_KEYS);
-  b.moveTo(14, COL.TEXT).print('TARIFS:', { fg: 'cyan' });
-  b.moveTo(15, COL.TEXT).print('LECTURE 2 MN    MESSAGE 1 MN');
-  b.moveTo(16, COL.TEXT).print('CORRECTION 6 MN ANNULATION 1 MN');
-  b.moveTo(17, COL.TEXT).print('INTERVENTION 3 MN');
-  b.moveTo(19, COL.TEXT).print('TOUTE CONSULTATION EST PORTEE AU', {
+  const loc = b.locale;
+  header(b, t('guide.title'), b.fold(minutes(m.units)));
+  b.moveTo(3, COL.TEXT).print(verbatim(t('guide.keys'), loc, COLS - COL.TEXT), {
+    fg: 'cyan',
+  });
+  lines(b, 5, COL.TEXT, guideKeyRows());
+  b.moveTo(14, COL.TEXT).print(
+    verbatim(t('guide.tariffs'), loc, COLS - COL.TEXT),
+    { fg: 'cyan' },
+  );
+  lines(b, 15, COL.TEXT, tariffRows(), undefined, 17);
+  lines(b, 19, COL.TEXT, prose(t('guide.notice'), loc, COLS - COL.TEXT), {
     fg: 'magenta',
   });
-  b.moveTo(20, COL.TEXT).print('JOURNAL D ACCES, VISIBLE PAR TOUS.', {
-    fg: 'magenta',
-  });
-  hint(b, 'RETOUR=PAGE PRECEDENTE  SOMMAIRE=INDEX');
+  hint(b, { id: 'hint.guide' });
   return b.build();
 }
 
 /**
  * Draw the page named by `model.page`.
  *
- * `locale` is the locale the page is *printed* in: it picks the upper-casing
- * rules of the render-boundary fold (see `src/ui/format.ts`). Page text is the
- * only thing folded — the page title and the ARIA labels in `src/App.tsx` are
- * written for a human and stay as the catalog wrote them.
+ * The language is `locale.value`, read here and nowhere else in the page
+ * functions: it is both the language the text comes out of the catalogs in and
+ * the language whose upper-casing rules the fold uses, and those can never be
+ * two different answers. Page text is the only thing folded — the page title
+ * and the ARIA labels in `src/App.tsx` are written for a human and stay as the
+ * catalog wrote them.
  */
-export function buildPage(
-  model: ScreenModel,
-  locale: Locale = DEFAULT_LOCALE,
-): Page {
-  const b = new FoldingPageBuilder(locale);
+export function buildPage(model: ScreenModel): Page {
+  const b = new FoldingPageBuilder(locale.value);
   switch (model.page.id) {
     case 'SOMMAIRE':
       return sommaire(model, b);

@@ -26,7 +26,7 @@
  * {@link FoldingPageBuilder} (the page-body path) rather than in `t()`.
  */
 import { COLS, PageBuilder, type AttributesInput } from 'videotex-ui';
-import { DEFAULT_LOCALE, type Locale } from '../i18n/locale';
+import { locale, t, type Locale, type MessageId } from '../i18n';
 import type { CaseStatus } from '../game';
 
 /**
@@ -156,12 +156,13 @@ const FRENCH_SPACING =
 /**
  * The Bureau's voice: upper-case, unaccented, printable ASCII.
  *
- * Call it before measuring anything — it changes length. `locale` picks the
- * upper-casing rules, so it is the locale the text was written in.
+ * Call it before measuring anything — it changes length. `where` picks the
+ * upper-casing rules; it defaults to the language the terminal is printing in
+ * right now, which is also the language the text came out of `t()` in.
  */
-export function fold(text: string, locale: string = DEFAULT_LOCALE): string {
+export function fold(text: string, where: string = locale.value): string {
   const upper = text
-    .toLocaleUpperCase(locale)
+    .toLocaleUpperCase(where)
     .normalize('NFC')
     .replace(FRENCH_SPACING, '');
   let out = '';
@@ -204,10 +205,10 @@ function wrapLine(line: string, width: number): string[] {
  */
 export function prose(
   text: string,
-  locale: string = DEFAULT_LOCALE,
+  where: string = locale.value,
   width: number = COLS,
 ): string[] {
-  return wrap(fold(text, locale), width);
+  return wrap(fold(text, where), width);
 }
 
 /**
@@ -216,19 +217,19 @@ export function prose(
  */
 export function verbatim(
   text: string,
-  locale: string = DEFAULT_LOCALE,
+  where: string = locale.value,
   width: number = COLS,
 ): string {
-  return fit(fold(text, locale), width);
+  return fit(fold(text, where), width);
 }
 
 /** One fixed-width column of a table row: folded first, so columns line up. */
 export function column(
   text: string,
   width: number,
-  locale: string = DEFAULT_LOCALE,
+  where: string = locale.value,
 ): string {
-  return pad(fold(text, locale), width);
+  return pad(fold(text, where), width);
 }
 
 /**
@@ -248,9 +249,9 @@ export class FoldingPageBuilder extends PageBuilder {
   /** The locale whose upper-casing rules this page is printed with. */
   readonly locale: Locale;
 
-  constructor(locale: Locale = DEFAULT_LOCALE, base?: AttributesInput) {
+  constructor(where: Locale = locale.value, base?: AttributesInput) {
     super(base);
-    this.locale = locale;
+    this.locale = where;
   }
 
   /** {@link fold}, in this page's locale. Use it before `pad()` or `fit()`. */
@@ -263,14 +264,26 @@ export class FoldingPageBuilder extends PageBuilder {
   }
 }
 
-/** What the bulletin prints in the ETAT column. */
-export const STATUS_LABEL: Readonly<Record<CaseStatus, string>> = {
-  PENDING: 'EN COURS',
-  PREVENTED: 'EMPECHE',
-  OCCURRED: 'CONSTATE',
+/** What the bulletin prints in the ETAT column, by status. */
+export const STATUS_MESSAGE: Readonly<Record<CaseStatus, MessageId>> = {
+  PENDING: 'status.pending',
+  PREVENTED: 'status.prevented',
+  OCCURRED: 'status.occurred',
 };
 
-/** Connection time, as the service row shows it. */
+/** The public status of a case, in the reader's language and still unfolded. */
+export function statusLabel(status: CaseStatus): string {
+  return t(STATUS_MESSAGE[status]);
+}
+
+/**
+ * Connection time, in the reader's language and still unfolded — `minutes(7)`
+ * is `7 mn` in French and `7 min` in English, and the caller folds it.
+ *
+ * The count goes through ICU's `number`, so a four-figure balance is grouped
+ * the way each language groups; French grouping is U+202F, which is exactly
+ * the kind of character {@link FOLD_MAP} exists to turn back into a space.
+ */
 export function minutes(units: number): string {
-  return `${units} MN`;
+  return t('unit.minutes', { count: units });
 }

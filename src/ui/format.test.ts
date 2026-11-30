@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { COLS, pageToText } from 'videotex-ui';
 
 import {
   constantRng,
   createGame,
   steppingClock,
-  type AccessLogEntry,
   type Game,
   type Message,
   type PageId,
@@ -20,7 +19,14 @@ import {
   verbatim,
   wrap,
 } from './format';
-import { LOCALES } from '../i18n/locale';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  catalogs,
+  locale,
+  type MessageId,
+  type TextRef,
+} from '../i18n';
 import { buildPage, screenModel, type ScreenModel } from './pages';
 
 /**
@@ -182,10 +188,6 @@ function accentedModel(game: Game, id: PageId): ScreenModel {
     place: 'PL. 75015\u2011C',
     datetime: '12/03\u00A019:40',
   });
-  const dirtyLog = (e: AccessLogEntry): AccessLogEntry => ({
-    ...e,
-    text: 'CONSULTÉ PAR ÉLODIE LEFÈVRE — DOSSIER « OUVERT »',
-  });
   const dirtyMessage = (msg: Message): Message => ({
     ...msg,
     to: 'Commissariat du Châtelet',
@@ -198,33 +200,67 @@ function accentedModel(game: Game, id: PageId): ScreenModel {
     currentCase: m.currentCase ? dirtyCase(m.currentCase) : null,
     caseView: m.caseView.map((v) => ({
       ...v,
-      title: 'RAPPORT MAJORITAIRE — PRÉVISION N° 3',
-      body: 'Le Bureau a prévu l’événement : « un vol à l’étalage », rue de l’Œuf, à 19 h 40… La prévision est ferme.',
+      title: dirty('case.dirty.title'),
+      body: [
+        { mode: 'verbatim', text: dirty('case.dirty.title') },
+        { mode: 'rule' },
+        { mode: 'blank' },
+        { mode: 'prose', text: dirty('case.dirty.body') },
+      ],
     })),
-    log: m.log.map(dirtyLog),
+    log: m.log,
     mailbox: m.mailbox.map(dirtyMessage),
     resolution: m.resolution
       ? {
           ...m.resolution,
           changes: m.resolution.changes.map((change) => ({
             ...change,
-            reason: 'Prévision démentie — le sujet n’a rien fait…',
+            reason: dirty('case.dirty.reason'),
           })),
         }
       : m.resolution,
   };
 }
 
+/**
+ * Three catalog entries that exist only for these tests, carrying every kind
+ * of character a clean UTF-8 catalog can hold: guillemets with no-break
+ * spaces inside them, a curly apostrophe, an em dash, a degree sign and an
+ * ellipsis. They are installed into the live catalogs rather than passed in
+ * as plain strings, because what is under test is the path a *catalog* string
+ * takes to the screen.
+ */
+const DIRTY = {
+  'case.dirty.title': 'Rapport majoritaire — prévision n° 3',
+  'case.dirty.body':
+    'Le Bureau a prévu l’événement : « un vol à l’étalage », rue de l’Œuf, à 19 h 40… La prévision est ferme.',
+  'case.dirty.reason': 'Prévision démentie — le sujet n’a rien fait…',
+} as const;
+
+/** The cast is the point: these ids are in the catalogs only while testing. */
+const dirty = (id: keyof typeof DIRTY): TextRef => ({ id: id as MessageId });
+
+beforeAll(() => {
+  for (const shipped of LOCALES) {
+    Object.assign(catalogs[shipped] as Record<string, string>, DIRTY);
+  }
+});
+
+afterEach(() => {
+  locale.value = DEFAULT_LOCALE;
+});
+
 describe('the page body is folded, whatever the catalog holds', () => {
-  for (const locale of LOCALES) {
-    it(`prints every ${locale} page as printable ASCII, 40 columns wide`, () => {
+  for (const where of LOCALES) {
+    it(`prints every ${where} page as printable ASCII, 40 columns wide`, () => {
       const game = newGame();
       game.readCase('PC-4417');
       game.sendMessage('BUREAU', 'LA PAGE PC-4418 A CHANGE DEUX FOIS.');
       game.resolveIssue();
 
+      locale.value = where;
       for (const id of ALL_PAGES) {
-        const page = buildPage(accentedModel(game, id), locale);
+        const page = buildPage(accentedModel(game, id));
         const rows = pageToText(page).split('\n');
         expect(rows, id).toHaveLength(25);
         for (const [i, row] of rows.entries()) {
@@ -239,7 +275,7 @@ describe('the page body is folded, whatever the catalog holds', () => {
 
   it('really did transform the accented values it was given', () => {
     const game = newGame();
-    const text = pageToText(buildPage(accentedModel(game, 'BULLETIN'), 'fr'));
+    const text = pageToText(buildPage(accentedModel(game, 'BULLETIN')));
     expect(text).toContain('12/03 19:40');
     expect(text).toContain('PL. 75015-C');
     expect(text).not.toContain('È');
@@ -249,7 +285,7 @@ describe('the page body is folded, whatever the catalog holds', () => {
   it('folds the prose of a case page without overflowing a row', () => {
     const game = newGame();
     game.readCase('PC-4417');
-    const text = pageToText(buildPage(accentedModel(game, 'CASE'), 'fr'));
+    const text = pageToText(buildPage(accentedModel(game, 'CASE')));
     expect(text).toContain("L'ETALAGE");
     expect(text).toContain('RAPPORT MAJORITAIRE - PREVISION N. 3');
     for (const row of text.split('\n')) {

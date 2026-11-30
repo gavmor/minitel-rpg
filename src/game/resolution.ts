@@ -31,12 +31,16 @@ export const NO_ACTIVITY: CaseActivity = {
  *             a published correction withdraws it.
  * SELF_CAUSED the page is the cause. Attention (a read, or the publicity of a
  *             correction) makes it happen; annulling or ignoring it does not.
+ *
+ * The `reason` of each outcome is a message id, not a sentence: the resolution
+ * page prints it in whatever language the reader has chosen, including for a
+ * report that was produced several language switches ago.
  */
 export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
   const base = { caseId: c.id, name: c.name, from: c.status, truth: c.truth };
 
   if (c.status !== 'PENDING') {
-    return { ...base, to: c.status, reason: 'DOSSIER CLOS. SANS CHANGEMENT.' };
+    return { ...base, to: c.status, reason: { id: 'resolution.reason.closed' } };
   }
 
   switch (c.truth) {
@@ -45,34 +49,34 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: 'INTERVENTION RETENUE. FAIT EMPECHE.',
+          reason: { id: 'resolution.reason.prevented' },
         };
       }
       if (a.intervention) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'INTERVENTION REJETEE: NOM OU CODE INEXACT.',
+          reason: { id: 'resolution.reason.wrongIntervention' },
         };
       }
       if (a.corrected) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'CORRECTION REJETEE. FAIT CONSTATE.',
+          reason: { id: 'resolution.reason.correctionRejected' },
         };
       }
       if (a.annulled) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'PAGE ANNULEE. FAIT CONSTATE HORS REGISTRE.',
+          reason: { id: 'resolution.reason.annulledOccurred' },
         };
       }
       return {
         ...base,
         to: 'OCCURRED',
-        reason: 'AUCUNE INTERVENTION. FAIT CONSTATE.',
+        reason: { id: 'resolution.reason.noIntervention' },
       };
     }
 
@@ -81,20 +85,20 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: 'CORRECTION PUBLIEE. PREVISION RETIREE.',
+          reason: { id: 'resolution.reason.correctionPublished' },
         };
       }
       if (a.intervention) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'INTERVENTION SUR PREVISION NON FONDEE. FAIT INSCRIT.',
+          reason: { id: 'resolution.reason.unfoundedIntervention' },
         };
       }
       return {
         ...base,
         to: 'OCCURRED',
-        reason: 'PREVISION NON CONTESTEE. FAIT INSCRIT.',
+        reason: { id: 'resolution.reason.uncontested' },
       };
     }
 
@@ -103,27 +107,27 @@ export function resolveCase(c: PrecogCase, a: CaseActivity): CaseResolution {
         return {
           ...base,
           to: 'PREVENTED',
-          reason: 'PAGE ANNULEE. PREVISION SANS SUPPORT.',
+          reason: { id: 'resolution.reason.annulledPrevented' },
         };
       }
       if (a.corrected) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'CORRECTION PUBLIEE. PAGE DIFFUSEE. PREVISION REALISEE.',
+          reason: { id: 'resolution.reason.correctionSpread' },
         };
       }
       if (a.reads > 0) {
         return {
           ...base,
           to: 'OCCURRED',
-          reason: 'PAGE CONSULTEE. PREVISION REALISEE.',
+          reason: { id: 'resolution.reason.read' },
         };
       }
       return {
         ...base,
         to: 'PREVENTED',
-        reason: 'PAGE NON CONSULTEE. PREVISION SANS EFFET.',
+        reason: { id: 'resolution.reason.unread' },
       };
     }
   }

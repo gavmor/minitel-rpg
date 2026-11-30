@@ -81,7 +81,10 @@ describe('press (keys wired to the game)', () => {
 
     expect(game.page.value).toEqual({ id: 'CASE', caseId: 'PC-4417', index: 0 });
     expect(game.units.value).toBe(STARTING_UNITS - COSTS.READ_CASE);
-    expect(game.accessLog.value.at(-1)!.text).toBe('CONSULTE PAR DURAND');
+    expect(game.accessLog.value.at(-1)!.text).toEqual({
+      id: 'log.consulte',
+      values: { actor: 'DURAND' },
+    });
   });
 
   it('pages through report then precog readings for free', () => {

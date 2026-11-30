@@ -87,7 +87,7 @@ describe('the playable path', () => {
 
     // --- the access log has already changed --------------------------------
     t.key('index');
-    t.choose(/journal d acces/i);
+    t.choose(/journal d'acces/i);
     expect(t.text()).toContain('CONSULTE PAR DURAND');
 
     // --- filing a correction ----------------------------------------------
@@ -127,11 +127,11 @@ describe('the playable path', () => {
 
     // --- closing the issue -------------------------------------------------
     t.key('index');
-    t.choose(/clore l edition/i);
+    t.choose(/clore l'edition/i);
     expect(game.page.value.id).toBe('RESOLUTION');
 
     const resolved = t.text().replace(/\s+/g, ' ');
-    expect(resolved).toContain('FIN D EDITION N.1');
+    expect(resolved).toContain("FIN D'EDITION N.1");
     expect(resolved).toContain('PC-4417 EN COURS -> EMPECHE');
     expect(resolved).toContain('INTERVENTION RETENUE. FAIT EMPECHE.');
     expect(resolved).toContain('CORRECTION PUBLIEE. PREVISION RETIREE.');
@@ -481,7 +481,7 @@ describe('touch controls', () => {
     // No `baud` prop: the App reads the setting.
     const { container } = render(<App game={game} />);
     const toggle = screen.getByRole('button', {
-      name: /affichage instantane/i,
+      name: /affichage instantané/i,
     });
 
     // Off by default: the page is drawing, so the kit hides the overlay.
@@ -499,7 +499,7 @@ describe('touch controls', () => {
     expect(again.container.querySelector('.vtx-revealing')).toBe(null);
     expect(
       screen
-        .getByRole('button', { name: /affichage instantane/i })
+        .getByRole('button', { name: /affichage instantané/i })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     localStorage.clear();
@@ -548,9 +548,10 @@ describe('the Bureau voice stops at the page body', () => {
     expect(labelled()).toContain('Sommaire');
 
     t.choose(/bulletin des previsions/i);
-    // The same words, in two voices: the header is printed on the page, the
-    // label is announced to a screen reader.
-    expect(labelled()).toContain('Bulletin des previsions');
+    // The same words, in two voices: the header is printed on the page in the
+    // teleprinter's unaccented capitals, and the label is announced to a
+    // screen reader as the catalog wrote it, accents and all.
+    expect(labelled()).toContain('Bulletin des prévisions');
     expect(t.text()).toContain('BULLETIN DES PREVISIONS');
 
     // None of the mixed-case labels has been through fold().
