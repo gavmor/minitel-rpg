@@ -30,7 +30,8 @@
 
   "unit.minutes": "{count, number} mn",
 
-  "menu.item.index.connectPrecog": "3615 PRÉCOG — Prise de poste",
+  "menu.item.index.dialKiosque": "Appeler 3615 Kiosque",
+  "menu.item.index.connectPrecog": "3615 PRÉCOG — Convocation",
   "menu.item.index.bulletin": "Bulletin des prévisions",
   "menu.item.index.journal": "Journal d’accès",
   "menu.item.index.mailbox": "Boîte aux lettres",
@@ -47,7 +48,6 @@
   "menu.item.kiosque.precog": "3615 PRÉCOG — Reconnexion",
   "menu.item.mailbox.message": "Déposer un message ({cost} mn)",
   "menu.item.inbox.sweepstakes": "[5 MN GRATUITES] Tirage 3615",
-  "menu.item.inbox.connectPrecog": "3615 PRÉCOG — Prise de poste",
   "menu.item.inboxItem.next": "Page suivante (SUITE)",
   "menu.item.inboxItem.prev": "Page précédente (RETOUR)",
   "menu.item.inboxItem.delete": "Effacer ce message (ANNULATION)",
@@ -320,7 +320,7 @@
   "content.player.amendment.1": "V1\u202f: page établie d’après le journal d’accès.",
 
   "prose.mode.inboxCheck": "Crédit à 0 mn. Un coupon 5 mn gratuites attend dans votre boîte aux lettres.",
-  "prose.mode.inboxReady": "Félicitations ! Vous avez gagné le 1er prix : un poste au 3615 PRÉCOG. Connectez-vous.",
+  "prose.mode.inboxReady": "1er prix gagné : convocation obligatoire au 3615 PRÉCOG. Ouvrez la ligne ci-dessus.",
   "prose.tutorial.stage1": "Bienvenue, lauréat. Votre prix est obligatoire. Ouvrez le dossier, puis demandez une intervention.",
   "prose.tutorial.stage2": "Le système ne se trompe pas, il s’amende. Lisez les minoritaires et corrigez.",
   "prose.tutorial.stage3": "Le journal enregistre tout. Vérifiez les accès, puis annulez la page.",

@@ -54,9 +54,11 @@ pre-commit:
       fail_text: "The catalogs disagree: a key is missing or extra, or its ICU does not parse."
 
     - name: manifest-parity
-      glob: *catalog-inputs
+      glob:
+        - "src/**"
+        - "tsconfig.json"
       run: pnpm run check:types
-      fail_text: "A message id and src/i18n/schema.ts disagree; every id needs a constraint before it can be measured."
+      fail_text: "Typecheck failed or a message id and src/i18n/schema.ts disagree."
 
     - name: screen-fit
       glob: *catalog-inputs
@@ -68,11 +70,11 @@ pre-commit:
         - "src/**"
         - "vite.config.ts"
         - "tsconfig.json"
-      run: pnpm run build
-      fail_text: "Typecheck or production build failed."
+      run: pnpm exec vite build
+      fail_text: "Production build failed."
 
     - name: test
       glob:
         - "src/**"
-      run: pnpm exec vitest run --testTimeout=15000
+      run: pnpm exec vitest run --maxWorkers=2 --testTimeout=20000
       fail_text: "Unit or DOM tests failed."

@@ -604,7 +604,12 @@ export function createGame(options: GameOptions = {}): Game {
         units.value = units.value + SWEEPSTAKES_BONUS_MINUTES;
       }
       sweepstakesEntered.value = true;
-      back();
+      if (mode.value.kind === 'INBOX_CHECK') {
+        history.value = [];
+        page.value = { id: 'SOMMAIRE' };
+      } else {
+        back();
+      }
     });
     return { ok: true, cost: 0, value: cleaned };
   }

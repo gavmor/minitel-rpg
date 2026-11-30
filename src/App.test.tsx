@@ -582,15 +582,17 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     expect(t.text()).not.toContain('BUREAU DE PREVISION');
     expect(screen.getAllByRole('button')).toHaveLength(4);
 
-    // Trying to connect at 0 min is refused diegetically
-    t.choose(/prise de poste/i);
+    // Trying to dial Kiosque at 0 min is refused diegetically
+    t.choose(/appeler 3615 kiosque/i);
     expect(game.mode.value).toEqual({ kind: 'INBOX_CHECK' });
     expect(screen.getByRole('status').textContent).toContain(
       'UNITES INSUFFISANTES',
     );
 
-    // Open Mailbox, optionally inspect/clear a junk ad, then redeem 5 free min coupon
+    // Open Mailbox (personal mail only — no work/Precog button in email),
+    // optionally inspect/clear a junk ad, then redeem 5 free min coupon
     t.choose(/boite aux lettres/i);
+    expect(screen.queryByRole('button', { name: /precog/i })).toBeNull();
     t.choose(/cafetiere/i);
     t.key('next');
     expect(t.text()).toContain('2/2');
@@ -599,9 +601,10 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     t.type('Votre nom', 'MOREAU');
     t.key('send');
 
-    // Now at 5 min credit — connect directly from Mailbox to BRIEFING Stage 1
+    // Redeeming returns to Home Terminal with +5 min and the mandatory summons
     expect(game.units.value).toBe(5);
-    t.choose(/prise de poste/i);
+    expect(game.page.value.id).toBe('SOMMAIRE');
+    t.choose(/convocation/i);
 
     // Connects to BRIEFING Stage 1 with player's name and introduces Vallois
     expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });

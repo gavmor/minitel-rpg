@@ -30,7 +30,8 @@
 
   "unit.minutes": "{count, number} min",
 
-  "menu.item.index.connectPrecog": "3615 PRECOG — Start shift",
+  "menu.item.index.dialKiosque": "Dial 3615 Kiosque",
+  "menu.item.index.connectPrecog": "3615 PRECOG — Summons",
   "menu.item.index.bulletin": "Prediction bulletin",
   "menu.item.index.journal": "Access log",
   "menu.item.index.mailbox": "Mailbox",
@@ -47,7 +48,6 @@
   "menu.item.kiosque.precog": "3615 PRECOG — Reconnect",
   "menu.item.mailbox.message": "File a message ({cost} min)",
   "menu.item.inbox.sweepstakes": "[5 FREE MIN] 3615 Raffle",
-  "menu.item.inbox.connectPrecog": "3615 PRECOG — Start shift",
   "menu.item.inboxItem.next": "Next page (SUITE)",
   "menu.item.inboxItem.prev": "Previous page (RETOUR)",
   "menu.item.inboxItem.delete": "Delete message (ANNULATION)",
@@ -320,7 +320,7 @@
   "content.player.amendment.1": "V1: page established from the access log.",
 
   "prose.mode.inboxCheck": "Line at 0 min. A 5 free min coupon is waiting in your mailbox.",
-  "prose.mode.inboxReady": "Congratulations! You won 1st prize: a mandatory desk at 3615 PRECOG. Connect now.",
+  "prose.mode.inboxReady": "1st prize won: mandatory summons to 3615 PRECOG. Open the line above.",
   "prose.tutorial.stage1": "Welcome, winner. Acceptance is binding. Open the file, then request an intervention.",
   "prose.tutorial.stage2": "The system does not err, it amends. Read the minorities and file a correction.",
   "prose.tutorial.stage3": "The log records everything. Check the access log, then cancel the page.",

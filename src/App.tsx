@@ -265,7 +265,9 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onSommaire(index: number): void {
-    const entry = sommaireEntries(m.capabilities, m.mode)[index];
+    const entry = sommaireEntries(m.capabilities, m.mode, m.sweepstakesEntered)[
+      index
+    ];
     if (!entry) return;
     switch (entry.action) {
       case 'CONNECT': {
@@ -335,10 +337,6 @@ export function App({ game, baud }: AppProps = {}) {
       if (!entry) return;
       if (entry.kind === 'ITEM') {
         g.goto({ id: 'INBOX_ITEM', inboxItemId: entry.itemId, index: 0 });
-      } else if (entry.kind === 'CONNECT') {
-        const res = g.connectPrecog();
-        say(res.ok ? null : REFUSAL[res.reason]);
-        return;
       } else {
         ui.resetForms();
         g.goto({ id: 'SWEEPSTAKES' });
@@ -451,7 +449,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}
-            items={sommaireItems(m.capabilities, m.mode)}
+            items={sommaireItems(m.capabilities, m.mode, m.sweepstakesEntered)}
             row={ROW.SOMMAIRE_MENU}
             col={COL.MENU}
             onSelect={h.onSommaire}

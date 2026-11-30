@@ -174,12 +174,17 @@ const LIVE_MODE: ServiceMode = { kind: 'LIVE' };
 export function sommaireEntries(
   caps: Capabilities = ALL_CAPABILITIES,
   mode: ServiceMode = LIVE_MODE,
+  sweepstakesEntered = false,
 ): SommaireEntry[] {
   const entries: { action: SommaireAction; ref: TextRef }[] = [];
   if (mode.kind === 'INBOX_CHECK') {
     entries.push({
       action: 'CONNECT',
-      ref: { id: 'menu.item.index.connectPrecog' },
+      ref: {
+        id: sweepstakesEntered
+          ? 'menu.item.index.connectPrecog'
+          : 'menu.item.index.dialKiosque',
+      },
     });
   }
   if (caps.bulletin) {
@@ -285,16 +290,16 @@ export function kiosqueEntries(): KiosqueEntry[] {
 export function sommaireItems(
   caps: Capabilities = ALL_CAPABILITIES,
   mode: ServiceMode = LIVE_MODE,
+  sweepstakesEntered = false,
 ): string[] {
-  return sommaireEntries(caps, mode).map((e) => e.label);
+  return sommaireEntries(caps, mode, sweepstakesEntered).map((e) => e.label);
 }
 
 export type InboxMenuEntry =
   | { kind: 'ITEM'; itemId: string; label: string }
-  | { kind: 'SWEEPSTAKES'; label: string }
-  | { kind: 'CONNECT'; label: string };
+  | { kind: 'SWEEPSTAKES'; label: string };
 
-/** Mailbox menu entries while in Layer 0 (`INBOX_CHECK`) mode. */
+/** Mailbox menu entries while in Layer 0 (`INBOX_CHECK`) mode — personal mail only. */
 export function inboxMenuEntries(
   items: readonly InboxItem[],
   sweepstakesEntered: boolean,
@@ -310,10 +315,6 @@ export function inboxMenuEntries(
       label: menuLabel({ id: 'menu.item.inbox.sweepstakes' }),
     });
   }
-  out.push({
-    kind: 'CONNECT',
-    label: menuLabel({ id: 'menu.item.inbox.connectPrecog' }),
-  });
   return out;
 }
 
