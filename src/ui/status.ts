@@ -29,7 +29,7 @@
  * that order — measuring first would count `Œ` as one column and `É` as one
  * too, and the clamp would be out by however much the fold adds.
  */
-import { COLS } from 'videotex-ui';
+import { SCREEN, SERVICE } from './layout';
 
 import type { RefusalReason } from '../game';
 import { text, type TextRef } from '../i18n';
@@ -104,7 +104,7 @@ export function issueClosed(issue: number, named: boolean): TextRef {
  * balance: those are the cells it occupies.
  */
 export function messageWidth(right: string): number {
-  return COLS - 2 - right.length;
+  return SCREEN.cols - SERVICE.MARGIN - right.length;
 }
 
 /** The three fields of the service row, ready for the kit's `StatusRow`. */

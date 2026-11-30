@@ -22,10 +22,11 @@
  *    (`src/ui/format.ts:217`) — fold, then cut to one row that keeps its
  *    shape. Choosing a mode here names which of those two a string goes
  *    through today; it does not invent a third policy.
- * 3. **Widths are derived, not typed in.** `COLS` comes from the kit and every
- *    budget below is computed from it, with the line of `src/ui/pages.ts` that
- *    imposes it named in the comment. If a page moves a column, the number to
- *    change is here, once.
+ * 3. **Widths are derived, not typed in — and not typed in here either.** The
+ *    page size comes from the kit and every budget is computed from
+ *    `src/ui/layout.ts`, the same module the renderer draws with. If a page
+ *    moves a column, the number to change is there, once, and both the page
+ *    and this manifest move with it.
  * 4. **The budgets describe the *folded* string.** The catalogs are clean UTF-8
  *    and the Bureau's printer folds to unaccented upper-case ASCII at the
  *    render boundary (`fold()`, `src/ui/format.ts:162`). Folding can make a
@@ -37,12 +38,12 @@
  * placeholder can hold, so that a check driven by this file fails before a
  * subscriber with a long name does.
  */
-import { COLS } from 'videotex-ui';
+import { GEOMETRY, SCREEN, widthsOf, type Geometry } from '../ui/layout';
 
 import type { MessageId, TranslationValues } from './index';
 
 /** Columns a message gets when nothing narrower applies: the full page. */
-export const DEFAULT_MAX_COLS = COLS;
+export const DEFAULT_MAX_COLS = SCREEN.cols;
 
 /**
  * Rows a wrapped block gets when its entry does not say.
@@ -52,76 +53,6 @@ export const DEFAULT_MAX_COLS = COLS;
  * can claim anywhere today without being given its own budget.
  */
 export const DEFAULT_MAX_LINES = 14;
-
-/**
- * The column budgets the pages actually impose, each with the line that sets it.
- *
- * These are widths in characters, after folding. Where a page prints at a
- * column other than 0 the budget is `COLS` minus that column: `lines()`
- * (`src/ui/pages.ts:253`) cuts every row to `COLS - col`.
- */
-export const WIDTH = {
-  /** Body text at `COL.TEXT` (column 1), the commonest field. */
-  TEXT: COLS - 1,
-  /** An indented block under a heading, at column 2: the mailbox and the
-   * resolution page both print their second line there. */
-  INDENTED: COLS - 3,
-  /** A case screen's body, printed from column 0: `casePage()` in `pages.ts`. */
-  BODY: COLS,
-  /** The blue header's title: `verbatim(title, locale, 28)` in `header()`. */
-  HEADER_TITLE: 28,
-  /**
-   * The index's double-size banner, in characters rather than columns.
-   *
-   * `Title` draws it at column 2 with every character two cells wide
-   * (`TITLE_WIDTH`, `src/ui/pages.ts`), so the 38 columns it occupies hold
-   * nineteen characters. Not the 28 of a header title: past its width the kit
-   * wraps the banner onto the row below, where the double height of the
-   * overflow covers — and erases — the start of the line it just drew. A
-   * budget of 28 here would pass a translation the screen cannot draw.
-   */
-  TITLE_BANNER: Math.floor((COLS - 2) / 2),
-  /** The header's right-hand tag: `verbatim(right, locale, 9)` in `header()`. */
-  HEADER_TAG: 9,
-  /** A menu label; the kit prints `" N "` then a blank first. */
-  MENU_LABEL: COLS - 4 - 1,
-  /** A label printed to the left of a form zone on the same row: the message
-   * form's `DESTINATAIRE:` stops one column short of `COL.MESSAGE_TO`. */
-  ZONE_LABEL: 13,
-  /** `A:` and its recipient, which stop one column before the timestamp at
-   * `COL.MAILBOX_STAMP`. */
-  MAILBOX_TO: 27 - 1 - 1,
-  /** The subscriber's name on the index. The balance is printed flush right
-   * and the name takes what is left, so this is what remains beside the
-   * longest balance a four-figure connection can print. */
-  SUBSCRIBER: 22,
-  /** A key legend's gloss in the guide: the name and its dots fill 13. */
-  GUIDE_GLOSS: COLS - 1 - 13,
-  /** One cell of the guide's two-column tariff table; `tariffRows()` pads the
-   * left one to the widest plus a blank, so two of these have to fit a row. */
-  TARIFF_CELL: 19,
-  /**
-   * What the service row gives its message.
-   *
-   * `messageWidth()` (`src/ui/status.ts`) is `COLS - 2 - right.length`, and
-   * `right` is the folded balance — `999 MIN` at the three-figure balance a
-   * long session reaches. The composition of these strings (and the clamp
-   * that backs it) is asserted across both catalogs in `status.test.ts`;
-   * what the manifest owns is each message on its own.
-   */
-  SERVICE_MESSAGE: COLS - 2 - 7,
-  /**
-   * What the service row gives its own name, on the rows where it shows it.
-   *
-   * The same span as {@link WIDTH.SERVICE_MESSAGE}, because it is the same
-   * span: the name stands there when the service has nothing to say, and
-   * `messageWidth()` hides it the moment it has. Its own entry all the same —
-   * the header's 28-column title holds the same two words under no pressure,
-   * and a language free to be generous there must not be free to be generous
-   * here.
-   */
-  SERVICE_NAME: COLS - 2 - 7,
-} as const;
 
 /**
  * The longest value each kind of placeholder can hold.
@@ -228,666 +159,700 @@ export interface ResolvedConstraint {
 }
 
 /**
- * Shorthands for the boxes several ids share.
+ * The manifest for one page geometry.
  *
- * A family of messages printed in the same slot by the same call — thirteen
- * resolution reasons, fifteen hint rows, twelve precog readings — has one box,
- * not thirteen copies of it. Naming it once means the box is changed once, and
- * an entry that deviates is visibly deviating.
- *
- * Note what is *not* shared: two ids that happen to hold the same word in
- * French but land in different slots get their own entry, because binding both
- * to the tighter of the two slots is how a translation ends up abbreviated on
- * a screen that had room for it. `menu.state.prevented` is `AVERTED` because
- * the bulletin row has eight columns for it; `row.case.state.prevented` is
- * `PREVENTED`, because that row does not.
+ * `catalogSchema` below is this at the geometry the renderer draws at. It is a
+ * function so that a test — or a layout change under consideration — can ask
+ * "what would every message have to fit if a column moved?" by passing a
+ * different {@link Geometry}, with no mocking and no second table.
  */
-const REASON: MessageConstraint = {
-  mode: 'wrap',
-  maxCols: WIDTH.INDENTED,
-  maxLines: 2,
-};
+export function createCatalogSchema(
+  geometry: Geometry = GEOMETRY,
+): Readonly<Record<MessageId, MessageConstraint>> {
+  const WIDTH = widthsOf(geometry);
 
-const HINT: MessageConstraint = { mode: 'verbatim', maxCols: WIDTH.TEXT };
+  /**
+   * Shorthands for the boxes several ids share.
+   *
+   * A family of messages printed in the same slot by the same call — thirteen
+   * resolution reasons, fifteen hint rows, twelve precog readings — has one box,
+   * not thirteen copies of it. Naming it once means the box is changed once, and
+   * an entry that deviates is visibly deviating.
+   *
+   * Note what is *not* shared: two ids that happen to hold the same word in
+   * French but land in different slots get their own entry, because binding both
+   * to the tighter of the two slots is how a translation ends up abbreviated on
+   * a screen that had room for it. `menu.state.prevented` is `AVERTED` because
+   * the bulletin row has eight columns for it; `row.case.state.prevented` is
+   * `PREVENTED`, because that row does not.
+   */
+  const REASON: MessageConstraint = {
+    mode: 'wrap',
+    maxCols: WIDTH.INDENTED,
+    maxLines: 2,
+  };
 
-const TARIFF: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.TARIFF_CELL,
-  sampleValues: { amount: WORST_CASE.cost },
-};
+  const HINT: MessageConstraint = { mode: 'verbatim', maxCols: WIDTH.TEXT };
 
-const SERVICE_MESSAGE: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.SERVICE_MESSAGE,
-};
-
-const HEADER_TITLE: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.HEADER_TITLE,
-};
-
-const TEXT_ROW: MessageConstraint = { mode: 'verbatim', maxCols: WIDTH.TEXT };
-
-const MENU_ITEM: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.MENU_LABEL,
-};
-
-const MENU_ITEM_PRICED: MessageConstraint = {
-  ...MENU_ITEM,
-  sampleValues: { cost: WORST_CASE.costUnits },
-};
-
-/** A key legend's gloss in the guide; the name and its dots fill the first 13. */
-const GUIDE_GLOSS: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.GUIDE_GLOSS,
-};
-
-/** A published access-log line, indented one column under its stamp. */
-const LOG_LINE: MessageConstraint = {
-  mode: 'verbatim',
-  maxCols: WIDTH.INDENTED,
-  sampleValues: { actor: WORST_CASE.actor },
-};
-
-const OFF_GRID: MessageConstraint = { mode: 'verbatim', offGrid: true };
-
-/**
- * A status word padded to nine columns before whatever follows it.
- *
- * Three slots use this box — the dossier's own row, the summary block on a
- * form, and the resolution page's change row — and each has its own ids, so
- * none of them inherits the eight columns the bulletin menu row imposes.
- */
-const STATE_WORD: MessageConstraint = { mode: 'verbatim', maxCols: 9 };
-
-/** A predicted offence, nested into `report.offence`; one row on its own. */
-const OFFENCE: MessageConstraint = {
-  mode: 'wrap',
-  maxCols: WIDTH.BODY,
-  maxLines: 1,
-};
-
-/** The narrative of one majority-report screen: rows 5-18 less its chrome. */
-const REPORT: MessageConstraint = {
-  mode: 'wrap',
-  maxCols: WIDTH.BODY,
-  maxLines: 8,
-};
-
-/** A precog's reading, which has rows 5-18 to itself. */
-const READING: MessageConstraint = {
-  mode: 'wrap',
-  maxCols: WIDTH.BODY,
-  maxLines: DEFAULT_MAX_LINES,
-};
-
-/** One line of an amendment trail; four of them share rows 5-18. */
-const AMENDMENT: MessageConstraint = {
-  mode: 'wrap',
-  maxCols: WIDTH.BODY,
-  maxLines: 2,
-};
-
-/**
- * Every message, and the box it has to fit in.
- *
- * The mode of each entry is how the string is drawn *today*: almost everything
- * the service prints is one folded, cut row at a fixed position, so `verbatim`
- * is the common case and `wrap` is reserved for the block that genuinely
- * reflows. Where a page draws a block in fewer rows than it has, the budget
- * below is the number of rows available before the next occupied row — what
- * would actually collide — and the comment says how many are drawn now.
- */
-/**
- * Every message, and the box it has to fit in.
- *
- * One entry per id, and one id per place on the screen. That is the whole
- * discipline: an id names a slot, not a word. Two slots that happen to show
- * the same French word have two ids, because the alternative is that the
- * tighter of the two silently sets the budget for both — which is how
- * `PREVENTED` becomes `AVERTED` on a page with eleven free columns.
- *
- * The mode of each entry is how the string is drawn *today*: almost everything
- * the service prints is one folded, cut row at a fixed position, so `verbatim`
- * is the common case and `wrap` is reserved for the block that genuinely
- * reflows. Where a page draws a block in fewer rows than it has, the budget
- * below is the number of rows available before the next occupied row — what
- * would actually collide — and the comment says how many are drawn now.
- */
-export const catalogSchema: Readonly<Record<MessageId, MessageConstraint>> = {
-  // --- the double-size title, row 4 of the index ---------------------------
-
-  /** The only thing the `Title` component draws, and the only id in its slot.
-   * Separate from `header.title.index` even though both read «3615 PRÉCOG»:
-   * one is a double-size banner — nineteen characters, see
-   * {@link WIDTH.TITLE_BANNER} — the other a 28-column header field. */
-  'title.service': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
-
-  // --- the blue header, row 1 ----------------------------------------------
-
-  /** The title field of the header, cut at 28 by `header()`. */
-  'header.title.index': HEADER_TITLE,
-  'header.title.bulletin': HEADER_TITLE,
-  'header.title.journal': HEADER_TITLE,
-  'header.title.mailbox': HEADER_TITLE,
-  'header.title.unknownCase': HEADER_TITLE,
-  'header.title.messageForm': HEADER_TITLE,
-  'header.title.correctionForm': HEADER_TITLE,
-  'header.title.annulationForm': HEADER_TITLE,
-  'header.title.interventionForm': HEADER_TITLE,
-  'header.title.resolution': {
-    ...HEADER_TITLE,
-    sampleValues: { issue: WORST_CASE.issue },
-  },
-  'header.title.resolutionNone': HEADER_TITLE,
-  'header.title.guide': HEADER_TITLE,
-
-  /** The tag field of the header, nine columns at the right end of row 1. The
-   * balance is printed there on every page that charges for itself. */
-  'header.tag.balance': {
+  const TARIFF: MessageConstraint = {
     mode: 'verbatim',
-    maxCols: WIDTH.HEADER_TAG,
-    sampleValues: { count: WORST_CASE.count },
-  },
-  'header.tag.error': { mode: 'verbatim', maxCols: WIDTH.HEADER_TAG },
+    maxCols: WIDTH.TARIFF_CELL,
+    sampleValues: { amount: WORST_CASE.cost },
+  };
 
-  // --- a quantity nested into another message ------------------------------
-
-  /** Not a slot of its own: `text()` prints this inside the balance row, a
-   * form's cost line, a tariff cell, a hint and the service row's charge.
-   * The tightest of those is the tariff cell, which has six columns left
-   * after its label — so this stays a number and a unit, and the page that
-   * wants «nine minutes» spelled out needs an id in its own slot. */
-  'unit.minutes': {
+  const SERVICE_MESSAGE: MessageConstraint = {
     mode: 'verbatim',
-    maxCols: WIDTH.TARIFF_CELL - 13,
-    sampleValues: { count: WORST_CASE.costUnits },
-  },
+    maxCols: WIDTH.SERVICE_MESSAGE,
+  };
 
-  // --- menu items, 35 columns from column 4 --------------------------------
-
-  'menu.item.index.bulletin': MENU_ITEM,
-  'menu.item.index.journal': MENU_ITEM,
-  'menu.item.index.mailbox': MENU_ITEM,
-  'menu.item.index.message': MENU_ITEM_PRICED,
-  'menu.item.index.close': MENU_ITEM,
-  'menu.item.index.guide': MENU_ITEM_PRICED,
-  /** The mailbox offers the same action from its own menu. Its own id: the
-   * two menus are two slots, and a language that wants the mailbox to say
-   * «Reply» should not have to say it on the index as well. */
-  'menu.item.mailbox.message': MENU_ITEM_PRICED,
-  /** The one item of the case menu, row 21. */
-  'menu.item.case.intervention': MENU_ITEM_PRICED,
-
-  /** The bulletin's three column headings, row 3: `column(…, 8)`,
-   * `column(…, 19)` and what is left of the menu label. */
-  'menu.column.ref': { mode: 'verbatim', maxCols: 8 },
-  'menu.column.subject': { mode: 'verbatim', maxCols: 19 },
-  'menu.column.state': { mode: 'verbatim', maxCols: 8 },
-
-  /** The state of a dossier *in a bulletin row*, where 7 columns of reference
-   * and 19 of subject leave eight. The tightest of the four slots that show a
-   * state, and the only one that has to abbreviate. */
-  'menu.state.pending': { mode: 'verbatim', maxCols: 8 },
-  'menu.state.prevented': { mode: 'verbatim', maxCols: 8 },
-  'menu.state.occurred': { mode: 'verbatim', maxCols: 8 },
-
-  // --- the index ------------------------------------------------------------
-
-  /** One row under the double-size title, row 6. */
-  'row.index.subtitle': TEXT_ROW,
-  /** Row 7, left of the balance. See {@link WIDTH.SUBSCRIBER}: the balance is
-   * printed flush right and this takes what is left. */
-  'row.index.subscriber': {
+  const HEADER_TITLE: MessageConstraint = {
     mode: 'verbatim',
-    maxCols: WIDTH.SUBSCRIBER,
-    sampleValues: { name: WORST_CASE.actor },
-  },
-  /** Row 7, flush right, and the only thing on that row with a fixed end. */
-  'row.index.balance': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { amount: WORST_CASE.balance },
-  },
-  /** The dossier tally, row 16. `=0` rather than a `(S)` suffix. */
-  'row.index.bulletinCount': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { count: WORST_CASE.count },
-  },
-  /** The access-log tally, row 17. */
-  'row.index.journalCount': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { count: WORST_CASE.count },
-  },
-  /** The public-trace warning, drawn on rows 19-20. Rows 21-22 are free before
-   * the rule on row 23 (`ROW.RULE`), so four rows is what the page can absorb;
-   * two is what it draws. */
-  'prose.index.notice': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    maxCols: WIDTH.HEADER_TITLE,
+  };
 
-  // --- the bulletin ---------------------------------------------------------
+  const TEXT_ROW: MessageConstraint = { mode: 'verbatim', maxCols: WIDTH.TEXT };
 
-  /** The empty-bulletin notice, one row at row 5. */
-  'row.bulletin.empty': TEXT_ROW,
-  /** The version and amendment trail under each bulletin row. */
-  'row.bulletin.amendments': {
+  const MENU_ITEM: MessageConstraint = {
     mode: 'verbatim',
     maxCols: WIDTH.MENU_LABEL,
-    sampleValues: { version: WORST_CASE.version, count: WORST_CASE.version },
-  },
+  };
 
-  // --- a dossier ------------------------------------------------------------
-
-  /** Row 5 of a dossier screen that has no page at this index. */
-  'row.case.empty': TEXT_ROW,
-  /** The unknown-reference line, one row at row 5. The service row says the
-   * same thing in fewer columns (`status.refusal.unknownRef`); that string is
-   * not this one, and this is why. */
-  'row.case.unknownRef': TEXT_ROW,
-  /** The screen's own title, row 3, cut at `COLS - 2`. */
-  'row.case.reportTitle': {
-    mode: 'verbatim',
-    maxCols: COLS - 2,
-    sampleValues: { ref: WORST_CASE.ref, page: 9, total: 9 },
-  },
-  'row.case.readingTitle': {
-    mode: 'verbatim',
-    maxCols: COLS - 2,
-    // The longer branch: a minority reading says so in its title.
-    sampleValues: { ref: WORST_CASE.ref, precog: 'DONNA', dissenting: 'yes' },
-  },
-  'row.case.amendmentsTitle': {
-    mode: 'verbatim',
-    maxCols: COLS - 2,
-    sampleValues: { ref: WORST_CASE.ref, version: WORST_CASE.version },
-  },
-  /** The dossier's own status line, row 19. `status` arrives padded to nine
-   * so the version starts in the same column whatever the state. */
-  'row.case.state': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: {
-      status: WORST_CASE.status,
-      version: WORST_CASE.version,
-      date: WORST_CASE.date,
-    },
-  },
-  'row.case.state.pending': STATE_WORD,
-  'row.case.state.prevented': STATE_WORD,
-  'row.case.state.occurred': STATE_WORD,
-
-  // --- the majority report's header block ----------------------------------
-
-  /** Composed by `caseView()` from the case's own fields and printed verbatim
-   * from column 0, so it is the full 40. */
-  'report.heading': {
-    mode: 'verbatim',
-    maxCols: WIDTH.BODY,
-    sampleValues: { ref: WORST_CASE.ref, version: WORST_CASE.version },
-  },
-  'report.heading.continued': {
-    mode: 'verbatim',
-    maxCols: WIDTH.BODY,
-    sampleValues: { ref: WORST_CASE.ref },
-  },
-  /** Label and value, allowed to wrap: a long subject is worth a second row,
-   * and the report's prose has eight of the fourteen it does not use. */
-  'report.subject': {
-    mode: 'wrap',
-    maxCols: WIDTH.BODY,
-    maxLines: 2,
-    sampleValues: { name: WORST_CASE.name },
-  },
-  'report.offence': {
-    mode: 'wrap',
-    maxCols: WIDTH.BODY,
-    maxLines: 2,
-    sampleValues: { offence: WORST_CASE.offence },
-  },
-  /** Two columns on one row: it must not reflow, or the place code moves. */
-  'report.when': {
-    mode: 'verbatim',
-    maxCols: WIDTH.BODY,
-    sampleValues: { date: WORST_CASE.date, place: WORST_CASE.place },
-  },
-
-  // --- the dossier summary on the correction and annulment forms -----------
-
-  'row.summary.ref': {
-    mode: 'verbatim',
-    maxCols: COLS - 2,
-    sampleValues: { ref: WORST_CASE.ref },
-  },
-  'row.summary.subject': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { name: WORST_CASE.name },
-  },
-  'row.summary.when': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { date: WORST_CASE.date, place: WORST_CASE.place },
-  },
-  'row.summary.state': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { status: WORST_CASE.status, version: WORST_CASE.version },
-  },
-  'row.summary.state.pending': STATE_WORD,
-  'row.summary.state.prevented': STATE_WORD,
-  'row.summary.state.occurred': STATE_WORD,
-
-  // --- the access log -------------------------------------------------------
-
-  /** The register subtitle, one row at row 3. */
-  'row.journal.subtitle': TEXT_ROW,
-  /** The empty-log notice, one row at row 5. */
-  'row.journal.empty': TEXT_ROW,
-  /** What stands where a case reference would, on a service-level entry. */
-  'row.journal.service': TEXT_ROW,
-  /** The timestamp and reference of one entry, row 5 + 2n. */
-  'row.journal.entry': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { time: WORST_CASE.date, ref: WORST_CASE.ref },
-  },
-
-  /** The published line of an entry, indented one column under its stamp.
-   * These are also what the game core stores in `AccessLogEntry.text`. */
-  'log.consulte': LOG_LINE,
-  'log.correction': LOG_LINE,
-  'log.annulation': LOG_LINE,
-  'log.intervention': LOG_LINE,
-  'log.message': LOG_LINE,
-
-  // --- the mailbox ----------------------------------------------------------
-
-  'row.mailbox.count': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { count: WORST_CASE.count },
-  },
-  /** The empty-mailbox notice, one row at row 5. */
-  'row.mailbox.empty': TEXT_ROW,
-  /** The recipient of a filed message, stopping short of its timestamp. */
-  'row.mailbox.to': {
-    mode: 'verbatim',
-    maxCols: WIDTH.MAILBOX_TO,
-    sampleValues: { name: WORST_CASE.recipient },
-  },
-
-  // --- the forms ------------------------------------------------------------
-
-  /** One slot on one template, drawn by `formCost()` for all four forms: same
-   * call, same row, same 39 columns. Four ids here would be four names for
-   * one place, which is the opposite of the rule. */
-  'row.form.cost': {
-    mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { amount: WORST_CASE.balance },
-  },
-  /** Likewise one slot: printed one row under the last zone of every form
-   * that opens a keyboard (QA `t_ea95c9aa`, D1). */
-  'row.form.keyboardHint': TEXT_ROW,
-
-  /** On the same row as its zone, which starts at `COL.MESSAGE_TO`. */
-  'form.label.message.recipient': {
-    mode: 'verbatim',
-    maxCols: WIDTH.ZONE_LABEL,
-  },
-  'form.label.message.text': TEXT_ROW,
-  'form.label.correction.reason': TEXT_ROW,
-  'form.label.intervention.name': TEXT_ROW,
-  'form.label.intervention.place': TEXT_ROW,
-
-  /** Row 8; row 9 is free before the price on row 10. */
-  'prose.message.explain': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
-  'row.message.trace': TEXT_ROW,
-  /** The sample log line the form quotes, row 13. */
-  'row.message.traceLine': {
-    mode: 'verbatim',
-    maxCols: COLS - 2,
-    sampleValues: { name: WORST_CASE.actor },
-  },
-  /** Rows 12-14, with row 15 free before the price on row 16. */
-  'prose.correction.explain': {
-    mode: 'wrap',
-    maxCols: WIDTH.TEXT,
-    maxLines: 4,
-  },
-  /** Rows 9-10, with row 11 free before the trace on row 12. */
-  'prose.annulation.confirm': {
-    mode: 'wrap',
-    maxCols: WIDTH.TEXT,
-    maxLines: 3,
-  },
-  /** Rows 12-13, with row 14 free before the price on row 15. */
-  'prose.annulation.trace': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 3 },
-  /** Rows 11-13, with row 14 free before the price on row 15. */
-  'prose.intervention.explain': {
-    mode: 'wrap',
-    maxCols: WIDTH.TEXT,
-    maxLines: 4,
-  },
-  /** Row 17, with row 18 free before the rule. */
-  'prose.intervention.trace': {
-    mode: 'wrap',
-    maxCols: WIDTH.TEXT,
-    maxLines: 2,
-  },
-
-  // --- the end of an issue --------------------------------------------------
-
-  'row.resolution.none': TEXT_ROW,
-  'row.resolution.intro': TEXT_ROW,
-  /** The two states a change row names, padded to nine each so the arrow
-   * between them stays in one column down the page. */
-  'row.resolution.state.pending': STATE_WORD,
-  'row.resolution.state.prevented': STATE_WORD,
-  'row.resolution.state.occurred': STATE_WORD,
-  /** Rows 21-22, the last before the rule. */
-  'prose.resolution.named': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
-  'prose.resolution.notNamed': {
-    mode: 'wrap',
-    maxCols: WIDTH.TEXT,
-    maxLines: 2,
-  },
-
-  /** Why a dossier moved, indented under its row and hard-sliced to two: the
-   * third row would land on the next dossier's status line. */
-  'prose.resolution.reason.closed': REASON,
-  'prose.resolution.reason.prevented': REASON,
-  'prose.resolution.reason.wrongIntervention': REASON,
-  'prose.resolution.reason.correctionRejected': REASON,
-  'prose.resolution.reason.annulledOccurred': REASON,
-  'prose.resolution.reason.noIntervention': REASON,
-  'prose.resolution.reason.correctionPublished': REASON,
-  'prose.resolution.reason.unfoundedIntervention': REASON,
-  'prose.resolution.reason.uncontested': REASON,
-  'prose.resolution.reason.annulledPrevented': REASON,
-  'prose.resolution.reason.correctionSpread': REASON,
-  'prose.resolution.reason.read': REASON,
-  'prose.resolution.reason.unread': REASON,
-
-  // --- the guide ------------------------------------------------------------
-
-  'row.guide.keys': TEXT_ROW,
-  'row.guide.tariffs': TEXT_ROW,
-  /** Rows 19-20, with 21-22 free before the rule. */
-  'prose.guide.notice': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-
-  /** What a key does, printed after its name and a run of dots that fill the
-   * first 13 columns. The key names are legends on the Minitel's own keyboard
-   * and are not in the catalogs at all. */
-  'guide.key.sommaire': GUIDE_GLOSS,
-  'guide.key.guide': {
-    ...GUIDE_GLOSS,
+  const MENU_ITEM_PRICED: MessageConstraint = {
+    ...MENU_ITEM,
     sampleValues: { cost: WORST_CASE.costUnits },
-  },
-  'guide.key.suite': GUIDE_GLOSS,
-  'guide.key.retour': GUIDE_GLOSS,
-  'guide.key.repetition': GUIDE_GLOSS,
-  'guide.key.correction': GUIDE_GLOSS,
-  'guide.key.annulation': GUIDE_GLOSS,
-  'guide.key.envoi': GUIDE_GLOSS,
+  };
 
-  /** One cell of the tariff table. Two have to share a row, so each gets
-   * half of it; `tariffRows()` pads the left column to the widest plus a
-   * blank rather than to a number typed in here. */
-  'guide.tariff.read': TARIFF,
-  'guide.tariff.message': TARIFF,
-  'guide.tariff.correction': TARIFF,
-  'guide.tariff.annulation': TARIFF,
-  'guide.tariff.intervention': TARIFF,
-
-  // --- the hint row, row 24 -------------------------------------------------
-
-  'footer.hint.index': HINT,
-  'footer.hint.bulletin': {
+  /** A key legend's gloss in the guide; the name and its dots fill the first 13. */
+  const GUIDE_GLOSS: MessageConstraint = {
     mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: { amount: WORST_CASE.cost },
-  },
-  'footer.hint.bulletinEmpty': HINT,
-  'footer.hint.caseOpen': {
+    maxCols: WIDTH.GUIDE_GLOSS,
+  };
+
+  /** A published access-log line, indented one column under its stamp. */
+  const LOG_LINE: MessageConstraint = {
     mode: 'verbatim',
-    maxCols: WIDTH.TEXT,
-    sampleValues: {
-      correction: WORST_CASE.costUnits,
-      annul: WORST_CASE.costUnits,
+    maxCols: WIDTH.INDENTED,
+    sampleValues: { actor: WORST_CASE.actor },
+  };
+
+  const OFF_GRID: MessageConstraint = { mode: 'verbatim', offGrid: true };
+
+  /**
+   * A status word padded to nine columns before whatever follows it.
+   *
+   * Three slots use this box — the dossier's own row, the summary block on a
+   * form, and the resolution page's change row — and each has its own ids, so
+   * none of them inherits the eight columns the bulletin menu row imposes.
+   */
+  const STATE_WORD: MessageConstraint = {
+    mode: 'verbatim',
+    maxCols: WIDTH.STATE_WORD,
+  };
+
+  /** A predicted offence, nested into `report.offence`; one row on its own. */
+  const OFFENCE: MessageConstraint = {
+    mode: 'wrap',
+    maxCols: WIDTH.BODY,
+    maxLines: 1,
+  };
+
+  /** The narrative of one majority-report screen: rows 5-18 less its chrome. */
+  const REPORT: MessageConstraint = {
+    mode: 'wrap',
+    maxCols: WIDTH.BODY,
+    maxLines: 8,
+  };
+
+  /** A precog's reading, which has rows 5-18 to itself. */
+  const READING: MessageConstraint = {
+    mode: 'wrap',
+    maxCols: WIDTH.BODY,
+    maxLines: DEFAULT_MAX_LINES,
+  };
+
+  /** One line of an amendment trail; four of them share rows 5-18. */
+  const AMENDMENT: MessageConstraint = {
+    mode: 'wrap',
+    maxCols: WIDTH.BODY,
+    maxLines: 2,
+  };
+
+  /**
+   * Every message, and the box it has to fit in.
+   *
+   * The mode of each entry is how the string is drawn *today*: almost everything
+   * the service prints is one folded, cut row at a fixed position, so `verbatim`
+   * is the common case and `wrap` is reserved for the block that genuinely
+   * reflows. Where a page draws a block in fewer rows than it has, the budget
+   * below is the number of rows available before the next occupied row — what
+   * would actually collide — and the comment says how many are drawn now.
+   */
+  /**
+   * Every message, and the box it has to fit in.
+   *
+   * One entry per id, and one id per place on the screen. That is the whole
+   * discipline: an id names a slot, not a word. Two slots that happen to show
+   * the same French word have two ids, because the alternative is that the
+   * tighter of the two silently sets the budget for both — which is how
+   * `PREVENTED` becomes `AVERTED` on a page with eleven free columns.
+   *
+   * The mode of each entry is how the string is drawn *today*: almost everything
+   * the service prints is one folded, cut row at a fixed position, so `verbatim`
+   * is the common case and `wrap` is reserved for the block that genuinely
+   * reflows. Where a page draws a block in fewer rows than it has, the budget
+   * below is the number of rows available before the next occupied row — what
+   * would actually collide — and the comment says how many are drawn now.
+   */
+  const schema: Readonly<Record<MessageId, MessageConstraint>> = {
+    // --- the double-size title, row 4 of the index ---------------------------
+
+    /** The only thing the `Title` component draws, and the only id in its slot.
+     * Separate from `header.title.index` even though both read «3615 PRÉCOG»:
+     * one is a double-size banner — nineteen characters, see
+     * {@link WIDTH.TITLE_BANNER} — the other a 28-column header field. */
+    'title.service': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
+
+    // --- the blue header, row 1 ----------------------------------------------
+
+    /** The title field of the header, cut at 28 by `header()`. */
+    'header.title.index': HEADER_TITLE,
+    'header.title.bulletin': HEADER_TITLE,
+    'header.title.journal': HEADER_TITLE,
+    'header.title.mailbox': HEADER_TITLE,
+    'header.title.unknownCase': HEADER_TITLE,
+    'header.title.messageForm': HEADER_TITLE,
+    'header.title.correctionForm': HEADER_TITLE,
+    'header.title.annulationForm': HEADER_TITLE,
+    'header.title.interventionForm': HEADER_TITLE,
+    'header.title.resolution': {
+      ...HEADER_TITLE,
+      sampleValues: { issue: WORST_CASE.issue },
     },
-  },
-  'footer.hint.caseClosed': HINT,
-  'footer.hint.caseEmpty': HINT,
-  'footer.hint.unknownCase': HINT,
-  'footer.hint.journal': HINT,
-  'footer.hint.mailbox': HINT,
-  'footer.hint.formSend': HINT,
-  'footer.hint.formConfirm': HINT,
-  'footer.hint.formTransmit': HINT,
-  'footer.hint.resolution': HINT,
-  'footer.hint.resolutionNone': HINT,
-  'footer.hint.guide': HINT,
+    'header.title.resolutionNone': HEADER_TITLE,
+    'header.title.guide': HEADER_TITLE,
 
-  // --- the service row, row 0 -----------------------------------------------
+    /** The tag field of the header, nine columns at the right end of row 1. The
+     * balance is printed there on every page that charges for itself. */
+    'header.tag.balance': {
+      mode: 'verbatim',
+      maxCols: WIDTH.HEADER_TAG,
+      sampleValues: { count: WORST_CASE.count },
+    },
+    'header.tag.error': { mode: 'verbatim', maxCols: WIDTH.HEADER_TAG },
 
-  /** The name at the left of the service row, 11 of its 40 columns — and the
-   * reason `messageWidth()` hides it when there is a message to print. Its
-   * own id: a translation free to be longer here would eat the message, and
-   * the header's 28-column title has no such constraint. */
-  'status.service': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
-  /** `WHAT  -N MN`: the frame, with the deed and the price nested in it. */
-  'status.charged': {
-    mode: 'verbatim',
-    maxCols: WIDTH.SERVICE_MESSAGE,
-    sampleValues: { what: WORST_CASE.deed, amount: WORST_CASE.cost },
-  },
-  'status.consulted': {
-    mode: 'verbatim',
-    maxCols: WIDTH.SERVICE_MESSAGE,
-    sampleValues: { ref: WORST_CASE.ref },
-  },
-  'status.issueClosed': {
-    mode: 'verbatim',
-    maxCols: WIDTH.SERVICE_MESSAGE,
-    // The longer branch: a new page carrying the subscriber's name adds a word.
-    sampleValues: { issue: WORST_CASE.issue, named: 'yes' },
-  },
-  'status.repeated': SERVICE_MESSAGE,
-  'status.noEffect': SERVICE_MESSAGE,
-  'status.done.message': SERVICE_MESSAGE,
-  'status.done.correction': SERVICE_MESSAGE,
-  'status.done.annulation': SERVICE_MESSAGE,
-  'status.done.intervention': SERVICE_MESSAGE,
-  'status.done.guide': SERVICE_MESSAGE,
-  'status.refusal.units': SERVICE_MESSAGE,
-  'status.refusal.unknownRef': SERVICE_MESSAGE,
-  'status.refusal.caseClosed': SERVICE_MESSAGE,
-  'status.refusal.empty': SERVICE_MESSAGE,
-  'status.refusal.alreadyAnnulled': SERVICE_MESSAGE,
+    // --- a quantity nested into another message ------------------------------
 
-  // --- the controls under the screen, off the grid --------------------------
+    /** Not a slot of its own: `text()` prints this inside the balance row, a
+     * form's cost line, a tariff cell, a hint and the service row's charge.
+     * The tightest of those is the tariff cell, which has six columns left
+     * after its label — so this stays a number and a unit, and the page that
+     * wants «nine minutes» spelled out needs an id in its own slot. */
+    'unit.minutes': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TARIFF_CELL - 13,
+      sampleValues: { count: WORST_CASE.costUnits },
+    },
 
-  /** The switcher's visible label, in the control block under the screen:
-   * `src/ui/LocaleSetting.tsx`. Off the grid — see
-   * {@link MessageConstraint.offGrid}. */
-  'control.language': OFF_GRID,
-  /** The language the switcher currently shows. A `select`, so there is one
-   * branch per code, and `check.ts` renders it once per member of `LOCALES`
-   * because each catalog is longest under a different code. */
-  'control.language.name': { ...OFF_GRID, sampleValues: { code: 'fr' } },
-  /** The switcher's accessible name — the state plus what a press does, read
-   * aloud and never printed. */
-  'control.language.aria': { ...OFF_GRID, sampleValues: { code: 'en' } },
-  /** The display-speed setting beside it, same block, same reasoning. */
-  'control.display': OFF_GRID,
-  'control.display.value': { ...OFF_GRID, sampleValues: { on: 'yes' } },
+    // --- menu items, 35 columns from column 4 --------------------------------
 
-  /** Accessible names for the screen, the overlaid kit components and the
-   * form zones. Announced, never printed, so they keep their accents and
-   * claim no columns — `src/App.tsx` passes them straight from `t()`. */
-  'aria.screen': OFF_GRID,
-  'aria.menu.index': OFF_GRID,
-  'aria.menu.bulletin': OFF_GRID,
-  'aria.menu.case': OFF_GRID,
-  'aria.menu.mailbox': OFF_GRID,
-  'aria.zone.recipient': OFF_GRID,
-  'aria.zone.messageBody': OFF_GRID,
-  'aria.zone.correctionReason': OFF_GRID,
-  'aria.zone.subjectName': OFF_GRID,
-  'aria.zone.placeCode': OFF_GRID,
+    'menu.item.index.bulletin': MENU_ITEM,
+    'menu.item.index.journal': MENU_ITEM,
+    'menu.item.index.mailbox': MENU_ITEM,
+    'menu.item.index.message': MENU_ITEM_PRICED,
+    'menu.item.index.close': MENU_ITEM,
+    'menu.item.index.guide': MENU_ITEM_PRICED,
+    /** The mailbox offers the same action from its own menu. Its own id: the
+     * two menus are two slots, and a language that wants the mailbox to say
+     * «Reply» should not have to say it on the index as well. */
+    'menu.item.mailbox.message': MENU_ITEM_PRICED,
+    /** The one item of the case menu, row 21. */
+    'menu.item.case.intervention': MENU_ITEM_PRICED,
 
-  // --- the fiction of issue 1 -----------------------------------------------
+    /** The bulletin's three column headings, row 3: `column(…, 8)`,
+     * `column(…, 19)` and what is left of the menu label. */
+    'menu.column.ref': { mode: 'verbatim', maxCols: WIDTH.BULLETIN_REF },
+    'menu.column.subject': {
+      mode: 'verbatim',
+      maxCols: WIDTH.BULLETIN_SUBJECT,
+    },
+    'menu.column.state': { mode: 'verbatim', maxCols: WIDTH.BULLETIN_STATE },
 
-  /** What a page predicts, nested into `report.offence`. One row on its own. */
-  'content.4417.offence': OFFENCE,
-  'content.4418.offence': OFFENCE,
-  'content.4419.offence': OFFENCE,
-  'content.player.offence': OFFENCE,
+    /** The state of a dossier *in a bulletin row*, where 7 columns of reference
+     * and 19 of subject leave eight. The tightest of the four slots that show a
+     * state, and the only one that has to abbreviate. */
+    'menu.state.pending': { mode: 'verbatim', maxCols: WIDTH.BULLETIN_STATE },
+    'menu.state.prevented': { mode: 'verbatim', maxCols: WIDTH.BULLETIN_STATE },
+    'menu.state.occurred': { mode: 'verbatim', maxCols: WIDTH.BULLETIN_STATE },
 
-  /** The narrative of one majority-report screen, under the heading, the rule
-   * and (on the first screen) the subject block. Six of the fourteen rows
-   * between row 5 and row 18 go to that chrome, so eight are left. */
-  'content.4417.report.1': REPORT,
-  'content.4417.report.2': REPORT,
-  'content.4418.report.1': REPORT,
-  'content.4418.report.2': REPORT,
-  'content.4419.report.1': REPORT,
-  'content.4419.report.2': REPORT,
-  'content.player.report': {
-    ...REPORT,
-    sampleValues: { reads: WORST_CASE.count },
-  },
+    // --- the index ------------------------------------------------------------
 
-  /** A precog's reading: the whole of rows 5-18 is its own. */
-  'content.4417.reading.donna': READING,
-  'content.4417.reading.mike': READING,
-  'content.4417.reading.jerry': READING,
-  'content.4418.reading.donna': READING,
-  'content.4418.reading.mike': READING,
-  'content.4418.reading.jerry': READING,
-  'content.4419.reading.donna': READING,
-  'content.4419.reading.mike': READING,
-  'content.4419.reading.jerry': READING,
-  'content.player.reading.donna': READING,
-  'content.player.reading.mike': READING,
-  'content.player.reading.jerry': READING,
+    /** One row under the double-size title, row 6. */
+    'row.index.subtitle': TEXT_ROW,
+    /** Row 7, left of the balance. See {@link WIDTH.SUBSCRIBER}: the balance is
+     * printed flush right and this takes what is left. */
+    'row.index.subscriber': {
+      mode: 'verbatim',
+      maxCols: WIDTH.SUBSCRIBER,
+      sampleValues: { name: WORST_CASE.actor },
+    },
+    /** Row 7, flush right, and the only thing on that row with a fixed end. */
+    'row.index.balance': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { amount: WORST_CASE.balance },
+    },
+    /** The dossier tally, row 16. `=0` rather than a `(S)` suffix. */
+    'row.index.bulletinCount': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { count: WORST_CASE.count },
+    },
+    /** The access-log tally, row 17. */
+    'row.index.journalCount': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { count: WORST_CASE.count },
+    },
+    /** The public-trace warning, drawn on rows 19-20. Rows 21-22 are free before
+     * the rule on row 23 (`ROW.RULE`), so four rows is what the page can absorb;
+     * two is what it draws. */
+    'prose.index.notice': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
 
-  /** One line of the amendment trail. Fourteen rows hold the whole rubric, so
-   * two each is what four amendments can claim without pushing the last off. */
-  'content.4418.amendment.2': AMENDMENT,
-  'content.4418.amendment.3': AMENDMENT,
-  'content.4419.amendment.2': AMENDMENT,
-  'content.player.amendment.1': AMENDMENT,
-  /** The amendment a published correction adds to the page it contests. */
-  'content.amendment.correction': {
-    ...AMENDMENT,
-    sampleValues: { version: WORST_CASE.version, actor: WORST_CASE.actor },
-  },
-};
+    // --- the bulletin ---------------------------------------------------------
+
+    /** The empty-bulletin notice, one row at row 5. */
+    'row.bulletin.empty': TEXT_ROW,
+    /** The version and amendment trail under each bulletin row. */
+    'row.bulletin.amendments': {
+      mode: 'verbatim',
+      maxCols: WIDTH.MENU_LABEL,
+      sampleValues: { version: WORST_CASE.version, count: WORST_CASE.version },
+    },
+
+    // --- a dossier ------------------------------------------------------------
+
+    /** Row 5 of a dossier screen that has no page at this index. */
+    'row.case.empty': TEXT_ROW,
+    /** The unknown-reference line, one row at row 5. The service row says the
+     * same thing in fewer columns (`status.refusal.unknownRef`); that string is
+     * not this one, and this is why. */
+    'row.case.unknownRef': TEXT_ROW,
+    /** The screen's own title, row 3, cut at `WIDTH.TEXT_MARGIN`. */
+    'row.case.reportTitle': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT_MARGIN,
+      sampleValues: { ref: WORST_CASE.ref, page: 9, total: 9 },
+    },
+    'row.case.readingTitle': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT_MARGIN,
+      // The longer branch: a minority reading says so in its title.
+      sampleValues: { ref: WORST_CASE.ref, precog: 'DONNA', dissenting: 'yes' },
+    },
+    'row.case.amendmentsTitle': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT_MARGIN,
+      sampleValues: { ref: WORST_CASE.ref, version: WORST_CASE.version },
+    },
+    /** The dossier's own status line, row 19. `status` arrives padded to nine
+     * so the version starts in the same column whatever the state. */
+    'row.case.state': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: {
+        status: WORST_CASE.status,
+        version: WORST_CASE.version,
+        date: WORST_CASE.date,
+      },
+    },
+    'row.case.state.pending': STATE_WORD,
+    'row.case.state.prevented': STATE_WORD,
+    'row.case.state.occurred': STATE_WORD,
+
+    // --- the majority report's header block ----------------------------------
+
+    /** Composed by `caseView()` from the case's own fields and printed verbatim
+     * from column 0, so it is the full 40. */
+    'report.heading': {
+      mode: 'verbatim',
+      maxCols: WIDTH.BODY,
+      sampleValues: { ref: WORST_CASE.ref, version: WORST_CASE.version },
+    },
+    'report.heading.continued': {
+      mode: 'verbatim',
+      maxCols: WIDTH.BODY,
+      sampleValues: { ref: WORST_CASE.ref },
+    },
+    /** Label and value, allowed to wrap: a long subject is worth a second row,
+     * and the report's prose has eight of the fourteen it does not use. */
+    'report.subject': {
+      mode: 'wrap',
+      maxCols: WIDTH.BODY,
+      maxLines: 2,
+      sampleValues: { name: WORST_CASE.name },
+    },
+    'report.offence': {
+      mode: 'wrap',
+      maxCols: WIDTH.BODY,
+      maxLines: 2,
+      sampleValues: { offence: WORST_CASE.offence },
+    },
+    /** Two columns on one row: it must not reflow, or the place code moves. */
+    'report.when': {
+      mode: 'verbatim',
+      maxCols: WIDTH.BODY,
+      sampleValues: { date: WORST_CASE.date, place: WORST_CASE.place },
+    },
+
+    // --- the dossier summary on the correction and annulment forms -----------
+
+    'row.summary.ref': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT_MARGIN,
+      sampleValues: { ref: WORST_CASE.ref },
+    },
+    'row.summary.subject': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { name: WORST_CASE.name },
+    },
+    'row.summary.when': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { date: WORST_CASE.date, place: WORST_CASE.place },
+    },
+    'row.summary.state': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { status: WORST_CASE.status, version: WORST_CASE.version },
+    },
+    'row.summary.state.pending': STATE_WORD,
+    'row.summary.state.prevented': STATE_WORD,
+    'row.summary.state.occurred': STATE_WORD,
+
+    // --- the access log -------------------------------------------------------
+
+    /** The register subtitle, one row at row 3. */
+    'row.journal.subtitle': TEXT_ROW,
+    /** The empty-log notice, one row at row 5. */
+    'row.journal.empty': TEXT_ROW,
+    /** What stands where a case reference would, on a service-level entry. */
+    'row.journal.service': TEXT_ROW,
+    /** The timestamp and reference of one entry, row 5 + 2n. */
+    'row.journal.entry': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { time: WORST_CASE.date, ref: WORST_CASE.ref },
+    },
+
+    /** The published line of an entry, indented one column under its stamp.
+     * These are also what the game core stores in `AccessLogEntry.text`. */
+    'log.consulte': LOG_LINE,
+    'log.correction': LOG_LINE,
+    'log.annulation': LOG_LINE,
+    'log.intervention': LOG_LINE,
+    'log.message': LOG_LINE,
+
+    // --- the mailbox ----------------------------------------------------------
+
+    'row.mailbox.count': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { count: WORST_CASE.count },
+    },
+    /** The empty-mailbox notice, one row at row 5. */
+    'row.mailbox.empty': TEXT_ROW,
+    /** The recipient of a filed message, stopping short of its timestamp. */
+    'row.mailbox.to': {
+      mode: 'verbatim',
+      maxCols: WIDTH.MAILBOX_TO,
+      sampleValues: { name: WORST_CASE.recipient },
+    },
+
+    // --- the forms ------------------------------------------------------------
+
+    /** One slot on one template, drawn by `formCost()` for all four forms: same
+     * call, same row, same 39 columns. Four ids here would be four names for
+     * one place, which is the opposite of the rule. */
+    'row.form.cost': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { amount: WORST_CASE.balance },
+    },
+    /** Likewise one slot: printed one row under the last zone of every form
+     * that opens a keyboard (QA `t_ea95c9aa`, D1). */
+    'row.form.keyboardHint': TEXT_ROW,
+
+    /** On the same row as its zone, which starts at `COL.MESSAGE_TO`. */
+    'form.label.message.recipient': {
+      mode: 'verbatim',
+      maxCols: WIDTH.ZONE_LABEL,
+    },
+    'form.label.message.text': TEXT_ROW,
+    'form.label.correction.reason': TEXT_ROW,
+    'form.label.intervention.name': TEXT_ROW,
+    'form.label.intervention.place': TEXT_ROW,
+
+    /** Row 8; row 9 is free before the price on row 10. */
+    'prose.message.explain': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'row.message.trace': TEXT_ROW,
+    /** The sample log line the form quotes, row 13. */
+    'row.message.traceLine': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT_MARGIN,
+      sampleValues: { name: WORST_CASE.actor },
+    },
+    /** Rows 12-14, with row 15 free before the price on row 16. */
+    'prose.correction.explain': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 4,
+    },
+    /** Rows 9-10, with row 11 free before the trace on row 12. */
+    'prose.annulation.confirm': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 3,
+    },
+    /** Rows 12-13, with row 14 free before the price on row 15. */
+    'prose.annulation.trace': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 3,
+    },
+    /** Rows 11-13, with row 14 free before the price on row 15. */
+    'prose.intervention.explain': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 4,
+    },
+    /** Row 17, with row 18 free before the rule. */
+    'prose.intervention.trace': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 2,
+    },
+
+    // --- the end of an issue --------------------------------------------------
+
+    'row.resolution.none': TEXT_ROW,
+    'row.resolution.intro': TEXT_ROW,
+    /** The two states a change row names, padded to nine each so the arrow
+     * between them stays in one column down the page. */
+    'row.resolution.state.pending': STATE_WORD,
+    'row.resolution.state.prevented': STATE_WORD,
+    'row.resolution.state.occurred': STATE_WORD,
+    /** Rows 21-22, the last before the rule. */
+    'prose.resolution.named': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 2,
+    },
+    'prose.resolution.notNamed': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 2,
+    },
+
+    /** Why a dossier moved, indented under its row and hard-sliced to two: the
+     * third row would land on the next dossier's status line. */
+    'prose.resolution.reason.closed': REASON,
+    'prose.resolution.reason.prevented': REASON,
+    'prose.resolution.reason.wrongIntervention': REASON,
+    'prose.resolution.reason.correctionRejected': REASON,
+    'prose.resolution.reason.annulledOccurred': REASON,
+    'prose.resolution.reason.noIntervention': REASON,
+    'prose.resolution.reason.correctionPublished': REASON,
+    'prose.resolution.reason.unfoundedIntervention': REASON,
+    'prose.resolution.reason.uncontested': REASON,
+    'prose.resolution.reason.annulledPrevented': REASON,
+    'prose.resolution.reason.correctionSpread': REASON,
+    'prose.resolution.reason.read': REASON,
+    'prose.resolution.reason.unread': REASON,
+
+    // --- the guide ------------------------------------------------------------
+
+    'row.guide.keys': TEXT_ROW,
+    'row.guide.tariffs': TEXT_ROW,
+    /** Rows 19-20, with 21-22 free before the rule. */
+    'prose.guide.notice': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+
+    /** What a key does, printed after its name and a run of dots that fill the
+     * first 13 columns. The key names are legends on the Minitel's own keyboard
+     * and are not in the catalogs at all. */
+    'guide.key.sommaire': GUIDE_GLOSS,
+    'guide.key.guide': {
+      ...GUIDE_GLOSS,
+      sampleValues: { cost: WORST_CASE.costUnits },
+    },
+    'guide.key.suite': GUIDE_GLOSS,
+    'guide.key.retour': GUIDE_GLOSS,
+    'guide.key.repetition': GUIDE_GLOSS,
+    'guide.key.correction': GUIDE_GLOSS,
+    'guide.key.annulation': GUIDE_GLOSS,
+    'guide.key.envoi': GUIDE_GLOSS,
+
+    /** One cell of the tariff table. Two have to share a row, so each gets
+     * half of it; `tariffRows()` pads the left column to the widest plus a
+     * blank rather than to a number typed in here. */
+    'guide.tariff.read': TARIFF,
+    'guide.tariff.message': TARIFF,
+    'guide.tariff.correction': TARIFF,
+    'guide.tariff.annulation': TARIFF,
+    'guide.tariff.intervention': TARIFF,
+
+    // --- the hint row, row 24 -------------------------------------------------
+
+    'footer.hint.index': HINT,
+    'footer.hint.bulletin': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { amount: WORST_CASE.cost },
+    },
+    'footer.hint.bulletinEmpty': HINT,
+    'footer.hint.caseOpen': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: {
+        correction: WORST_CASE.costUnits,
+        annul: WORST_CASE.costUnits,
+      },
+    },
+    'footer.hint.caseClosed': HINT,
+    'footer.hint.caseEmpty': HINT,
+    'footer.hint.unknownCase': HINT,
+    'footer.hint.journal': HINT,
+    'footer.hint.mailbox': HINT,
+    'footer.hint.formSend': HINT,
+    'footer.hint.formConfirm': HINT,
+    'footer.hint.formTransmit': HINT,
+    'footer.hint.resolution': HINT,
+    'footer.hint.resolutionNone': HINT,
+    'footer.hint.guide': HINT,
+
+    // --- the service row, row 0 -----------------------------------------------
+
+    /** The name at the left of the service row, 11 of its 40 columns — and the
+     * reason `messageWidth()` hides it when there is a message to print. Its
+     * own id: a translation free to be longer here would eat the message, and
+     * the header's 28-column title has no such constraint. */
+    'status.service': { mode: 'verbatim', maxCols: WIDTH.SERVICE_NAME },
+    /** `WHAT  -N MN`: the frame, with the deed and the price nested in it. */
+    'status.charged': {
+      mode: 'verbatim',
+      maxCols: WIDTH.SERVICE_MESSAGE,
+      sampleValues: { what: WORST_CASE.deed, amount: WORST_CASE.cost },
+    },
+    'status.consulted': {
+      mode: 'verbatim',
+      maxCols: WIDTH.SERVICE_MESSAGE,
+      sampleValues: { ref: WORST_CASE.ref },
+    },
+    'status.issueClosed': {
+      mode: 'verbatim',
+      maxCols: WIDTH.SERVICE_MESSAGE,
+      // The longer branch: a new page carrying the subscriber's name adds a word.
+      sampleValues: { issue: WORST_CASE.issue, named: 'yes' },
+    },
+    'status.repeated': SERVICE_MESSAGE,
+    'status.noEffect': SERVICE_MESSAGE,
+    'status.done.message': SERVICE_MESSAGE,
+    'status.done.correction': SERVICE_MESSAGE,
+    'status.done.annulation': SERVICE_MESSAGE,
+    'status.done.intervention': SERVICE_MESSAGE,
+    'status.done.guide': SERVICE_MESSAGE,
+    'status.refusal.units': SERVICE_MESSAGE,
+    'status.refusal.unknownRef': SERVICE_MESSAGE,
+    'status.refusal.caseClosed': SERVICE_MESSAGE,
+    'status.refusal.empty': SERVICE_MESSAGE,
+    'status.refusal.alreadyAnnulled': SERVICE_MESSAGE,
+
+    // --- the controls under the screen, off the grid --------------------------
+
+    /** The switcher's visible label, in the control block under the screen:
+     * `src/ui/LocaleSetting.tsx`. Off the grid — see
+     * {@link MessageConstraint.offGrid}. */
+    'control.language': OFF_GRID,
+    /** The language the switcher currently shows. A `select`, so there is one
+     * branch per code, and `check.ts` renders it once per member of `LOCALES`
+     * because each catalog is longest under a different code. */
+    'control.language.name': { ...OFF_GRID, sampleValues: { code: 'fr' } },
+    /** The switcher's accessible name — the state plus what a press does, read
+     * aloud and never printed. */
+    'control.language.aria': { ...OFF_GRID, sampleValues: { code: 'en' } },
+    /** The display-speed setting beside it, same block, same reasoning. */
+    'control.display': OFF_GRID,
+    'control.display.value': { ...OFF_GRID, sampleValues: { on: 'yes' } },
+
+    /** Accessible names for the screen, the overlaid kit components and the
+     * form zones. Announced, never printed, so they keep their accents and
+     * claim no columns — `src/App.tsx` passes them straight from `t()`. */
+    'aria.screen': OFF_GRID,
+    'aria.menu.index': OFF_GRID,
+    'aria.menu.bulletin': OFF_GRID,
+    'aria.menu.case': OFF_GRID,
+    'aria.menu.mailbox': OFF_GRID,
+    'aria.zone.recipient': OFF_GRID,
+    'aria.zone.messageBody': OFF_GRID,
+    'aria.zone.correctionReason': OFF_GRID,
+    'aria.zone.subjectName': OFF_GRID,
+    'aria.zone.placeCode': OFF_GRID,
+
+    // --- the fiction of issue 1 -----------------------------------------------
+
+    /** What a page predicts, nested into `report.offence`. One row on its own. */
+    'content.4417.offence': OFFENCE,
+    'content.4418.offence': OFFENCE,
+    'content.4419.offence': OFFENCE,
+    'content.player.offence': OFFENCE,
+
+    /** The narrative of one majority-report screen, under the heading, the rule
+     * and (on the first screen) the subject block. Six of the fourteen rows
+     * between row 5 and row 18 go to that chrome, so eight are left. */
+    'content.4417.report.1': REPORT,
+    'content.4417.report.2': REPORT,
+    'content.4418.report.1': REPORT,
+    'content.4418.report.2': REPORT,
+    'content.4419.report.1': REPORT,
+    'content.4419.report.2': REPORT,
+    'content.player.report': {
+      ...REPORT,
+      sampleValues: { reads: WORST_CASE.count },
+    },
+
+    /** A precog's reading: the whole of rows 5-18 is its own. */
+    'content.4417.reading.donna': READING,
+    'content.4417.reading.mike': READING,
+    'content.4417.reading.jerry': READING,
+    'content.4418.reading.donna': READING,
+    'content.4418.reading.mike': READING,
+    'content.4418.reading.jerry': READING,
+    'content.4419.reading.donna': READING,
+    'content.4419.reading.mike': READING,
+    'content.4419.reading.jerry': READING,
+    'content.player.reading.donna': READING,
+    'content.player.reading.mike': READING,
+    'content.player.reading.jerry': READING,
+
+    /** One line of the amendment trail. Fourteen rows hold the whole rubric, so
+     * two each is what four amendments can claim without pushing the last off. */
+    'content.4418.amendment.2': AMENDMENT,
+    'content.4418.amendment.3': AMENDMENT,
+    'content.4419.amendment.2': AMENDMENT,
+    'content.player.amendment.1': AMENDMENT,
+    /** The amendment a published correction adds to the page it contests. */
+    'content.amendment.correction': {
+      ...AMENDMENT,
+      sampleValues: { version: WORST_CASE.version, actor: WORST_CASE.actor },
+    },
+  };
+
+  return schema;
+}
+
+/** The manifest at the geometry the renderer draws at. */
+export const catalogSchema: Readonly<Record<MessageId, MessageConstraint>> =
+  createCatalogSchema();
 
 /**
  * Every id in the catalog, typed.

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { GEOMETRY, type Geometry } from '../ui/layout';
 import {
+  ROW_BUDGETS,
   checkCatalogs,
   formatViolation,
   report,
+  type RowBudget,
   type Violation,
 } from './check';
 import type { MessageId } from './index';
@@ -201,5 +204,165 @@ describe('a broken catalog', () => {
     ]);
     expect(report(violations)).toContain('i18n: 2 violations in fr.');
     expect(report(violations)).toContain('[fr]');
+  });
+});
+
+describe('row budgets', () => {
+  /**
+   * Two messages on one line, each inside its own field. 'menu.column.ref'
+   * and 'menu.column.state' are real ids; the box is the point.
+   */
+  const FIELD: MessageConstraint = { mode: 'verbatim', maxCols: 30 };
+  const BAR: RowBudget = {
+    name: 'footer.bar',
+    keys: ['menu.column.ref', 'menu.column.state'],
+    gap: 1,
+    maxCols: 40,
+  };
+
+  function checkRow(
+    left: string,
+    right: string,
+    budget: RowBudget = BAR,
+  ): Violation[] {
+    return checkCatalogs({
+      catalogs: {
+        fr: { 'menu.column.ref': left, 'menu.column.state': right },
+        en: {},
+      },
+      schema: { 'menu.column.ref': FIELD, 'menu.column.state': FIELD },
+      ids: ['menu.column.ref', 'menu.column.state'],
+      locales: ['fr'],
+      rowBudgets: [budget],
+    });
+  }
+
+  it('lets two messages that fit their fields and the row through', () => {
+    // 20 + 1 + 19 = 40: exactly the row.
+    expect(checkRow('A'.repeat(20), 'B'.repeat(19))).toEqual([]);
+  });
+
+  it('reports two messages that each fit their field but not one row', () => {
+    // 22 + 1 + 20 = 43. Each is under its own 30-column field.
+    const violations = checkRow('A'.repeat(22), 'B'.repeat(20));
+
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ kind: 'row', locale: 'fr' });
+    expect(formatViolation(violations[0]!)).toBe(
+      'fr Row "footer.bar" width 43 exceeds 40 cols ' +
+        `(menu.column.ref 22 + menu.column.state 20 + gaps 1)`,
+    );
+  });
+
+  it('folds before it measures, as the printer does', () => {
+    // `Œ` is one character in the catalog and two on the page.
+    const violations = checkRow('Œ'.repeat(11), 'B'.repeat(19));
+
+    expect(violations.map((violation) => violation.detail)).toEqual([
+      expect.stringContaining('width 42 exceeds 40'),
+    ]);
+  });
+
+  it('counts the fixed text around the messages and a column padded to a width', () => {
+    // Chrome 2 + a cell padded to 16 + 1 + 22 = 41, though the text is 10 + 22.
+    const violations = checkRow('A'.repeat(10), 'B'.repeat(22), {
+      ...BAR,
+      chromeCols: 2,
+      pads: [16],
+    });
+
+    expect(violations.map((violation) => violation.detail)).toEqual([
+      expect.stringContaining(
+        'width 41 exceeds 40 cols (fixed 2 + menu.column.ref 10 (padded to 16)',
+      ),
+    ]);
+  });
+
+  it('measures a row only when every message on it is being measured', () => {
+    // A one-id run is about that id; it must not trip a budget it half-covers.
+    expect(
+      checkCatalogs({
+        catalogs: { fr: { 'menu.column.ref': 'A'.repeat(29) }, en: {} },
+        schema: { 'menu.column.ref': FIELD },
+        ids: ['menu.column.ref'],
+        locales: ['fr'],
+        rowBudgets: [BAR],
+      }),
+    ).toEqual([]);
+  });
+
+  it('names the locale of each overflowing row', () => {
+    const violations = checkCatalogs({
+      catalogs: {
+        fr: { 'menu.column.ref': 'A'.repeat(10), 'menu.column.state': 'B' },
+        en: {
+          'menu.column.ref': 'A'.repeat(22),
+          'menu.column.state': 'B'.repeat(20),
+        },
+      },
+      schema: { 'menu.column.ref': FIELD, 'menu.column.state': FIELD },
+      ids: ['menu.column.ref', 'menu.column.state'],
+      locales: ['fr', 'en'],
+      rowBudgets: [BAR],
+    });
+
+    expect(violations.map((violation) => violation.locale)).toEqual(['en']);
+    expect(report(violations)).toContain('[en]');
+  });
+
+  it('is wired to the shipped catalogs: every shipped budget is measured', () => {
+    // A checker that quietly skipped every row would pass the gate forever.
+    // Shrink each shipped row to a single column and every one must complain,
+    // in both languages.
+    const squeezed = ROW_BUDGETS.map((budget) => ({ ...budget, maxCols: 1 }));
+    const violations = checkCatalogs({ rowBudgets: squeezed });
+    const rows = new Set(violations.map((violation) => violation.id));
+
+    expect(ROW_BUDGETS.length).toBeGreaterThan(0);
+    for (const budget of ROW_BUDGETS) {
+      expect(rows, budget.name).toContain(`row:${budget.name}`);
+    }
+    expect(new Set(violations.map((violation) => violation.locale))).toEqual(
+      new Set(['fr', 'en']),
+    );
+  });
+});
+
+describe('the layout the manifest is derived from', () => {
+  it('reports strings that fit before as overflowing once a column moves', () => {
+    // Same catalogs, same manifest code; only the menu label's starting
+    // column differs. 'menu.item.case.intervention' is 32 columns in French:
+    // inside the 35 it has today, outside the 27 it would have at column 12.
+    expect(checkCatalogs()).toEqual([]);
+
+    const moved: Geometry = {
+      ...GEOMETRY,
+      col: { ...GEOMETRY.col, MENU_LABEL: 12 },
+    };
+    const violations = checkCatalogs({ geometry: moved });
+    const found = violations.find(
+      (violation) =>
+        violation.locale === 'fr' &&
+        violation.id === 'menu.item.case.intervention',
+    );
+
+    expect(found).toMatchObject({ kind: 'width', row: 1, col: 28 });
+    expect(formatViolation(found!)).toMatch(
+      /^fr menu\.item\.case\.intervention 1:28 width — 32 columns in a 27-column field/,
+    );
+  });
+
+  it('moves the row budgets with the geometry too', () => {
+    // A tariff table whose left cell is padded to 30 columns cannot hold a
+    // 13-column cell beside a 13-column one: 1 + 30 + 1 + 13 = 45 > 40.
+    const wide: Geometry = { ...GEOMETRY, tariffPadMin: 30 };
+    const messages = checkCatalogs({ geometry: wide })
+      .filter((violation) => violation.kind === 'row')
+      .map(formatViolation);
+
+    expect(messages).toContain(
+      'fr Row "guide.tariff.read+guide.tariff.message" width 44 exceeds 40 cols ' +
+        '(fixed 1 + guide.tariff.read 13 (padded to 29) + guide.tariff.message 13 + gaps 1)',
+    );
   });
 });

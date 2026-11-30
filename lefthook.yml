@@ -44,6 +44,7 @@ pre-commit:
         - "src/i18n/schema.ts"
         - "src/game/content.ts"
         - "src/ui/format.ts"
+        - "src/ui/layout.ts"
       run: npm run i18n:verify
       fail_text: "The catalogs disagree: a key is missing or extra, or its ICU does not parse."
 

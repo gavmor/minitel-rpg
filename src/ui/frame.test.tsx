@@ -59,9 +59,9 @@ import {
   missingTranslations,
   type Locale,
 } from '../i18n';
-import { WIDTH, resolveConstraint } from '../i18n/schema';
+import { resolveConstraint } from '../i18n/schema';
 import { fold } from './format';
-import { COL, ROW, TITLE_WIDTH } from './pages';
+import { COL, ROW, TITLE_WIDTH, WIDTH } from './layout';
 
 /** One row of a Videotex screen, once the Bureau has folded it. */
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/;
@@ -305,7 +305,9 @@ describe('the composed 40 x 25 frame', () => {
         expect(frame, where(page)).toHaveLength(ROWS);
         for (const [row, line] of frame.entries()) {
           const at = `${when} ${where(page)} row ${row}`;
-          expect(`${at}: ${line.length} columns`).toBe(`${at}: ${COLS} columns`);
+          expect(`${at}: ${line.length} columns`).toBe(
+            `${at}: ${COLS} columns`,
+          );
           expect(line, `${at}: ${JSON.stringify(line)}`).toMatch(
             PRINTABLE_ASCII,
           );

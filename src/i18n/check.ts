@@ -38,6 +38,7 @@ import { parse } from '@formatjs/icu-messageformat-parser';
 import { IntlErrorCode, createIntl, createIntlCache } from '@formatjs/intl';
 
 import { fold, prose, verbatim as verbatimRow } from '../ui/format';
+import { GEOMETRY, type Geometry } from '../ui/layout';
 import {
   catalogs as shippedCatalogs,
   type MessageId,
@@ -46,6 +47,7 @@ import {
 import { DEFAULT_LOCALE, LOCALES } from './locale';
 import {
   catalogSchema,
+  createCatalogSchema,
   messageIds,
   resolve,
   type MessageConstraint,
@@ -86,13 +88,16 @@ export type ViolationKind =
   /** The folded row is wider than the field it is printed in. */
   | 'width'
   /** The wrapped block claims more rows than the page has for it. */
-  | 'height';
+  | 'height'
+  /** Messages that share a row are, together, wider than the row. */
+  | 'row';
 
 export interface Violation {
   kind: ViolationKind;
   /** The catalog this was found in. */
   locale: string;
-  id: MessageId;
+  /** The message, or for a `row` violation the budget (`row:<name>`). */
+  id: MessageId | RowId;
   /** 1-based row of the rendered block. */
   row: number;
   /** 1-based column within that row. */
@@ -119,7 +124,50 @@ export interface CheckOptions {
   ids: readonly MessageId[];
   /** The catalog an untranslated id falls back to, as `t()` does. */
   baseLocale: string;
+  /**
+   * The page geometry the manifest and the row budgets are derived from.
+   * Defaults to the one the renderer draws at; a different one answers "what
+   * would stop fitting if a column moved?" — see `layout.ts`.
+   */
+  geometry: Geometry;
+  /**
+   * Rows that carry several messages at once. Defaults to
+   * {@link rowBudgets} of the geometry, and is skipped when `ids` leaves out
+   * any key of a row, so a one-id synthetic run measures one id.
+   */
+  rowBudgets: readonly RowBudget[];
 }
+
+/**
+ * One screen row that several messages share, and the columns it has.
+ *
+ * Per-key limits answer "does this message fit its field?". They cannot see
+ * two fields on one 40-column line, each within its own limit and together
+ * too wide — which is what a longer English word for one of them does. A
+ * budget sums the folded worst-case width of each key and the fixed text
+ * around them.
+ *
+ * Width is `chromeCols` + the sum of the cells + `gap` between neighbours,
+ * where a cell is the key's folded width, or its entry in `pads` when the page
+ * pads that column to a fixed width first (`column()`).
+ */
+export interface RowBudget {
+  /** What the report calls the row: the page and the line. */
+  name: string;
+  /** The messages printed on it, left to right. */
+  keys: readonly MessageId[];
+  /** Columns between neighbouring keys: a blank, or a literal like ` -> `. */
+  gap: number;
+  /** Columns on the row that are not catalog text: margins, a reference. */
+  chromeCols?: number;
+  /** Minimum width of each key's cell, by position; shorter lists pad nothing. */
+  pads?: readonly number[];
+  /** Columns the row has. */
+  maxCols: number;
+}
+
+/** The report's name for a row budget, in {@link Violation.id}. */
+export type RowId = `row:${string}`;
 
 /** The ICU parser throws a `SyntaxError` carrying where it stopped. */
 interface IcuSyntaxError extends Error {
@@ -140,6 +188,16 @@ export function checkCatalogs(
   const locales: readonly string[] = options.locales ?? LOCALES;
   const ids = options.ids ?? messageIds();
   const baseLocale = options.baseLocale ?? DEFAULT_LOCALE;
+  // A manifest is only rebuilt for a geometry the caller supplied: the shipped
+  // one is the module-level constant the rest of the suite reads.
+  const geometry = options.geometry ?? GEOMETRY;
+  const manifest =
+    options.geometry === undefined
+      ? catalogSchema
+      : createCatalogSchema(geometry);
+  const budgets = options.rowBudgets ?? rowBudgets(geometry);
+  const measured = new Set<MessageId>(ids);
+  const constraintOf = (id: MessageId) => resolve(schema[id] ?? manifest[id]);
 
   const base = catalogs[baseLocale] ?? {};
   const violations: Violation[] = [];
@@ -173,7 +231,7 @@ export function checkCatalogs(
       const message = catalogs[loc]?.[id] ?? base[id];
       if (message === undefined) continue;
 
-      const constraint = resolve(schema[id] ?? catalogSchema[id]);
+      const constraint = constraintOf(id);
 
       const syntax = icuViolation(loc, id, message);
       if (syntax !== null) {
@@ -205,9 +263,201 @@ export function checkCatalogs(
         violations.push(...measure(loc, id, text, constraint));
       }
     }
+
+    // Rows several messages share. Run after the per-key pass in the same
+    // locale and through the same `intl`, so a budget and a field limit see
+    // one rendering of each message.
+    for (const budget of budgets) {
+      if (!budget.keys.every((key) => measured.has(key))) continue;
+      const found = measureRow(loc, budget, (id) => {
+        const message = catalogs[loc]?.[id] ?? base[id];
+        if (message === undefined || icuViolation(loc, id, message) !== null) {
+          return null;
+        }
+        const constraint = constraintOf(id);
+        if (constraint.offGrid) return null;
+        formatErrors.length = 0;
+        const widest = valueSets(constraint.sampleValues, locales).map(
+          (values) => {
+            const printed = intl.formatMessage(
+              { id, defaultMessage: base[id] },
+              values,
+            );
+            const text =
+              typeof printed === 'string' ? printed : printed.join('');
+            return fold(text, loc);
+          },
+        );
+        return widest.reduce((a, b) =>
+          Math.max(...a.split('\n').map((r) => r.length)) >=
+          Math.max(...b.split('\n').map((r) => r.length))
+            ? a
+            : b,
+        );
+      });
+      if (found !== null) violations.push(found);
+    }
   }
 
   return violations;
+}
+
+/**
+ * The screen rows that carry more than one message, found by reading
+ * `src/ui/pages.ts` rather than by listing what looks related.
+ *
+ * - **`header.*`** — row 1 prints the title at `COL.TEXT` and the tag flush
+ *   right; one budget per title, against the tag messages that can occupy it.
+ * - **`index.balance`** — row 7: the subscriber's name and the balance
+ *   flush right.
+ * - **`bulletin.heads`** and **`bulletin.row.*`** — row 3's column heads and
+ *   each case row's state, after the reference and subject columns.
+ * - **`resolution.change.*`** — a change row: reference, the padded `from`
+ *   state, ` -> `, the `to` state. Every pair, because the page can print any.
+ * - **`guide.tariff.*`** — the two-column tariff table. Its left column is as
+ *   wide as the widest left cell in *either* row, so each left is tried with
+ *   each right.
+ *
+ * What is not here, on purpose: the hint row, the dossier's body and every
+ * other row has a single message in it, which its per-key limit already
+ * governs; and there is no footer action bar — the function keys are a DOM
+ * overlay outside the 40x25 page (`src/ui/TerminalKeys.tsx`).
+ *
+ * Derived from a geometry, so a moved column moves the budget with it.
+ */
+export function rowBudgets(g: Geometry = GEOMETRY): RowBudget[] {
+  const text = g.col.TEXT;
+  const menuLabel = g.cols - g.col.MENU_LABEL - 1;
+  const budgets: RowBudget[] = [];
+
+  const titles = messageIds().filter((id) => id.startsWith('header.title.'));
+  const tags = ['header.tag.error', 'header.tag.balance'] as const;
+  for (const title of titles) {
+    for (const tag of tags) {
+      budgets.push({
+        name: `${title}+${tag}`,
+        keys: [title, tag],
+        gap: 1,
+        chromeCols: g.col.TEXT + g.header.TAG_MARGIN,
+        maxCols: g.cols,
+      });
+    }
+  }
+
+  budgets.push({
+    name: 'index.balance',
+    keys: ['row.index.subscriber', 'row.index.balance'],
+    gap: 1,
+    chromeCols: text,
+    maxCols: g.cols,
+  });
+
+  budgets.push({
+    name: 'bulletin.heads',
+    keys: ['menu.column.ref', 'menu.column.subject', 'menu.column.state'],
+    gap: 1,
+    pads: [g.bulletin.REF, g.bulletin.NAME],
+    maxCols: menuLabel,
+  });
+  for (const state of ['pending', 'prevented', 'occurred'] as const) {
+    budgets.push({
+      name: `bulletin.row.${state}`,
+      keys: [`menu.state.${state}`],
+      gap: 0,
+      chromeCols: g.bulletin.REF + 1 + g.bulletin.NAME + 1,
+      maxCols: menuLabel,
+    });
+  }
+
+  const states = ['pending', 'prevented', 'occurred'] as const;
+  for (const from of states) {
+    for (const to of states) {
+      budgets.push({
+        name: `resolution.change.${from}->${to}`,
+        keys: [`row.resolution.state.${from}`, `row.resolution.state.${to}`],
+        gap: g.resolution.ARROW.length,
+        chromeCols: text + g.resolution.REF,
+        pads: [g.stateCols],
+        maxCols: g.cols,
+      });
+    }
+  }
+
+  const lefts = ['guide.tariff.read', 'guide.tariff.correction'] as const;
+  const rights = ['guide.tariff.message', 'guide.tariff.annulation'] as const;
+  for (const left of lefts) {
+    for (const right of rights) {
+      budgets.push({
+        name: `${left}+${right}`,
+        keys: [left, right],
+        gap: 1,
+        chromeCols: text,
+        // `tariffRows()` pads the left cell to its width plus a blank, so a
+        // floor of `tariffPadMin` columns is a floor of one less before it.
+        pads: [g.tariffPadMin - 1],
+        maxCols: g.cols,
+      });
+    }
+  }
+
+  return budgets;
+}
+
+/** The budgets of the geometry the renderer draws at. */
+export const ROW_BUDGETS: readonly RowBudget[] = rowBudgets();
+
+/**
+ * One row's total width, or the violation if it is too wide.
+ *
+ * `widest` returns the folded worst-case text of a key in this locale, or
+ * `null` when the key cannot be rendered (missing, or invalid ICU — already
+ * reported by the per-key pass) and the row is skipped.
+ */
+function measureRow(
+  locale: string,
+  budget: RowBudget,
+  widest: (id: MessageId) => string | null,
+): Violation | null {
+  const texts: string[] = [];
+  for (const key of budget.keys) {
+    const printed = widest(key);
+    if (printed === null) return null;
+    texts.push(printed);
+  }
+
+  const widths = texts.map((printed) =>
+    Math.max(...printed.split('\n').map((row) => row.length)),
+  );
+  const chrome = budget.chromeCols ?? 0;
+  const cells = widths.map((width, index) =>
+    Math.max(width, budget.pads?.[index] ?? 0),
+  );
+  const gaps = budget.gap * Math.max(0, budget.keys.length - 1);
+  const total = chrome + cells.reduce((sum, width) => sum + width, 0) + gaps;
+  if (total <= budget.maxCols) return null;
+
+  const parts = [
+    ...(chrome > 0 ? [`fixed ${chrome}`] : []),
+    ...budget.keys.map((key, index) =>
+      cells[index] === widths[index]
+        ? `${key} ${widths[index]}`
+        : `${key} ${widths[index]} (padded to ${cells[index]})`,
+    ),
+    ...(gaps > 0 ? [`gaps ${gaps}`] : []),
+  ];
+  const gapText = ' '.repeat(budget.gap);
+  const printed = ' '.repeat(chrome) + texts.map((text) => text).join(gapText);
+  return {
+    kind: 'row',
+    locale,
+    id: `row:${budget.name}`,
+    row: 1,
+    col: budget.maxCols + 1,
+    detail:
+      `Row "${budget.name}" width ${total} exceeds ${budget.maxCols} cols ` +
+      `(${parts.join(' + ')})`,
+    printed,
+  };
 }
 
 /**
@@ -330,6 +580,8 @@ export function formatViolation(violation: Violation): string {
 
 /** The same line without the locale, for a report that groups by catalog. */
 function describe({ id, row, col, kind, detail }: Violation): string {
+  // A row budget is named in its own detail; it has no single id to lead with.
+  if (kind === 'row') return detail;
   return `${id} ${row}:${col} ${kind} — ${detail}`;
 }
 

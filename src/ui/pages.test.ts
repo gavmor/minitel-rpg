@@ -9,8 +9,8 @@ import {
   type Game,
   type PageId,
 } from '../game';
+import { ROW } from './layout';
 import {
-  ROW,
   buildPage,
   bulletinItems,
   keyboardHintText,

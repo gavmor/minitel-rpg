@@ -30,10 +30,8 @@ import { Field } from './ui/Field';
 import { verbatim } from './ui/format';
 import { MINITEL_KEY } from './ui/keys';
 import { TerminalKeys } from './ui/TerminalKeys';
+import { COL, ROW, TITLE_WIDTH } from './ui/layout';
 import {
-  COL,
-  ROW,
-  TITLE_WIDTH,
   TOUCH,
   bulletinItems,
   buildPage,

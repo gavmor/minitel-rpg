@@ -7,7 +7,8 @@ import { constantRng, createGame, steppingClock, type Game } from './game';
 import { SKIP_REVEAL_KEY, createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
 import { fold } from './ui/format';
-import { ROW, TOUCH, TOUCH_ROWS } from './ui/pages';
+import { ROW } from './ui/layout';
+import { TOUCH, TOUCH_ROWS } from './ui/pages';
 import { TerminalKeys } from './ui/TerminalKeys';
 
 afterEach(cleanup);
