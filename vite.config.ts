@@ -8,7 +8,8 @@ export default defineConfig({
   // Published at https://www.gavmor.com/minitel-rpg/ (GitHub Pages, gh-pages
   // branch), so the built index.html has to reference its assets under that
   // prefix; with the default base they would be absolute /assets/... and 404.
-  base: '/minitel-rpg/',
+  // A host that serves the app from its own root (Fly) sets BASE_PATH=/.
+  base: process.env.BASE_PATH ?? '/minitel-rpg/',
   plugins: [preact()],
   resolve: {
     alias: {

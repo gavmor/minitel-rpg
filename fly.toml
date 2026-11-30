@@ -1,0 +1,16 @@
+# Fly.io. `fly deploy` builds the Dockerfile and runs it behind Fly's TLS proxy.
+app = "minitel-rpg"
+primary_region = "sjc"
+
+[build]
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
