@@ -1,11 +1,11 @@
 # harness/
 
-Phone-geometry probe. Not part of `npm test` — `vitest` runs in jsdom, which
+Phone-geometry probe. Not part of `pnpm test` — `vitest` runs in jsdom, which
 has no layout, so the questions this answers (does the keyboard cover the ENVOI
 key, does the document overflow, is a key really 44 px) need a real engine.
 
 ```sh
-npm run build
+pnpm run build
 node harness/probe.mjs            # the three viewports QA played through
 node harness/probe.mjs short      # short layout viewports, for the fit arithmetic
 

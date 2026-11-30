@@ -8,7 +8,8 @@ export default defineConfig({
   // Published at https://www.gavmor.com/minitel-rpg/ (GitHub Pages, gh-pages
   // branch), so the built index.html has to reference its assets under that
   // prefix; with the default base they would be absolute /assets/... and 404.
-  base: '/minitel-rpg/',
+  // A host that serves the app from its own root (Fly) sets BASE_PATH=/.
+  base: process.env.BASE_PATH ?? '/minitel-rpg/',
   plugins: [preact()],
   resolve: {
     alias: {
@@ -19,7 +20,7 @@ export default defineConfig({
       'react/jsx-dev-runtime': 'preact/jsx-dev-runtime',
     },
   },
-  // npm auto-installs videotex-ui's react/react-dom peers. Under Vitest the kit would
+  // pnpm (with autoInstallPeers) installs videotex-ui's react/react-dom peers. Under Vitest the kit would
   // otherwise be externalized and loaded by Node, resolving those real React copies and
   // bypassing the aliases above. Inlining it puts it back through Vite's resolver.
   ssr: { noExternal: ['videotex-ui'] },

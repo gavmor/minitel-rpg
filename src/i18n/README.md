@@ -114,7 +114,7 @@ The prefixes, each one a region of the 40 × 25 frame:
 | `unit.*`                         | a quantity nested into another message, not a slot of its own |
 
 Every one of them is bound to a measured box in `schema.ts`, and
-`npm run check:i18n` renders each at its worst-case values and fails on the
+`pnpm run check:i18n` renders each at its worst-case values and fails on the
 column that would be lost. A new key is a new entry there; the `Record<MessageId, …>`
 type makes it impossible to add one without.
 
@@ -200,7 +200,7 @@ ANNULATION` is `CONFIRMEZ-VOUS L'ANNULATION`. The old pages dropped the
 `en.json` was written alongside `fr.json` to exercise parity, live
 reactivity and cross-locale layout. It is the Bureau's terse voice as far as
 that goes, but **nobody has reviewed the English copy**. Expect to tighten it
-after looking at the rendered 40×25 screens (`npm run dev`). Treat the French
+after looking at the rendered 40×25 screens (`pnpm run dev`). Treat the French
 as the source of truth; `fr.json` is also what an untranslated id falls back
 to.
 
@@ -208,7 +208,7 @@ to.
 
 Two gates, and they overlap on purpose.
 
-`src/i18n/parity.test.ts` runs with `npm test`. It parses every message in
+`src/i18n/parity.test.ts` runs with `pnpm test`. It parses every message in
 every catalog with `@formatjs/icu-messageformat-parser` — the runtime's own
 parser — and fails when the catalogs stop naming the same ids, or when one
 message's placeholders drift from another's. A `{name}` typed `{nmae}` is
@@ -218,7 +218,7 @@ the row was measured at `9 999`. Both are set comparisons, not regexes over
 braces, so a placeholder inside a plural branch counts like any other.
 
 ```
-npm run i18n:verify
+pnpm run i18n:verify
 ```
 
 is the same ground from the command line, for a translator working outside
@@ -237,7 +237,7 @@ formatjs tooling docs):
 | `createIntlCache` / `createIntl` / `createFormatters`                     | `@formatjs/intl` | used                                                                                                                                                                                                                                          |
 | `IntlErrorCode`, `MissingTranslationError`                                | `@formatjs/intl` | used, for the fallback bookkeeping                                                                                                                                                                                                            |
 | `formatDate` / `formatNumber` on `IntlShape`                              | `@formatjs/intl` | used, re-exported as helpers                                                                                                                                                                                                                  |
-| `formatjs verify --missing-keys --extra-keys`                             | `@formatjs/cli`  | used as `npm run i18n:verify`                                                                                                                                                                                                                 |
+| `formatjs verify --missing-keys --extra-keys`                             | `@formatjs/cli`  | used as `pnpm run i18n:verify`                                                                                                                                                                                                                |
 | `formatjs extract`                                                        | `@formatjs/cli`  | not useful here: it harvests `defaultMessage` out of source, and our catalogs are the source                                                                                                                                                  |
 | `formatjs compile --ast`                                                  | `@formatjs/cli`  | available; `createIntl` accepts `MessageFormatElement[]` messages, so catalogs can be precompiled to skip the runtime ICU parser if the bundle ever justifies it                                                                              |
 | `declare global { namespace FormatjsIntl { interface Message { ids } } }` | `@formatjs/intl` | deliberately not used: it would type `messages` as a _complete_ `Record` of every id and reject a part-translated catalog. `MessageId = keyof typeof fr` gives the same id safety at the `t()` call site while `en.json` is still filling in. |

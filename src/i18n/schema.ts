@@ -14,7 +14,7 @@
  *    rather than restated. `catalogSchema` is annotated as a full
  *    `Record<MessageId, …>` object literal, so `tsc` fails two ways: a catalog
  *    key with no entry is a missing property, and an entry with no catalog key
- *    is an excess property. `npm run build` is the parity check; nothing here
+ *    is an excess property. `pnpm run build` is the parity check; nothing here
  *    has to be remembered.
  * 2. **The two modes are the two render helpers.** `wrap` is what `prose()`
  *    does (`src/ui/format.ts:205`) — fold, then word-wrap at a width, over

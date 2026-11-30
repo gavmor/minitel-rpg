@@ -1,9 +1,9 @@
 #!/usr/bin/env vite-node
 /**
- * `npm run check:i18n` — do the catalogs still fit on the screen?
+ * `pnpm run check:i18n` — do the catalogs still fit on the screen?
  *
  * A thin wrapper. Everything it knows lives in `src/i18n/check.ts`, which the
- * Vitest suite runs too, so `npm test` and this command cannot disagree.
+ * Vitest suite runs too, so `pnpm test` and this command cannot disagree.
  *
  * Run through `vite-node` rather than a bare runtime: `src/ui/format.ts`
  * reaches `videotex-ui` for `COLS` and `PageBuilder`, and that kit is a React

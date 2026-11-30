@@ -26,8 +26,8 @@
 #    *and* overflows a row is told about both in one pass. A translator fixing
 #    a catalog wants the whole list once, not the first failure and a re-run.
 #
-# `npm run check:i18n` is the same `checkCatalogs()` the Vitest suite runs, so
-# the hook and `npm test` cannot disagree about what fits. Measured on this
+# `pnpm run check:i18n` is the same `checkCatalogs()` the Vitest suite runs, so
+# the hook and `pnpm test` cannot disagree about what fits. Measured on this
 # tree: 2.4-2.6 s when the glob matches (tsc 1.6 s, check:i18n 0.7 s, verify
 # 0.2 s), 18 ms when it does not.
 #
@@ -45,15 +45,15 @@ pre-commit:
         - "src/game/content.ts"
         - "src/ui/format.ts"
         - "src/ui/layout.ts"
-      run: npm run i18n:verify
+      run: pnpm run i18n:verify
       fail_text: "The catalogs disagree: a key is missing or extra, or its ICU does not parse."
 
     - name: manifest-parity
       glob: *catalog-inputs
-      run: npm run check:types
+      run: pnpm run check:types
       fail_text: "A message id and src/i18n/schema.ts disagree; every id needs a constraint before it can be measured."
 
     - name: screen-fit
       glob: *catalog-inputs
-      run: npm run check:i18n
+      run: pnpm run check:i18n
       fail_text: "A message no longer fits the 40x25 screen; the report names the locale, key, row and column."
