@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-
-import {
-  COSTS,
-  STARTING_UNITS,
-  constantRng,
-  createGame,
-} from './index.js';
 import { initialModeFromLocation, modeOverride } from '../ui/mode.js';
+import { COSTS, constantRng, createGame, STARTING_UNITS } from './index.js';
 
 describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
   it('defaults to LIVE mode in createGame() so existing tests stay unaffected', () => {
@@ -37,9 +31,17 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
     // Open 2-page JUNK-1, page forward/back, then clear with ANNULATION
     g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
     g.press('SUITE');
-    expect(g.page.value).toEqual({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 1 });
+    expect(g.page.value).toEqual({
+      id: 'INBOX_ITEM',
+      inboxItemId: 'JUNK-1',
+      index: 1,
+    });
     g.press('RETOUR');
-    expect(g.page.value).toEqual({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
+    expect(g.page.value).toEqual({
+      id: 'INBOX_ITEM',
+      inboxItemId: 'JUNK-1',
+      index: 0,
+    });
     expect(g.press('ANNULATION')).toEqual({
       kind: 'commit',
       page: { id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 },
@@ -162,10 +164,81 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
 
   it('parses URL mode overrides cleanly', () => {
     expect(modeOverride('?mode=live')).toEqual({ kind: 'LIVE' });
-    expect(modeOverride('?mode=briefing')).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(modeOverride('?mode=briefing')).toEqual({
+      kind: 'BRIEFING',
+      stage: 1,
+    });
     expect(modeOverride('?mode=inbox')).toEqual({ kind: 'INBOX_CHECK' });
     expect(modeOverride('?tutorial=off')).toEqual({ kind: 'LIVE' });
     expect(modeOverride('?tutorial=on')).toEqual({ kind: 'INBOX_CHECK' });
     expect(initialModeFromLocation('?mode=live')).toEqual({ kind: 'LIVE' });
+  });
+});
+
+describe('3615 Kiosque userspace services (WorldAction hybrid)', () => {
+  it('3611 ANNU looks up VERMEIL at PL. 75012-B with 0 Bureau access-log entries', () => {
+    const g = createGame({ mode: { kind: 'LIVE' } });
+    const baseRisk = g.risk.value;
+    expect(g.dialService('3611 ANNU')).toEqual({
+      ok: true,
+      cost: 0,
+      value: 'SERVICE_ANNU',
+    });
+    const res = g.lookupDirectory('vermeil');
+    expect(res.ok).toBe(true);
+    expect(res.ok && res.value[0]?.place).toBe('PL. 75012-B');
+    expect(g.units.value).toBe(STARTING_UNITS - COSTS.ANNU);
+    expect(g.accessLog.value).toEqual([]);
+    expect(g.risk.value).toBe(baseRisk);
+  });
+
+  it('3615 FLEURS prevents PRIVATE TRUE crime (PC-4417) within ±30 min with 0% added Bureau risk', () => {
+    const g = createGame({ mode: { kind: 'LIVE' }, rng: constantRng(0.999) });
+    const baseRisk = g.risk.value;
+    const res = g.submitWorldAction('FLEURS', '', 'PL. 75015-C', '12/03 19:35');
+    expect(res.ok).toBe(true);
+    expect(g.units.value).toBe(STARTING_UNITS - COSTS.FLEURS);
+    expect(g.accessLog.value).toEqual([]);
+
+    const report = g.resolveIssue();
+    const marchand = report.changes.find((c) => c.caseId === 'PC-4417');
+    expect(marchand?.to).toBe('PREVENTED');
+    expect(marchand?.reason).toEqual({
+      id: 'prose.resolution.reason.witnessed',
+    });
+    expect(report.risk).toBe(baseRisk);
+  });
+
+  it('3615 TAXI relocates a TRUE crime and 3615 STAGE creates an ALIBI for the player dossier', () => {
+    const g = createGame({
+      mode: { kind: 'LIVE' },
+      playerName: 'MOREAU',
+      rng: constantRng(0),
+    });
+    // Issue 1: use TAXI to relocate PC-4417, plus read PC-4418 to trigger player naming in Issue 2
+    expect(g.submitWorldAction('TAXI', '', 'PL. 75015-C', '19:30').ok).toBe(
+      true,
+    );
+    g.readCase('PC-4418');
+    const r1 = g.resolveIssue();
+    expect(r1.changes.find((c) => c.caseId === 'PC-4417')?.to).toBe(
+      'PREVENTED',
+    );
+    expect(r1.changes.find((c) => c.caseId === 'PC-4417')?.reason).toEqual({
+      id: 'prose.resolution.reason.relocated',
+    });
+    expect(r1.playerNamed).toBe(true);
+    const playerCase = r1.newCases[0]!;
+    expect(playerCase.name).toBe('MOREAU');
+
+    // Issue 2: read our own dossier, then establish an ALIBI via 3615 STAGE
+    g.readCase(playerCase.id);
+    expect(
+      g.submitWorldAction('STAGE', 'MOREAU', '', playerCase.datetime).ok,
+    ).toBe(true);
+    const r2 = g.resolveIssue();
+    const selfRes = r2.changes.find((c) => c.caseId === playerCase.id);
+    expect(selfRes?.to).toBe('PREVENTED');
+    expect(selfRes?.reason).toEqual({ id: 'prose.resolution.reason.alibi' });
   });
 });

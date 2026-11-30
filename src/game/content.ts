@@ -1,6 +1,7 @@
 import type {
   AccessLogEntry,
   BriefingStage,
+  DirectoryEntry,
   InboxItem,
   PrecogCase,
 } from './types.js';
@@ -41,6 +42,7 @@ export function seedCases(): PrecogCase[] {
       amendments: [],
       isPlayer: false,
       truth: 'TRUE',
+      setting: 'PRIVATE',
       majorityReport: [
         { id: 'content.4417.report.1' },
         { id: 'content.4417.report.2' },
@@ -78,6 +80,7 @@ export function seedCases(): PrecogCase[] {
       ],
       isPlayer: false,
       truth: 'FALSE',
+      setting: 'PRIVATE',
       majorityReport: [
         { id: 'content.4418.report.1' },
         { id: 'content.4418.report.2' },
@@ -112,6 +115,7 @@ export function seedCases(): PrecogCase[] {
       amendments: [{ id: 'content.4419.amendment.2' }],
       isPlayer: false,
       truth: 'SELF_CAUSED',
+      setting: 'PUBLIC',
       majorityReport: [
         { id: 'content.4419.report.1' },
         { id: 'content.4419.report.2' },
@@ -164,6 +168,7 @@ export function buildPlayerCase(args: {
     amendments: [{ id: 'content.player.amendment.1' }],
     isPlayer: true,
     truth: 'SELF_CAUSED',
+    setting: 'PRIVATE',
     majorityReport: [{ id: 'content.player.report', values: { reads } }],
     precogReadings: [
       {
@@ -342,6 +347,42 @@ export function briefingSeedLog(
       actor: 'LAMBERT',
       timestamp: stamp,
       text: { id: 'log.consulte', values: { actor: 'LAMBERT' } },
+    },
+  ];
+}
+
+/**
+ * Seeded `3611 ANNU` electronic directory records.
+ *
+ * Looking up `VERMEIL, SOLANGE` reveals her real workplace (`PL. 75012-B`),
+ * contradicting `PC-4418`'s amended `PL. 92044-A` with 0% Bureau exposure.
+ */
+export function seedDirectory(): DirectoryEntry[] {
+  return [
+    {
+      name: 'MARCHAND, CLAUDE',
+      place: 'PL. 75015-C',
+      occupation: { id: 'content.annu.marchand' },
+    },
+    {
+      name: 'VERMEIL, SOLANGE',
+      place: 'PL. 75012-B',
+      occupation: { id: 'content.annu.vermeil' },
+    },
+    {
+      name: 'TOUSSAINT, HENRI',
+      place: 'PL. 75011-B',
+      occupation: { id: 'content.annu.toussaint' },
+    },
+    {
+      name: 'BERNARD, LUC',
+      place: 'PL. 75005-A',
+      occupation: { id: 'content.annu.bernard' },
+    },
+    {
+      name: 'LAMBERT, PAUL',
+      place: 'PL. 75011-A',
+      occupation: { id: 'content.annu.lambert' },
     },
   ];
 }

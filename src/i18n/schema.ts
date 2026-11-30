@@ -38,7 +38,7 @@
  * placeholder can hold, so that a check driven by this file fails before a
  * subscriber with a long name does.
  */
-import { GEOMETRY, SCREEN, widthsOf, type Geometry } from '../ui/layout';
+import { GEOMETRY, type Geometry, SCREEN, widthsOf } from '../ui/layout';
 
 import type { MessageId, TranslationValues } from './index';
 
@@ -321,6 +321,11 @@ export function createCatalogSchema(
     'header.title.mailbox': HEADER_TITLE,
     'header.title.inboxItem': HEADER_TITLE,
     'header.title.sweepstakes': HEADER_TITLE,
+    'header.title.kiosque': HEADER_TITLE,
+    'header.title.serviceAnnu': HEADER_TITLE,
+    'header.title.serviceTaxi': HEADER_TITLE,
+    'header.title.serviceFleurs': HEADER_TITLE,
+    'header.title.serviceStage': HEADER_TITLE,
     'header.title.unknownCase': HEADER_TITLE,
     'header.title.messageForm': HEADER_TITLE,
     'header.title.correctionForm': HEADER_TITLE,
@@ -374,7 +379,13 @@ export function createCatalogSchema(
     'menu.item.index.close': MENU_ITEM,
     'menu.item.index.guide': MENU_ITEM_PRICED,
     'menu.item.index.guideFree': MENU_ITEM,
+    'menu.item.index.kiosque': MENU_ITEM,
     'menu.item.index.skipTutorial': MENU_ITEM,
+    'menu.item.kiosque.annu': MENU_ITEM_PRICED,
+    'menu.item.kiosque.taxi': MENU_ITEM_PRICED,
+    'menu.item.kiosque.fleurs': MENU_ITEM_PRICED,
+    'menu.item.kiosque.stage': MENU_ITEM_PRICED,
+    'menu.item.kiosque.precog': MENU_ITEM,
     /** The mailbox offers the same action from its own menu. Its own id: the
      * two menus are two slots, and a language that wants the mailbox to say
      * «Reply» should not have to say it on the index as well. */
@@ -608,6 +619,18 @@ export function createCatalogSchema(
     'form.label.intervention.name': TEXT_ROW,
     'form.label.intervention.place': TEXT_ROW,
     'form.label.sweepstakes.name': TEXT_ROW,
+    'form.label.kiosque.code': TEXT_ROW,
+    'form.label.annu.query': TEXT_ROW,
+    'form.label.service.place': TEXT_ROW,
+    'form.label.service.placeOrName': TEXT_ROW,
+    'form.label.service.name': TEXT_ROW,
+    'form.label.service.when': TEXT_ROW,
+    'row.kiosque.known': TEXT_ROW,
+    'row.annu.empty': TEXT_ROW,
+    'prose.kiosque.notice': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 3 },
+    'prose.service.taxi': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.service.fleurs': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.service.stage': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'row.inbox.tasks': {
       mode: 'verbatim',
       maxCols: WIDTH.TEXT,
@@ -686,6 +709,9 @@ export function createCatalogSchema(
      * third row would land on the next dossier's status line. */
     'prose.resolution.reason.closed': REASON,
     'prose.resolution.reason.prevented': REASON,
+    'prose.resolution.reason.witnessed': REASON,
+    'prose.resolution.reason.relocated': REASON,
+    'prose.resolution.reason.alibi': REASON,
     'prose.resolution.reason.wrongIntervention': REASON,
     'prose.resolution.reason.correctionRejected': REASON,
     'prose.resolution.reason.annulledOccurred': REASON,
@@ -768,6 +794,7 @@ export function createCatalogSchema(
     'footer.hint.mailboxInbox': HINT,
     'footer.hint.inboxItem': HINT,
     'footer.hint.inboxItemSingle': HINT,
+    'footer.hint.kiosque': HINT,
     'footer.hint.formSend': HINT,
     'footer.hint.formConfirm': HINT,
     'footer.hint.formTransmit': HINT,
@@ -809,6 +836,10 @@ export function createCatalogSchema(
     'status.done.guide': SERVICE_MESSAGE,
     'status.done.junkCleared': SERVICE_MESSAGE,
     'status.done.sweepstakes': SERVICE_MESSAGE,
+    'status.done.annu': SERVICE_MESSAGE,
+    'status.done.taxi': SERVICE_MESSAGE,
+    'status.done.fleurs': SERVICE_MESSAGE,
+    'status.done.stage': SERVICE_MESSAGE,
     'status.refusal.units': SERVICE_MESSAGE,
     'status.refusal.unknownRef': SERVICE_MESSAGE,
     'status.refusal.caseClosed': SERVICE_MESSAGE,
@@ -861,6 +892,11 @@ export function createCatalogSchema(
     'aria.zone.subjectName': OFF_GRID,
     'aria.zone.placeCode': OFF_GRID,
     'aria.zone.sweepstakesName': OFF_GRID,
+    'aria.zone.kiosqueCode': OFF_GRID,
+    'aria.zone.annuQuery': OFF_GRID,
+    'aria.zone.serviceTarget': OFF_GRID,
+    'aria.zone.serviceWhen': OFF_GRID,
+    'aria.menu.kiosque': OFF_GRID,
 
     // --- the fiction of issue 1 -----------------------------------------------
 
@@ -911,7 +947,11 @@ export function createCatalogSchema(
     'prose.tutorial.stage2': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.tutorial.stage3': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.tutorial.passed': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
-    'prose.tutorial.handoff': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'prose.tutorial.handoff': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 2,
+    },
     'prose.tutorial.retry': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
 
     'content.junk1.sender': TEXT_ROW,
@@ -921,6 +961,12 @@ export function createCatalogSchema(
     'content.junk2.sender': TEXT_ROW,
     'content.junk2.subject': MENU_ITEM,
     'content.junk2.page.1': READING,
+
+    'content.annu.marchand': TEXT_ROW,
+    'content.annu.vermeil': TEXT_ROW,
+    'content.annu.toussaint': TEXT_ROW,
+    'content.annu.bernard': TEXT_ROW,
+    'content.annu.lambert': TEXT_ROW,
 
     'content.4410.offence': OFFENCE,
     'content.4410.report.1': REPORT,

@@ -38,6 +38,11 @@
 pre-commit:
   parallel: false
   jobs:
+    - name: biome
+      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,css}"
+      run: pnpm exec biome check --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      fail_text: "Biome found lint or formatting issues. Run `pnpm run format` to fix."
+
     - name: icu-catalogs
       glob: &catalog-inputs
         - "src/i18n/*.json"

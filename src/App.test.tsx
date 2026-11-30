@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROWS } from 'videotex-ui';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App, baudFromLocation } from './App';
-import { constantRng, createGame, steppingClock, type Game } from './game';
+import { constantRng, createGame, type Game, steppingClock } from './game';
 import { DEFAULT_LOCALE, locale } from './i18n';
 import { SKIP_REVEAL_KEY } from './ui/display';
 import { Field } from './ui/Field';
@@ -18,7 +18,10 @@ afterEach(cleanup);
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
 
-const KEY_EVENT: Record<string, { key: string; code: string; shiftKey?: boolean }> = {
+const KEY_EVENT: Record<
+  string,
+  { key: string; code: string; shiftKey?: boolean }
+> = {
   index: { key: 'Home', code: 'Home' },
   guide: { key: 'g', code: 'KeyG' },
   next: { key: 'PageDown', code: 'PageDown' },
@@ -577,7 +580,7 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     t.key('next');
     expect(t.text()).toContain('2/2');
     t.key('cancel'); // clears JUNK-1
-    t.choose(/astro|avenir/i);
+    t.choose(/3615 fleurs/i);
     t.key('cancel'); // clears JUNK-2
     t.choose(/grand tirage/i);
     t.type('Votre nom', 'MOREAU');
@@ -639,7 +642,32 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     const t = mount({ mode: { kind: 'INBOX_CHECK' } });
     t.choose(/passer la prise de poste/i);
     expect(t.game.mode.value).toEqual({ kind: 'LIVE' });
-    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(screen.getAllByRole('button')).toHaveLength(7);
     expect(t.text()).toContain('N.1');
+  });
+
+  it('logs out to 3615 Kiosque, checks 3611 ANNU, and orders 3615 FLEURS off-log', () => {
+    const t = mount({ mode: { kind: 'LIVE' } });
+    t.choose(/3615 kiosque/i);
+    expect(t.text()).toContain('3615 KIOSQUE');
+
+    // Lookup VERMEIL in 3611 ANNU
+    t.choose(/3611 annu/i);
+    t.type('Recherche annuaire', 'VERMEIL');
+    t.key('send');
+    expect(t.text()).toContain('PL. 75012-B');
+    t.key('cancel');
+
+    // Order 3615 FLEURS to PC-4417's place & time
+    t.choose(/3615 fleurs/i);
+    t.type('Destinataire ou lieu', 'PL. 75015-C');
+    t.type('Date et heure', '12/03 19:35');
+    t.key('send');
+
+    // Return to 3615 PRECOG and close Issue 1: PC-4417 prevented with 0 log entries
+    t.key('index');
+    expect(t.game.accessLog.value).toEqual([]);
+    t.choose(/clore/i);
+    expect(t.text()).toContain('TEMOIN SUR PLACE');
   });
 });

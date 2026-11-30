@@ -29,30 +29,32 @@
 import { COLS, LAST_ROW, type Page } from 'videotex-ui';
 
 import {
-  ALL_CAPABILITIES,
-  COSTS,
   type AccessLogEntry,
+  ALL_CAPABILITIES,
   type Capabilities,
   type CaseViewBlock,
   type CaseViewPage,
+  COSTS,
+  type DirectoryEntry,
   type Game,
   type InboxItem,
   type Message,
+  type PageId,
   type PageRef,
   type PrecogCase,
   type ResolutionReport,
   type ServiceMode,
 } from '../game';
+import { locale, type TextRef, t, text } from '../i18n';
 import {
-  FoldingPageBuilder,
   column,
+  FoldingPageBuilder,
   fold,
   minutes,
   prose,
   statusLabel,
   verbatim,
 } from './format';
-import { locale, t, text, type TextRef } from '../i18n';
 import {
   BULLETIN,
   COL,
@@ -145,6 +147,7 @@ export type SommaireAction =
   | 'MESSAGE'
   | 'CLOSE'
   | 'GUIDE'
+  | 'KIOSQUE'
   | 'SKIP';
 
 export interface SommaireEntry {
@@ -161,7 +164,10 @@ export function sommaireEntries(
 ): SommaireEntry[] {
   const entries: { action: SommaireAction; ref: TextRef }[] = [];
   if (caps.bulletin) {
-    entries.push({ action: 'BULLETIN', ref: { id: 'menu.item.index.bulletin' } });
+    entries.push({
+      action: 'BULLETIN',
+      ref: { id: 'menu.item.index.bulletin' },
+    });
   }
   if (caps.log) {
     entries.push({ action: 'LOG', ref: { id: 'menu.item.index.journal' } });
@@ -186,6 +192,12 @@ export function sommaireEntries(
         : { id: 'menu.item.index.guide', values: { cost: COSTS.GUIDE } },
     });
   }
+  if (caps.kiosque) {
+    entries.push({
+      action: 'KIOSQUE',
+      ref: { id: 'menu.item.index.kiosque' },
+    });
+  }
   if (mode.kind !== 'LIVE') {
     entries.push({
       action: 'SKIP',
@@ -193,6 +205,35 @@ export function sommaireEntries(
     });
   }
   return entries.map(({ action, ref }) => ({ action, label: menuLabel(ref) }));
+}
+
+export interface KiosqueEntry {
+  target: PageId;
+  label: string;
+}
+
+/** Known Teletel services listed on the 3615 Kiosque screen. */
+export function kiosqueEntries(): KiosqueEntry[] {
+  const list: { target: PageId; ref: TextRef }[] = [
+    {
+      target: 'SERVICE_ANNU',
+      ref: { id: 'menu.item.kiosque.annu', values: { cost: COSTS.ANNU } },
+    },
+    {
+      target: 'SERVICE_TAXI',
+      ref: { id: 'menu.item.kiosque.taxi', values: { cost: COSTS.TAXI } },
+    },
+    {
+      target: 'SERVICE_FLEURS',
+      ref: { id: 'menu.item.kiosque.fleurs', values: { cost: COSTS.FLEURS } },
+    },
+    {
+      target: 'SERVICE_STAGE',
+      ref: { id: 'menu.item.kiosque.stage', values: { cost: COSTS.STAGE } },
+    },
+    { target: 'SOMMAIRE', ref: { id: 'menu.item.kiosque.precog' } },
+  ];
+  return list.map(({ target, ref }) => ({ target, label: menuLabel(ref) }));
 }
 
 /** The index menu labels. Indices match {@link sommaireEntries}. */
@@ -296,6 +337,8 @@ export interface ScreenModel {
   modeNotice: TextRef | null;
   inboxItems: InboxItem[];
   sweepstakesEntered: boolean;
+  lastDirectoryQuery: string | null;
+  lastDirectoryResults: DirectoryEntry[];
 }
 
 /** Snapshot the game signals. Called inside a computed, so it stays reactive. */
@@ -317,6 +360,8 @@ export function screenModel(game: Game): ScreenModel {
     modeNotice: game.modeNotice.value,
     inboxItems: game.inboxItems.value,
     sweepstakesEntered: game.sweepstakesEntered.value,
+    lastDirectoryQuery: game.lastDirectoryQuery.value,
+    lastDirectoryResults: game.lastDirectoryResults.value,
   };
 }
 
@@ -793,14 +838,12 @@ function inboxItemPage(m: ScreenModel, b: FoldingPageBuilder): Page {
     t('header.title.inboxItem'),
     `${index + 1}/${Math.max(1, item.pages.length)}`,
   );
-  b.moveTo(3, COL.TEXT).print(
-    verbatim(text(item.sender), loc, WIDTH.TEXT),
-    { fg: 'yellow' },
-  );
-  b.moveTo(4, COL.TEXT).print(
-    verbatim(text(item.subject), loc, WIDTH.TEXT),
-    { fg: 'cyan' },
-  );
+  b.moveTo(3, COL.TEXT).print(verbatim(text(item.sender), loc, WIDTH.TEXT), {
+    fg: 'yellow',
+  });
+  b.moveTo(4, COL.TEXT).print(verbatim(text(item.subject), loc, WIDTH.TEXT), {
+    fg: 'cyan',
+  });
   const body = item.pages[index];
   if (body) {
     lines(b, 6, 0, prose(text(body), loc, COLS), undefined, 19);
@@ -831,6 +874,118 @@ function sweepstakesPage(m: ScreenModel, b: FoldingPageBuilder): Page {
     12,
   );
   hint(b, { id: 'footer.hint.formConfirm' }, 'yellow');
+  return b.build();
+}
+
+function kiosquePage(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
+  header(b, t('header.title.kiosque'), b.fold(minutes(m.units)));
+  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print(
+    verbatim(t('form.label.kiosque.code'), loc, WIDTH.TEXT),
+  );
+  keyboardHint(b, ROW.CORRECTION_FIELD);
+  b.moveTo(7, COL.TEXT).print(
+    verbatim(t('row.kiosque.known'), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+  );
+  // Rows 9..13 carry the Kiosque Menu component.
+  lines(
+    b,
+    16,
+    COL.TEXT,
+    prose(t('prose.kiosque.notice'), loc, WIDTH.TEXT),
+    { fg: 'green' },
+    19,
+  );
+  hint(b, { id: 'footer.hint.kiosque' });
+  return b.build();
+}
+
+function serviceAnnuPage(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
+  header(b, t('header.title.serviceAnnu'), b.fold(minutes(m.units)));
+  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print(
+    verbatim(t('form.label.annu.query'), loc, WIDTH.TEXT),
+  );
+  keyboardHint(b, ROW.CORRECTION_FIELD);
+  cost(b, 7, COSTS.ANNU);
+  if (m.lastDirectoryQuery !== null) {
+    if (m.lastDirectoryResults.length === 0) {
+      b.moveTo(9, COL.TEXT).print(
+        verbatim(t('row.annu.empty'), loc, WIDTH.TEXT),
+        { fg: 'yellow' },
+      );
+    } else {
+      m.lastDirectoryResults.slice(0, 3).forEach((entry, i) => {
+        const row = 9 + i * 4;
+        b.moveTo(row, COL.TEXT).print(verbatim(entry.name, loc, WIDTH.TEXT), {
+          fg: 'yellow',
+        });
+        b.moveTo(row + 1, COL.TEXT).print(
+          verbatim(entry.place, loc, WIDTH.TEXT),
+          { fg: 'cyan' },
+        );
+        b.moveTo(row + 2, COL.TEXT).print(
+          verbatim(text(entry.occupation), loc, WIDTH.TEXT),
+        );
+      });
+    }
+  }
+  hint(b, { id: 'footer.hint.formSend' });
+  return b.build();
+}
+
+function worldServicePage(
+  service: 'TAXI' | 'FLEURS' | 'STAGE',
+  m: ScreenModel,
+  b: FoldingPageBuilder,
+): Page {
+  const loc = b.locale;
+  const titleId =
+    service === 'TAXI'
+      ? 'header.title.serviceTaxi'
+      : service === 'FLEURS'
+        ? 'header.title.serviceFleurs'
+        : 'header.title.serviceStage';
+  const targetLabelId =
+    service === 'TAXI'
+      ? 'form.label.service.placeOrName'
+      : service === 'FLEURS'
+        ? 'form.label.service.place'
+        : 'form.label.service.name';
+  const explainId =
+    service === 'TAXI'
+      ? 'prose.service.taxi'
+      : service === 'FLEURS'
+        ? 'prose.service.fleurs'
+        : 'prose.service.stage';
+
+  header(b, t(titleId), b.fold(minutes(m.units)));
+  b.moveTo(ROW.INTERVENTION_NAME - 1, COL.TEXT).print(
+    verbatim(t(targetLabelId), loc, WIDTH.TEXT),
+  );
+  b.moveTo(ROW.INTERVENTION_CODE - 1, COL.TEXT).print(
+    verbatim(t('form.label.service.when'), loc, WIDTH.TEXT),
+  );
+  keyboardHint(b, ROW.INTERVENTION_CODE);
+  lines(
+    b,
+    10,
+    COL.TEXT,
+    prose(t(explainId), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+    13,
+  );
+  cost(b, 15, COSTS[service]);
+  lines(
+    b,
+    17,
+    COL.TEXT,
+    prose(t('prose.kiosque.notice'), loc, WIDTH.TEXT),
+    { fg: 'green' },
+    20,
+  );
+  hint(b, { id: 'footer.hint.formConfirm' });
   return b.build();
 }
 
@@ -1046,21 +1201,13 @@ function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
       { fg: 'green' },
     );
   } else if (r.briefing?.outcome === 'PASSED') {
-    lines(
-      b,
-      21,
-      COL.TEXT,
-      prose(t('prose.tutorial.passed'), loc, WIDTH.TEXT),
-      { fg: 'green' },
-    );
+    lines(b, 21, COL.TEXT, prose(t('prose.tutorial.passed'), loc, WIDTH.TEXT), {
+      fg: 'green',
+    });
   } else if (r.briefing?.outcome === 'RETRY') {
-    lines(
-      b,
-      21,
-      COL.TEXT,
-      prose(t('prose.tutorial.retry'), loc, WIDTH.TEXT),
-      { fg: 'yellow' },
-    );
+    lines(b, 21, COL.TEXT, prose(t('prose.tutorial.retry'), loc, WIDTH.TEXT), {
+      fg: 'yellow',
+    });
   } else {
     lines(
       b,
@@ -1195,6 +1342,16 @@ export function buildPage(model: ScreenModel): Page {
       return inboxItemPage(model, b);
     case 'SWEEPSTAKES':
       return sweepstakesPage(model, b);
+    case 'KIOSQUE':
+      return kiosquePage(model, b);
+    case 'SERVICE_ANNU':
+      return serviceAnnuPage(model, b);
+    case 'SERVICE_TAXI':
+      return worldServicePage('TAXI', model, b);
+    case 'SERVICE_FLEURS':
+      return worldServicePage('FLEURS', model, b);
+    case 'SERVICE_STAGE':
+      return worldServicePage('STAGE', model, b);
     case 'MESSAGE':
       return messageForm(model, b);
     case 'CORRECTION':

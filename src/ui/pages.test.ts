@@ -1,13 +1,13 @@
+import { COLS, pageToPlainText, pageToText, ROWS } from 'videotex-ui';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { COLS, ROWS, pageToPlainText, pageToText } from 'videotex-ui';
 
 import {
   COSTS,
   constantRng,
   createGame,
-  steppingClock,
   type Game,
   type PageId,
+  steppingClock,
 } from '../game';
 import { DEFAULT_LOCALE, locale } from '../i18n';
 import { ROW } from './layout';
@@ -41,6 +41,11 @@ describe('page geometry', () => {
     'CASE',
     'LOG',
     'MAILBOX',
+    'KIOSQUE',
+    'SERVICE_ANNU',
+    'SERVICE_TAXI',
+    'SERVICE_FLEURS',
+    'SERVICE_STAGE',
     'MESSAGE',
     'CORRECTION',
     'ANNULATION',
@@ -357,9 +362,7 @@ describe('onboarding modes (40x25 geometry in fr and en)', () => {
       g.resolveIssue();
       const handoffText = assert40x25(`${loc}:stage3:handoff`);
       expect(handoffText).toContain(
-        loc === 'fr'
-          ? 'LE POSTE EST A VOUS'
-          : 'THE DESK IS YOURS',
+        loc === 'fr' ? 'LE POSTE EST A VOUS' : 'THE DESK IS YOURS',
       );
     });
   }

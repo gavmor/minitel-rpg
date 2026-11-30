@@ -29,11 +29,11 @@
  * that order — measuring first would count `Œ` as one column and `É` as one
  * too, and the clamp would be out by however much the fold adds.
  */
-import { SCREEN, SERVICE } from './layout';
 
 import type { RefusalReason } from '../game';
-import { text, type TextRef } from '../i18n';
+import { type TextRef, text } from '../i18n';
 import { fit, fold, minutes } from './format';
+import { SCREEN, SERVICE } from './layout';
 
 /** The service's own name, shown on row 0 whenever there is no message. */
 export const SERVICE_NAME: TextRef = { id: 'status.service' };
@@ -62,7 +62,11 @@ export const DONE: Readonly<
     | 'INTERVENTION'
     | 'GUIDE'
     | 'JUNK_CLEARED'
-    | 'SWEEPSTAKES',
+    | 'SWEEPSTAKES'
+    | 'ANNU'
+    | 'TAXI'
+    | 'FLEURS'
+    | 'STAGE',
     TextRef
   >
 > = {
@@ -73,6 +77,10 @@ export const DONE: Readonly<
   GUIDE: { id: 'status.done.guide' },
   JUNK_CLEARED: { id: 'status.done.junkCleared' },
   SWEEPSTAKES: { id: 'status.done.sweepstakes' },
+  ANNU: { id: 'status.done.annu' },
+  TAXI: { id: 'status.done.taxi' },
+  FLEURS: { id: 'status.done.fleurs' },
+  STAGE: { id: 'status.done.stage' },
 };
 
 /**

@@ -12,7 +12,7 @@
  *
  * Created per App instance so tests can mount an isolated game.
  */
-import { signal, type Signal } from '@preact/signals';
+import { type Signal, signal } from '@preact/signals';
 
 import type { TextRef } from '../i18n';
 
@@ -25,6 +25,10 @@ export interface UiState {
   interventionName: Signal<string>;
   interventionCode: Signal<string>;
   sweepstakesName: Signal<string>;
+  kiosqueCode: Signal<string>;
+  annuQuery: Signal<string>;
+  serviceTarget: Signal<string>;
+  serviceWhen: Signal<string>;
   /** Clear every form zone; called when a form is sent or abandoned. */
   resetForms(): void;
 }
@@ -38,6 +42,10 @@ export function createUiState(): UiState {
     interventionName: signal(''),
     interventionCode: signal(''),
     sweepstakesName: signal(''),
+    kiosqueCode: signal(''),
+    annuQuery: signal(''),
+    serviceTarget: signal(''),
+    serviceWhen: signal(''),
     resetForms() {
       state.messageTo.value = '';
       state.messageBody.value = '';
@@ -45,6 +53,10 @@ export function createUiState(): UiState {
       state.interventionName.value = '';
       state.interventionCode.value = '';
       state.sweepstakesName.value = '';
+      state.kiosqueCode.value = '';
+      state.annuQuery.value = '';
+      state.serviceTarget.value = '';
+      state.serviceWhen.value = '';
     },
   };
   return state;

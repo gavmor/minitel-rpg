@@ -41,6 +41,34 @@ export interface PrecogReading {
   dissenting: boolean;
 }
 
+/** Whether a predicted crime requires isolation (disrupted by a witness) or happens in public. */
+export type CaseSetting = 'PRIVATE' | 'PUBLIC';
+
+/** Userspace Teletel services reachable from the 3615 Kiosque (outside 3615 PRECOG). */
+export type UserspaceService = 'ANNU' | 'TAXI' | 'FLEURS' | 'STAGE';
+
+/** Systemic real-world effect produced by a userspace service. */
+export type WorldEffect = 'LOOKUP' | 'WITNESS' | 'RELOCATE' | 'ALIBI';
+
+/** One subscriber record returned by 3611 ANNU (electronic phone directory). */
+export interface DirectoryEntry {
+  name: string;
+  place: string;
+  occupation: TextRef;
+}
+
+/** One off-log real-world action booked through a userspace service. */
+export interface WorldAction {
+  seq: number;
+  issue: number;
+  service: UserspaceService;
+  effect: WorldEffect;
+  targetName: string;
+  place: string;
+  datetime: string;
+  timestamp: string;
+}
+
 export interface PrecogCase {
   /** Bulletin identifier, e.g. "PC-4417". */
   id: string;
@@ -71,11 +99,17 @@ export interface PrecogCase {
   truth: CaseTruth;
   /** True when the subject is the player. */
   isPlayer: boolean;
+  /** Optional environmental trait grounded in the readings (PRIVATE crimes are disrupted by a WITNESS). */
+  setting?: CaseSetting;
 }
 
 /** Kinds of entry that appear in the public access log. */
 export type LogKind =
-  'CONSULTE' | 'CORRECTION' | 'ANNULATION' | 'INTERVENTION' | 'MESSAGE';
+  | 'CONSULTE'
+  | 'CORRECTION'
+  | 'ANNULATION'
+  | 'INTERVENTION'
+  | 'MESSAGE';
 
 export interface AccessLogEntry {
   /** Monotonic sequence number, oldest first. */
@@ -139,6 +173,11 @@ export type PageId =
   | 'MAILBOX'
   | 'INBOX_ITEM'
   | 'SWEEPSTAKES'
+  | 'KIOSQUE'
+  | 'SERVICE_ANNU'
+  | 'SERVICE_TAXI'
+  | 'SERVICE_FLEURS'
+  | 'SERVICE_STAGE'
   | 'MESSAGE'
   | 'CORRECTION'
   | 'ANNULATION'
@@ -169,7 +208,11 @@ export type MinitelKey =
 
 /** Why an action was refused. */
 export type RefusalReason =
-  'UNITS' | 'NO_SUCH_CASE' | 'CASE_CLOSED' | 'EMPTY' | 'ALREADY_ANNULLED';
+  | 'UNITS'
+  | 'NO_SUCH_CASE'
+  | 'CASE_CLOSED'
+  | 'EMPTY'
+  | 'ALREADY_ANNULLED';
 
 export type ActionResult<T = undefined> =
   | { ok: true; cost: number; value: T }
@@ -212,6 +255,7 @@ export interface Capabilities {
   bulletin: boolean;
   log: boolean;
   mailbox: boolean;
+  kiosque: boolean;
   guide: boolean;
   guideFree: boolean;
   intervention: boolean;

@@ -1,24 +1,29 @@
-import { batch, computed, signal } from '@preact/signals-core';
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
-
-import { formatStamp, systemClock, type Clock } from './clock.js';
+import { batch, computed, signal } from '@preact/signals-core';
+import type { MessageId, TextRef } from '../i18n/ids';
+import { type Clock, formatStamp, systemClock } from './clock.js';
 import {
   briefingCases,
   briefingSeedLog,
   buildPlayerCase,
   seedCases,
+  seedDirectory,
   seedJunkMail,
 } from './content.js';
 import {
   capabilitiesForMode,
-  navigate,
   type NavContext,
   type NavOutcome,
+  navigate,
 } from './navigation.js';
 import { countActorEntries, predictionRisk } from './prediction.js';
-import { NO_ACTIVITY, resolveCase, type CaseActivity } from './resolution.js';
+import {
+  type CaseActivity,
+  matchesTimeWindow,
+  NO_ACTIVITY,
+  resolveCase,
+} from './resolution.js';
 import { mulberry32, type Rng } from './rng.js';
-import type { MessageId, TextRef } from '../i18n/ids';
 import type {
   AccessLogEntry,
   ActionResult,
@@ -27,16 +32,20 @@ import type {
   Capabilities,
   CaseResolution,
   Correction,
+  DirectoryEntry,
   InboxItem,
   InterventionRequest,
   LogKind,
   Message,
   MinitelKey,
+  PageId,
   PageRef,
   PrecogCase,
   RefusalReason,
   ResolutionReport,
   ServiceMode,
+  WorldAction,
+  WorldEffect,
 } from './types.js';
 
 /** Minutes online. Units are the only resource the player spends. */
@@ -48,6 +57,11 @@ export const COSTS = {
   INTERVENTION: 3,
   /** The premise charges for GUIDE on purpose: even help costs minutes. */
   GUIDE: 1,
+  /** Userspace Kiosque services: higher minute cost, 0% Bureau log risk. */
+  ANNU: 1,
+  TAXI: 5,
+  FLEURS: 5,
+  STAGE: 4,
 } as const;
 
 /** Allowance granted at the start of each issue. Unspent units carry over. */
@@ -118,6 +132,11 @@ export interface Game {
   corrections: Signal<Correction[]>;
   annulments: Signal<Annulment[]>;
   interventions: Signal<InterventionRequest[]>;
+  /** Off-log real-world actions booked through Kiosque userspace services. */
+  worldActions: Signal<WorldAction[]>;
+  /** Most recent 3611 ANNU directory lookup query and results. */
+  lastDirectoryQuery: Signal<string | null>;
+  lastDirectoryResults: Signal<DirectoryEntry[]>;
   page: Signal<PageRef>;
   history: Signal<PageRef[]>;
   selectedCaseId: Signal<string | null>;
@@ -158,6 +177,14 @@ export interface Game {
   ): ActionResult<InterventionRequest>;
   deleteInboxItem(itemId: string): ActionResult<undefined>;
   enterSweepstakes(name: string): ActionResult<string>;
+  dialService(code: string): ActionResult<PageId>;
+  lookupDirectory(query: string): ActionResult<DirectoryEntry[]>;
+  submitWorldAction(
+    service: 'TAXI' | 'FLEURS' | 'STAGE',
+    targetName: string,
+    place: string,
+    datetime: string,
+  ): ActionResult<WorldAction>;
   openGuide(): ActionResult<undefined>;
   resolveIssue(): ResolutionReport;
   setMode(next: ServiceMode): void;
@@ -205,6 +232,10 @@ export function createGame(options: GameOptions = {}): Game {
   const corrections = signal<Correction[]>([]);
   const annulments = signal<Annulment[]>([]);
   const interventions = signal<InterventionRequest[]>([]);
+  const worldActions = signal<WorldAction[]>([]);
+  const lastDirectoryQuery = signal<string | null>(null);
+  const lastDirectoryResults = signal<DirectoryEntry[]>([]);
+  const directory = seedDirectory();
   const page = signal<PageRef>({ id: 'SOMMAIRE' });
   const history = signal<PageRef[]>([]);
   const selectedCaseId = signal<string | null>(null);
@@ -369,12 +400,38 @@ export function createGame(options: GameOptions = {}): Game {
     const filed = interventions.value.filter(
       (x) => x.issue === forIssue && x.caseId === caseId,
     );
+    const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
+    const casePlace = norm(c.place);
+    const caseName = norm(c.name);
+    const issueActions = worldActions.value.filter((w) => w.issue === forIssue);
+    const witnessed = issueActions.some(
+      (w) =>
+        w.effect === 'WITNESS' &&
+        norm(w.place) === casePlace &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
+    const relocated = issueActions.some(
+      (w) =>
+        w.effect === 'RELOCATE' &&
+        norm(w.place) === casePlace &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
+    const alibi = issueActions.some(
+      (w) =>
+        (w.effect === 'ALIBI' ||
+          (w.service === 'TAXI' && norm(w.targetName) === caseName)) &&
+        norm(w.targetName) === caseName &&
+        matchesTimeWindow(c.datetime, w.datetime),
+    );
     return {
       reads,
       corrected,
       annulled,
       intervention: filed.length > 0,
       validIntervention: filed.some((x) => x.valid),
+      witnessed,
+      relocated,
+      alibi,
     };
   }
 
@@ -445,7 +502,10 @@ export function createGame(options: GameOptions = {}): Game {
                 ...x.amendments,
                 {
                   id: 'content.amendment.correction',
-                  values: { version: x.version + 1, actor: subscriberName.value },
+                  values: {
+                    version: x.version + 1,
+                    actor: subscriberName.value,
+                  },
                 },
               ],
             }
@@ -516,7 +576,11 @@ export function createGame(options: GameOptions = {}): Game {
     if (!getInboxItem(itemId)) return refuse('NO_SUCH_CASE');
     batch(() => {
       inboxItems.value = inboxItems.value.filter((item) => item.id !== itemId);
-      if (mode.value.kind === 'INBOX_CHECK' && inboxItems.value.length === 0 && sweepstakesEntered.value) {
+      if (
+        mode.value.kind === 'INBOX_CHECK' &&
+        inboxItems.value.length === 0 &&
+        sweepstakesEntered.value
+      ) {
         setMode({ kind: 'BRIEFING', stage: 1 });
       } else {
         back();
@@ -540,6 +604,87 @@ export function createGame(options: GameOptions = {}): Game {
     return { ok: true, cost: 0, value: cleaned };
   }
 
+  function dialService(code: string): ActionResult<PageId> {
+    const cleaned = code.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!cleaned) return refuse('EMPTY');
+    const short = cleaned.replace(/^361[15]\s*/, '');
+    const map: Record<string, PageId> = {
+      PRECOG: 'SOMMAIRE',
+      '3615 PRECOG': 'SOMMAIRE',
+      ANNU: 'SERVICE_ANNU',
+      '3611': 'SERVICE_ANNU',
+      TAXI: 'SERVICE_TAXI',
+      FLEURS: 'SERVICE_FLEURS',
+      STAGE: 'SERVICE_STAGE',
+    };
+    const target = map[short] ?? map[cleaned];
+    if (!target) return refuse('NO_SUCH_CASE');
+    pushPage({ id: target });
+    return { ok: true, cost: 0, value: target };
+  }
+
+  function lookupDirectory(query: string): ActionResult<DirectoryEntry[]> {
+    const q = query.trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!q) return refuse('EMPTY');
+    if (units.value < COSTS.ANNU) return refuse('UNITS');
+    const matches = directory.filter(
+      (entry) =>
+        entry.name.toUpperCase().includes(q) ||
+        entry.place.toUpperCase().includes(q),
+    );
+    batch(() => {
+      spend(COSTS.ANNU);
+      lastDirectoryQuery.value = q;
+      lastDirectoryResults.value = matches;
+    });
+    return { ok: true, cost: COSTS.ANNU, value: matches };
+  }
+
+  function submitWorldAction(
+    service: 'TAXI' | 'FLEURS' | 'STAGE',
+    targetName: string,
+    place: string,
+    datetime: string,
+  ): ActionResult<WorldAction> {
+    const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
+    const name = norm(targetName);
+    const placeCode = norm(place);
+    const when = datetime.trim();
+    if (!when) return refuse('EMPTY');
+    if (service === 'FLEURS' && !placeCode) return refuse('EMPTY');
+    if (service === 'STAGE' && !name) return refuse('EMPTY');
+    if (service === 'TAXI' && !placeCode && !name) return refuse('EMPTY');
+
+    const cost = COSTS[service];
+    if (units.value < cost) return refuse('UNITS');
+
+    const effect: WorldEffect =
+      service === 'FLEURS'
+        ? 'WITNESS'
+        : service === 'STAGE'
+          ? 'ALIBI'
+          : placeCode
+            ? 'RELOCATE'
+            : 'ALIBI';
+
+    let action!: WorldAction;
+    batch(() => {
+      spend(cost);
+      action = {
+        seq: nextSeq(),
+        issue: issue.value,
+        service,
+        effect,
+        targetName: name || subscriberName.value,
+        place: placeCode,
+        datetime: when,
+        timestamp: stamp(),
+      };
+      worldActions.value = [...worldActions.value, action];
+    });
+    return { ok: true, cost, value: action };
+  }
+
   function openGuide(): ActionResult<undefined> {
     const cost = capabilities.value.guideFree ? 0 : COSTS.GUIDE;
     if (units.value < cost) return refuse('UNITS');
@@ -559,6 +704,9 @@ export function createGame(options: GameOptions = {}): Game {
       corrections.value = [];
       annulments.value = [];
       interventions.value = [];
+      worldActions.value = [];
+      lastDirectoryQuery.value = null;
+      lastDirectoryResults.value = [];
       lastResolution.value = null;
       selectedCaseId.value = null;
       history.value = [];
@@ -595,7 +743,8 @@ export function createGame(options: GameOptions = {}): Game {
     const activeMode = mode.value;
     if (activeMode.kind === 'BRIEFING') {
       const { stage } = activeMode;
-      const passed = changes.length > 0 && changes.every((r) => r.to === 'PREVENTED');
+      const passed =
+        changes.length > 0 && changes.every((r) => r.to === 'PREVENTED');
 
       if (!passed) {
         const nextIssue = closing + 1;
@@ -835,6 +984,9 @@ export function createGame(options: GameOptions = {}): Game {
     corrections,
     annulments,
     interventions,
+    worldActions,
+    lastDirectoryQuery,
+    lastDirectoryResults,
     page,
     history,
     selectedCaseId,
@@ -858,6 +1010,9 @@ export function createGame(options: GameOptions = {}): Game {
     requestIntervention,
     deleteInboxItem,
     enterSweepstakes,
+    dialService,
+    lookupDirectory,
+    submitWorldAction,
     openGuide,
     resolveIssue,
     setMode,

@@ -5,6 +5,7 @@ Status: 3-layer OS-mode architecture (Layer 0 GUI basics → Layer 1 Vallois's d
 References:
 - `docs/reference/tutorial-level-design.md` (synthesized from *Practical Game Design*, *Fundamentals of Game Design*, *Play to Learn*, *Every Game Is an Island*).
 - `docs/reference/environmental-storytelling.md` & `docs/reference/tutorial-worldbuilding.md`.
+- `docs/design/userspace-services.md` (`3615` Kiosque userspace services unlocked in `LIVE` mode).
 - Philip K. Dick, *The Minority Report* (institutional handoff) & *Ubik* (consumer noise on the same network).
 
 ---
@@ -31,7 +32,7 @@ Instead of a bolted-on `tutorial` subsystem, `3615 PRECOG` runs on a single oper
    - **Clean handoff:** Passing Stage 3 switches the OS cleanly to `LIVE` mode—**no forced `PC-4416` (`DURAND`) yet**. Vallois signs off and leaves the desk to you.
 
 3. **`LIVE` (Layer 2 — Sandbox → Organic Call-to-Adventure):**
-   - **Issue 1 (`PC-4417`, `PC-4418`, `PC-4419`):** Full service, all verbs and mailbox unlocked, `predictionRisk()` active. The player juggles a full multi-file issue on their own, managing their 30-minute budget and deciding what to read or leave unread.
+   - **Issue 1 (`PC-4417`, `PC-4418`, `PC-4419`):** Full service, all verbs and mailbox unlocked, `predictionRisk()` active, and `Déconnexion — 3615 Kiosque` opens up off-log userspace services (`docs/design/userspace-services.md`, foreshadowed by Layer 0's consumer `3615` junk mail). The player juggles a full multi-file issue on their own, managing their 30-minute budget and deciding what to read or leave unread.
    - **Issue 2+:** The player's own name (entered during the Layer 0 sweepstakes!) surfaces organically on a `SELF_CAUSED` Precrime dossier as a real consequence of their live Access Log consultations.
 
 ---
