@@ -319,6 +319,8 @@ export function createCatalogSchema(
     'header.title.bulletin': HEADER_TITLE,
     'header.title.journal': HEADER_TITLE,
     'header.title.mailbox': HEADER_TITLE,
+    'header.title.inboxItem': HEADER_TITLE,
+    'header.title.sweepstakes': HEADER_TITLE,
     'header.title.unknownCase': HEADER_TITLE,
     'header.title.messageForm': HEADER_TITLE,
     'header.title.correctionForm': HEADER_TITLE,
@@ -329,6 +331,10 @@ export function createCatalogSchema(
       sampleValues: { issue: WORST_CASE.issue },
     },
     'header.title.resolutionNone': HEADER_TITLE,
+    'header.title.resolutionTutorial': {
+      ...HEADER_TITLE,
+      sampleValues: { stage: 3 },
+    },
     'header.title.guide': HEADER_TITLE,
 
     /** The tag field of the header, nine columns at the right end of row 1. The
@@ -339,6 +345,12 @@ export function createCatalogSchema(
       sampleValues: { count: WORST_CASE.count },
     },
     'header.tag.error': { mode: 'verbatim', maxCols: WIDTH.HEADER_TAG },
+    'header.tag.inbox': { mode: 'verbatim', maxCols: WIDTH.HEADER_TAG },
+    'header.tag.tutorial': {
+      mode: 'verbatim',
+      maxCols: WIDTH.HEADER_TAG,
+      sampleValues: { stage: 3 },
+    },
 
     // --- a quantity nested into another message ------------------------------
 
@@ -361,10 +373,13 @@ export function createCatalogSchema(
     'menu.item.index.message': MENU_ITEM_PRICED,
     'menu.item.index.close': MENU_ITEM,
     'menu.item.index.guide': MENU_ITEM_PRICED,
+    'menu.item.index.guideFree': MENU_ITEM,
+    'menu.item.index.skipTutorial': MENU_ITEM,
     /** The mailbox offers the same action from its own menu. Its own id: the
      * two menus are two slots, and a language that wants the mailbox to say
      * «Reply» should not have to say it on the index as well. */
     'menu.item.mailbox.message': MENU_ITEM_PRICED,
+    'menu.item.inbox.sweepstakes': MENU_ITEM,
     /** The one item of the case menu, row 21. */
     'menu.item.case.intervention': MENU_ITEM_PRICED,
 
@@ -592,6 +607,19 @@ export function createCatalogSchema(
     'form.label.correction.reason': TEXT_ROW,
     'form.label.intervention.name': TEXT_ROW,
     'form.label.intervention.place': TEXT_ROW,
+    'form.label.sweepstakes.name': TEXT_ROW,
+    'row.inbox.tasks': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { count: 9 },
+    },
+    'row.inbox.sweepstakesDone': TEXT_ROW,
+    'row.inbox.sweepstakesTodo': TEXT_ROW,
+    'prose.sweepstakes.explain': {
+      mode: 'wrap',
+      maxCols: WIDTH.TEXT,
+      maxLines: 4,
+    },
 
     /** Row 8; row 9 is free before the price on row 10. */
     'prose.message.explain': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
@@ -704,7 +732,14 @@ export function createCatalogSchema(
     // --- the hint row, row 24 -------------------------------------------------
 
     'footer.hint.index': HINT,
+    'footer.hint.indexInbox': HINT,
+    'footer.hint.indexTutorial': HINT,
     'footer.hint.bulletin': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { amount: WORST_CASE.cost },
+    },
+    'footer.hint.bulletinTutorial': {
       mode: 'verbatim',
       maxCols: WIDTH.TEXT,
       sampleValues: { amount: WORST_CASE.cost },
@@ -718,15 +753,26 @@ export function createCatalogSchema(
         annul: WORST_CASE.costUnits,
       },
     },
+    'footer.hint.caseStage1': HINT,
+    'footer.hint.caseStage2': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { correction: WORST_CASE.costUnits },
+    },
     'footer.hint.caseClosed': HINT,
     'footer.hint.caseEmpty': HINT,
     'footer.hint.unknownCase': HINT,
     'footer.hint.journal': HINT,
+    'footer.hint.journalTutorial': HINT,
     'footer.hint.mailbox': HINT,
+    'footer.hint.mailboxInbox': HINT,
+    'footer.hint.inboxItem': HINT,
+    'footer.hint.inboxItemSingle': HINT,
     'footer.hint.formSend': HINT,
     'footer.hint.formConfirm': HINT,
     'footer.hint.formTransmit': HINT,
     'footer.hint.resolution': HINT,
+    'footer.hint.resolutionTutorial': HINT,
     'footer.hint.resolutionNone': HINT,
     'footer.hint.guide': HINT,
 
@@ -761,6 +807,8 @@ export function createCatalogSchema(
     'status.done.annulation': SERVICE_MESSAGE,
     'status.done.intervention': SERVICE_MESSAGE,
     'status.done.guide': SERVICE_MESSAGE,
+    'status.done.junkCleared': SERVICE_MESSAGE,
+    'status.done.sweepstakes': SERVICE_MESSAGE,
     'status.refusal.units': SERVICE_MESSAGE,
     'status.refusal.unknownRef': SERVICE_MESSAGE,
     'status.refusal.caseClosed': SERVICE_MESSAGE,
@@ -812,6 +860,7 @@ export function createCatalogSchema(
     'aria.zone.correctionReason': OFF_GRID,
     'aria.zone.subjectName': OFF_GRID,
     'aria.zone.placeCode': OFF_GRID,
+    'aria.zone.sweepstakesName': OFF_GRID,
 
     // --- the fiction of issue 1 -----------------------------------------------
 
@@ -855,6 +904,45 @@ export function createCatalogSchema(
     'content.4418.amendment.3': AMENDMENT,
     'content.4419.amendment.2': AMENDMENT,
     'content.player.amendment.1': AMENDMENT,
+    // --- onboarding directives & dossiers (PC-4410..4412) ---------------------
+
+    'prose.mode.inboxCheck': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.tutorial.stage1': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.tutorial.stage2': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.tutorial.stage3': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
+    'prose.tutorial.passed': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'prose.tutorial.handoff': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+    'prose.tutorial.retry': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 2 },
+
+    'content.junk1.sender': TEXT_ROW,
+    'content.junk1.subject': MENU_ITEM,
+    'content.junk1.page.1': READING,
+    'content.junk1.page.2': READING,
+    'content.junk2.sender': TEXT_ROW,
+    'content.junk2.subject': MENU_ITEM,
+    'content.junk2.page.1': READING,
+
+    'content.4410.offence': OFFENCE,
+    'content.4410.report.1': REPORT,
+    'content.4410.reading.donna': READING,
+    'content.4410.reading.mike': READING,
+    'content.4410.reading.jerry': READING,
+
+    'content.4411.offence': OFFENCE,
+    'content.4411.report.1': REPORT,
+    'content.4411.reading.donna': READING,
+    'content.4411.reading.mike': READING,
+    'content.4411.reading.jerry': READING,
+    'content.4411.amendment.2': AMENDMENT,
+    'content.4411.amendment.3': AMENDMENT,
+
+    'content.4412.offence': OFFENCE,
+    'content.4412.report.1': REPORT,
+    'content.4412.reading.donna': READING,
+    'content.4412.reading.mike': READING,
+    'content.4412.reading.jerry': READING,
+    'content.4412.amendment.2': AMENDMENT,
+
     /** The amendment a published correction adds to the page it contests. */
     'content.amendment.correction': {
       ...AMENDMENT,

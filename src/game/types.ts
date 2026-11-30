@@ -137,6 +137,8 @@ export type PageId =
   | 'CASE'
   | 'LOG'
   | 'MAILBOX'
+  | 'INBOX_ITEM'
+  | 'SWEEPSTAKES'
   | 'MESSAGE'
   | 'CORRECTION'
   | 'ANNULATION'
@@ -148,7 +150,9 @@ export interface PageRef {
   id: PageId;
   /** Case the page is about, when the page needs one. */
   caseId?: string;
-  /** Index within a paged case view (majority report then precog readings). */
+  /** Inbox junk-mail item id when reading an INBOX_ITEM page. */
+  inboxItemId?: string;
+  /** Index within a paged view (case view or multi-page inbox item). */
   index?: number;
 }
 
@@ -182,6 +186,40 @@ export interface CaseResolution {
   reason: TextRef;
 }
 
+/** Desk-handoff stage number during BRIEFING mode. */
+export type BriefingStage = 1 | 2 | 3;
+
+/** Operating mode of the 3615 PRECOG terminal. */
+export type ServiceMode =
+  | { kind: 'INBOX_CHECK' }
+  | { kind: 'BRIEFING'; stage: BriefingStage }
+  | { kind: 'LIVE' };
+
+/** Outcome of closing an issue during BRIEFING mode. */
+export type BriefingOutcome = 'PASSED' | 'RETRY' | 'HANDOFF';
+
+/** One junk-mail flyer sitting in the inbox during INBOX_CHECK mode. */
+export interface InboxItem {
+  id: string;
+  sender: TextRef;
+  subject: TextRef;
+  /** One entry per SUITE-reachable screen. */
+  pages: TextRef[];
+}
+
+/** Feature gates active under the current ServiceMode; all true in LIVE mode. */
+export interface Capabilities {
+  bulletin: boolean;
+  log: boolean;
+  mailbox: boolean;
+  guide: boolean;
+  guideFree: boolean;
+  intervention: boolean;
+  correction: boolean;
+  annulation: boolean;
+  riskActive: boolean;
+}
+
 export interface ResolutionReport {
   /** Issue that just closed. */
   issue: number;
@@ -194,4 +232,9 @@ export interface ResolutionReport {
   playerNamed: boolean;
   /** Pages added for the next issue. */
   newCases: PrecogCase[];
+  /** Present when this resolution closed a BRIEFING shift. */
+  briefing?: {
+    stage: BriefingStage;
+    outcome: BriefingOutcome;
+  };
 }

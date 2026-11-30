@@ -56,7 +56,13 @@ export const INERT: Readonly<Record<'REPEATED' | 'NO_EFFECT', TextRef>> = {
 /** What each committed action calls itself. */
 export const DONE: Readonly<
   Record<
-    'MESSAGE' | 'CORRECTION' | 'ANNULATION' | 'INTERVENTION' | 'GUIDE',
+    | 'MESSAGE'
+    | 'CORRECTION'
+    | 'ANNULATION'
+    | 'INTERVENTION'
+    | 'GUIDE'
+    | 'JUNK_CLEARED'
+    | 'SWEEPSTAKES',
     TextRef
   >
 > = {
@@ -65,6 +71,8 @@ export const DONE: Readonly<
   ANNULATION: { id: 'status.done.annulation' },
   INTERVENTION: { id: 'status.done.intervention' },
   GUIDE: { id: 'status.done.guide' },
+  JUNK_CLEARED: { id: 'status.done.junkCleared' },
+  SWEEPSTAKES: { id: 'status.done.sweepstakes' },
 };
 
 /**

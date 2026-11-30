@@ -561,3 +561,85 @@ describe('the Bureau voice stops at the page body', () => {
     expect(t.text()).toContain('MOTIF DE LA CORRECTION:');
   });
 });
+
+describe('3-layer onboarding playthrough in the DOM', () => {
+  it('plays INBOX_CHECK (junk + sweepstakes) -> BRIEFING 1..3 -> clean LIVE Issue 1 handoff', () => {
+    const t = mount({ mode: { kind: 'INBOX_CHECK' } });
+    const { game } = t;
+
+    // Layer 0: Sommaire has 3 items (Mailbox, Free Guide, Skip)
+    expect(t.text()).toContain('ACCUEIL');
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+
+    // Open Mailbox, clear both junk ads with ANNULATION, enter name in sweepstakes
+    t.choose(/boite aux lettres/i);
+    t.choose(/cafetiere/i);
+    t.key('next');
+    expect(t.text()).toContain('2/2');
+    t.key('cancel'); // clears JUNK-1
+    t.choose(/astro|avenir/i);
+    t.key('cancel'); // clears JUNK-2
+    t.choose(/grand tirage/i);
+    t.type('Votre nom', 'MOREAU');
+    t.key('send');
+
+    // Auto-transitions to BRIEFING Stage 1 with player's name
+    expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(t.text()).toContain('POSTE 1/3');
+    expect(t.text()).toContain('MOREAU');
+    expect(t.text()).toContain('VALLOIS');
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+
+    // Stage 1: Read PC-4410 and submit valid intervention
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4410/);
+    t.choose(/demander une intervention/i);
+    t.type('Nom du sujet', 'BERNARD, LUC');
+    t.type('Code de lieu', 'PL. 75005-A');
+    t.key('send');
+    t.key('index');
+    t.choose(/clore/i);
+    expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 2 });
+
+    // Stage 2: return to Sommaire, read PC-4411, file CORRECTION
+    t.key('send');
+    expect(t.text()).toContain('POSTE 2/3');
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4411/);
+    t.key('correction');
+    t.type('Motif de la correction', 'Rapports minoritaires');
+    t.key('send');
+    t.key('index');
+    t.choose(/clore/i);
+    expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 3 });
+
+    // Stage 3: Access Log is unlocked with LAMBERT entry; cancel PC-4412
+    t.key('send');
+    expect(t.text()).toContain('POSTE 3/3');
+    expect(screen.getAllByRole('button')).toHaveLength(5);
+    t.choose(/journal d'acces/i);
+    expect(t.text()).toContain('LAMBERT');
+    t.key('index');
+    t.choose(/bulletin des previsions/i);
+    t.choose(/PC-4412/);
+    t.key('cancel');
+    t.key('send');
+    t.key('index');
+    t.choose(/clore/i);
+
+    // Clean handoff to LIVE Issue 1 sandbox (no forced player dossier)
+    expect(game.mode.value).toEqual({ kind: 'LIVE' });
+    expect(t.text()).toContain('LE POSTE EST A VOUS');
+    t.key('send');
+    expect(screen.getByRole('button', { name: /PC-4417/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /PC-4416/ })).toBeNull();
+  });
+
+  it('allows skipping onboarding directly to LIVE mode from Sommaire', () => {
+    const t = mount({ mode: { kind: 'INBOX_CHECK' } });
+    t.choose(/passer la prise de poste/i);
+    expect(t.game.mode.value).toEqual({ kind: 'LIVE' });
+    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(t.text()).toContain('N.1');
+  });
+});

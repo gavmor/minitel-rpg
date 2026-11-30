@@ -29,15 +29,19 @@
 import { COLS, LAST_ROW, type Page } from 'videotex-ui';
 
 import {
+  ALL_CAPABILITIES,
   COSTS,
   type AccessLogEntry,
+  type Capabilities,
   type CaseViewBlock,
   type CaseViewPage,
   type Game,
+  type InboxItem,
   type Message,
   type PageRef,
   type PrecogCase,
   type ResolutionReport,
+  type ServiceMode,
 } from '../game';
 import {
   FoldingPageBuilder,
@@ -134,17 +138,92 @@ function menuLabel(ref: TextRef): string {
   return verbatim(text(ref), locale.value, MENU_LABEL_WIDTH);
 }
 
-/** The index menu. Indices are wired to actions in src/App.tsx. */
-export function sommaireItems(): string[] {
-  const items: TextRef[] = [
-    { id: 'menu.item.index.bulletin' },
-    { id: 'menu.item.index.journal' },
-    { id: 'menu.item.index.mailbox' },
-    { id: 'menu.item.index.message', values: { cost: COSTS.MESSAGE } },
-    { id: 'menu.item.index.close' },
-    { id: 'menu.item.index.guide', values: { cost: COSTS.GUIDE } },
-  ];
-  return items.map(menuLabel);
+export type SommaireAction =
+  | 'BULLETIN'
+  | 'LOG'
+  | 'MAILBOX'
+  | 'MESSAGE'
+  | 'CLOSE'
+  | 'GUIDE'
+  | 'SKIP';
+
+export interface SommaireEntry {
+  action: SommaireAction;
+  label: string;
+}
+
+const LIVE_MODE: ServiceMode = { kind: 'LIVE' };
+
+/** The index menu entries, filtered by active operating mode & capabilities. */
+export function sommaireEntries(
+  caps: Capabilities = ALL_CAPABILITIES,
+  mode: ServiceMode = LIVE_MODE,
+): SommaireEntry[] {
+  const entries: { action: SommaireAction; ref: TextRef }[] = [];
+  if (caps.bulletin) {
+    entries.push({ action: 'BULLETIN', ref: { id: 'menu.item.index.bulletin' } });
+  }
+  if (caps.log) {
+    entries.push({ action: 'LOG', ref: { id: 'menu.item.index.journal' } });
+  }
+  if (caps.mailbox) {
+    entries.push({ action: 'MAILBOX', ref: { id: 'menu.item.index.mailbox' } });
+    if (mode.kind === 'LIVE') {
+      entries.push({
+        action: 'MESSAGE',
+        ref: { id: 'menu.item.index.message', values: { cost: COSTS.MESSAGE } },
+      });
+    }
+  }
+  if (caps.bulletin) {
+    entries.push({ action: 'CLOSE', ref: { id: 'menu.item.index.close' } });
+  }
+  if (caps.guide) {
+    entries.push({
+      action: 'GUIDE',
+      ref: caps.guideFree
+        ? { id: 'menu.item.index.guideFree' }
+        : { id: 'menu.item.index.guide', values: { cost: COSTS.GUIDE } },
+    });
+  }
+  if (mode.kind !== 'LIVE') {
+    entries.push({
+      action: 'SKIP',
+      ref: { id: 'menu.item.index.skipTutorial' },
+    });
+  }
+  return entries.map(({ action, ref }) => ({ action, label: menuLabel(ref) }));
+}
+
+/** The index menu labels. Indices match {@link sommaireEntries}. */
+export function sommaireItems(
+  caps: Capabilities = ALL_CAPABILITIES,
+  mode: ServiceMode = LIVE_MODE,
+): string[] {
+  return sommaireEntries(caps, mode).map((e) => e.label);
+}
+
+export type InboxMenuEntry =
+  | { kind: 'ITEM'; itemId: string; label: string }
+  | { kind: 'SWEEPSTAKES'; label: string };
+
+/** Mailbox menu entries while in Layer 0 (`INBOX_CHECK`) mode. */
+export function inboxMenuEntries(
+  items: readonly InboxItem[],
+  sweepstakesEntered: boolean,
+): InboxMenuEntry[] {
+  const out: InboxMenuEntry[] = items.map((item) => ({
+    kind: 'ITEM',
+    itemId: item.id,
+    label: menuLabel(item.subject),
+  }));
+  if (!sweepstakesEntered) {
+    out.push({
+      kind: 'SWEEPSTAKES',
+      label: menuLabel({ id: 'menu.item.inbox.sweepstakes' }),
+    });
+  }
+  return out;
 }
 
 export function mailboxItems(): string[] {
@@ -212,6 +291,11 @@ export interface ScreenModel {
   /** SUITE-reachable screens of the case in view. */
   caseView: CaseViewPage[];
   resolution: ResolutionReport | null;
+  mode: ServiceMode;
+  capabilities: Capabilities;
+  modeNotice: TextRef | null;
+  inboxItems: InboxItem[];
+  sweepstakesEntered: boolean;
 }
 
 /** Snapshot the game signals. Called inside a computed, so it stays reactive. */
@@ -221,24 +305,31 @@ export function screenModel(game: Game): ScreenModel {
     page,
     issue: game.issue.value,
     units: game.units.value,
-    playerName: game.playerName,
+    playerName: game.subscriberName.value,
     bulletin: game.bulletin.value.slice(0, BULLETIN_CAPACITY),
     log: game.currentLog.value,
     mailbox: game.mailbox.value,
     currentCase: game.currentCase.value,
     caseView: page.caseId ? game.caseView(page.caseId) : [],
     resolution: game.lastResolution.value,
+    mode: game.mode.value,
+    capabilities: game.capabilities.value,
+    modeNotice: game.modeNotice.value,
+    inboxItems: game.inboxItems.value,
+    sweepstakesEntered: game.sweepstakesEntered.value,
   };
 }
 
 /** Changes the progressive reveal: navigation redraws, typing does not. */
 export function revealKeyOf(game: Game): string {
   const p = game.page.value;
+  const m = game.mode.value;
   return [
     p.id,
-    p.caseId ?? '',
+    p.caseId ?? p.inboxItemId ?? '',
     p.index ?? 0,
     game.issue.value,
+    m.kind === 'BRIEFING' ? `${m.kind}:${m.stage}` : m.kind,
     game.repaints.value,
   ].join('|');
 }
@@ -258,10 +349,22 @@ function header(b: FoldingPageBuilder, title: string, right: string): void {
   });
 }
 
-function hint(b: FoldingPageBuilder, ref: TextRef): void {
+function issueTag(m: ScreenModel): string {
+  if (m.mode.kind === 'INBOX_CHECK') return t('header.tag.inbox');
+  if (m.mode.kind === 'BRIEFING') {
+    return text({ id: 'header.tag.tutorial', values: { stage: m.mode.stage } });
+  }
+  return `N.${m.issue}`;
+}
+
+function hint(
+  b: FoldingPageBuilder,
+  ref: TextRef,
+  fg: 'cyan' | 'yellow' = 'cyan',
+): void {
   b.moveTo(ROW.RULE, 0).print('-'.repeat(COLS), { fg: 'blue' });
   b.moveTo(ROW.HINT, 0).print(verbatim(text(ref), b.locale, WIDTH.TEXT), {
-    fg: 'cyan',
+    fg,
   });
 }
 
@@ -374,7 +477,7 @@ function unknownCase(b: FoldingPageBuilder, title: TextRef): Page {
 
 function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
-  header(b, t('header.title.index'), `N.${m.issue}`);
+  header(b, t('header.title.index'), issueTag(m));
   // Rows 3-4 carry the double-size Title component.
   b.moveTo(6, COL.TEXT).print(
     verbatim(t('row.index.subtitle'), loc, WIDTH.TEXT),
@@ -397,35 +500,60 @@ function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
   );
   b.moveTo(7, COLS - balance.length).print(balance, { fg: 'yellow' });
   // Rows 9-14 carry the Menu component.
-  b.moveTo(16, COL.TEXT).print(
-    verbatim(
-      text({
-        id: 'row.index.bulletinCount',
-        values: { count: m.bulletin.length },
-      }),
-      loc,
-      WIDTH.TEXT,
-    ),
-    { fg: 'green' },
+  if (m.capabilities.bulletin) {
+    b.moveTo(16, COL.TEXT).print(
+      verbatim(
+        text({
+          id: 'row.index.bulletinCount',
+          values: { count: m.bulletin.length },
+        }),
+        loc,
+        WIDTH.TEXT,
+      ),
+      { fg: 'green' },
+    );
+  }
+  if (m.capabilities.log) {
+    b.moveTo(17, COL.TEXT).print(
+      verbatim(
+        text({ id: 'row.index.journalCount', values: { count: m.log.length } }),
+        loc,
+        WIDTH.TEXT,
+      ),
+      {
+        fg:
+          m.mode.kind === 'BRIEFING' && m.mode.stage === 3 ? 'yellow' : 'green',
+      },
+    );
+  }
+  if (m.modeNotice) {
+    lines(
+      b,
+      19,
+      COL.TEXT,
+      prose(text(m.modeNotice), loc, WIDTH.TEXT),
+      { fg: 'yellow' },
+      22,
+    );
+  } else {
+    lines(b, 19, COL.TEXT, prose(t('prose.index.notice'), loc, WIDTH.TEXT), {
+      fg: 'magenta',
+    });
+  }
+  hint(
+    b,
+    m.mode.kind === 'INBOX_CHECK'
+      ? { id: 'footer.hint.indexInbox' }
+      : m.mode.kind === 'BRIEFING'
+        ? { id: 'footer.hint.indexTutorial' }
+        : { id: 'footer.hint.index' },
   );
-  b.moveTo(17, COL.TEXT).print(
-    verbatim(
-      text({ id: 'row.index.journalCount', values: { count: m.log.length } }),
-      loc,
-      WIDTH.TEXT,
-    ),
-    { fg: 'green' },
-  );
-  lines(b, 19, COL.TEXT, prose(t('prose.index.notice'), loc, WIDTH.TEXT), {
-    fg: 'magenta',
-  });
-  hint(b, { id: 'footer.hint.index' });
   return b.build();
 }
 
 function bulletin(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
-  header(b, t('header.title.bulletin'), `N.${m.issue}`);
+  header(b, t('header.title.bulletin'), issueTag(m));
   if (m.bulletin.length === 0) {
     b.moveTo(5, COL.TEXT).print(
       verbatim(t('row.bulletin.empty'), loc, WIDTH.TEXT),
@@ -462,12 +590,25 @@ function bulletin(m: ScreenModel, b: FoldingPageBuilder): Page {
       { fg: c.amendments.length > 0 ? 'magenta' : 'green' },
     );
   });
-  hint(b, {
-    id: 'footer.hint.bulletin',
-    values: {
-      amount: { id: 'unit.minutes', values: { count: COSTS.READ_CASE } },
-    },
-  });
+  const readAmount: TextRef = {
+    id: 'unit.minutes',
+    values: { count: COSTS.READ_CASE },
+  };
+  if (m.mode.kind !== 'LIVE' && !m.capabilities.log) {
+    hint(b, {
+      id: 'footer.hint.bulletinTutorial',
+      values: { amount: readAmount },
+    });
+  } else {
+    hint(
+      b,
+      {
+        id: 'footer.hint.bulletin',
+        values: { amount: readAmount },
+      },
+      m.mode.kind === 'BRIEFING' && m.mode.stage === 3 ? 'yellow' : 'cyan',
+    );
+  }
   return b.build();
 }
 
@@ -506,30 +647,47 @@ function casePage(m: ScreenModel, b: FoldingPageBuilder): Page {
     { fg: 'green' },
   );
   // Row CASE_MENU carries the Menu component when the dossier is open.
-  hint(
-    b,
-    c.status === 'PENDING'
-      ? {
-          id: 'footer.hint.caseOpen',
-          values: { correction: COSTS.CORRECTION, annul: COSTS.ANNULATION },
-        }
-      : { id: 'footer.hint.caseClosed' },
-  );
+  if (c.status !== 'PENDING') {
+    hint(b, { id: 'footer.hint.caseClosed' });
+  } else if (!m.capabilities.correction && !m.capabilities.annulation) {
+    hint(b, { id: 'footer.hint.caseStage1' });
+  } else if (m.capabilities.correction && !m.capabilities.annulation) {
+    hint(
+      b,
+      {
+        id: 'footer.hint.caseStage2',
+        values: { correction: COSTS.CORRECTION },
+      },
+      'yellow',
+    );
+  } else {
+    hint(
+      b,
+      {
+        id: 'footer.hint.caseOpen',
+        values: { correction: COSTS.CORRECTION, annul: COSTS.ANNULATION },
+      },
+      m.mode.kind === 'BRIEFING' && m.mode.stage === 3 ? 'yellow' : 'cyan',
+    );
+  }
   return b.build();
 }
 
 function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
-  header(b, t('header.title.journal'), `N.${m.issue}`);
+  header(b, t('header.title.journal'), issueTag(m));
   b.moveTo(3, COL.TEXT).print(
     verbatim(t('row.journal.subtitle'), loc, WIDTH.TEXT),
     { fg: 'cyan' },
   );
+  const logHint: TextRef = m.capabilities.mailbox
+    ? { id: 'footer.hint.journal' }
+    : { id: 'footer.hint.journalTutorial' };
   if (m.log.length === 0) {
     b.moveTo(5, COL.TEXT).print(
       verbatim(t('row.journal.empty'), loc, WIDTH.TEXT),
     );
-    hint(b, { id: 'footer.hint.journal' });
+    hint(b, logHint);
     return b.build();
   }
   const shown = m.log.slice(-LOG_CAPACITY);
@@ -553,13 +711,38 @@ function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
       verbatim(text(entry.text), loc, WIDTH.INDENTED),
     );
   });
-  hint(b, { id: 'footer.hint.journal' });
+  hint(b, logHint);
   return b.build();
 }
 
 function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
-  header(b, t('header.title.mailbox'), `N.${m.issue}`);
+  header(b, t('header.title.mailbox'), issueTag(m));
+  if (m.mode.kind === 'INBOX_CHECK') {
+    b.moveTo(3, COL.TEXT).print(
+      verbatim(
+        text({ id: 'row.inbox.tasks', values: { count: m.inboxItems.length } }),
+        loc,
+        WIDTH.TEXT,
+      ),
+      { fg: m.inboxItems.length > 0 ? 'yellow' : 'green' },
+    );
+    b.moveTo(4, COL.TEXT).print(
+      verbatim(
+        t(
+          m.sweepstakesEntered
+            ? 'row.inbox.sweepstakesDone'
+            : 'row.inbox.sweepstakesTodo',
+        ),
+        loc,
+        WIDTH.TEXT,
+      ),
+      { fg: m.sweepstakesEntered ? 'green' : 'cyan' },
+    );
+    // Rows 7.. carry the inbox Menu component.
+    hint(b, { id: 'footer.hint.mailboxInbox' });
+    return b.build();
+  }
   b.moveTo(3, COL.TEXT).print(
     verbatim(
       text({ id: 'row.mailbox.count', values: { count: m.mailbox.length } }),
@@ -597,6 +780,57 @@ function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
   }
   // Row MAILBOX_MENU carries the Menu component.
   hint(b, { id: 'footer.hint.mailbox' });
+  return b.build();
+}
+
+function inboxItemPage(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
+  const item = m.inboxItems.find((x) => x.id === m.page.inboxItemId);
+  if (!item) return unknownCase(b, { id: 'header.title.inboxItem' });
+  const index = Math.min(m.page.index ?? 0, Math.max(0, item.pages.length - 1));
+  header(
+    b,
+    t('header.title.inboxItem'),
+    `${index + 1}/${Math.max(1, item.pages.length)}`,
+  );
+  b.moveTo(3, COL.TEXT).print(
+    verbatim(text(item.sender), loc, WIDTH.TEXT),
+    { fg: 'yellow' },
+  );
+  b.moveTo(4, COL.TEXT).print(
+    verbatim(text(item.subject), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+  );
+  const body = item.pages[index];
+  if (body) {
+    lines(b, 6, 0, prose(text(body), loc, COLS), undefined, 19);
+  }
+  hint(
+    b,
+    item.pages.length > 1
+      ? { id: 'footer.hint.inboxItem' }
+      : { id: 'footer.hint.inboxItemSingle' },
+    'yellow',
+  );
+  return b.build();
+}
+
+function sweepstakesPage(m: ScreenModel, b: FoldingPageBuilder): Page {
+  const loc = b.locale;
+  header(b, t('header.title.sweepstakes'), issueTag(m));
+  b.moveTo(ROW.CORRECTION_FIELD - 1, COL.TEXT).print(
+    verbatim(t('form.label.sweepstakes.name'), loc, WIDTH.TEXT),
+  );
+  keyboardHint(b, ROW.CORRECTION_FIELD);
+  lines(
+    b,
+    8,
+    COL.TEXT,
+    prose(t('prose.sweepstakes.explain'), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+    12,
+  );
+  hint(b, { id: 'footer.hint.formConfirm' }, 'yellow');
   return b.build();
 }
 
@@ -756,7 +990,12 @@ function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
   }
   header(
     b,
-    text({ id: 'header.title.resolution', values: { issue: r.issue } }),
+    r.briefing
+      ? text({
+          id: 'header.title.resolutionTutorial',
+          values: { stage: r.briefing.stage },
+        })
+      : text({ id: 'header.title.resolution', values: { issue: r.issue } }),
     b.fold(minutes(m.units)),
   );
   b.moveTo(3, COL.TEXT).print(
@@ -798,6 +1037,30 @@ function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
         blink: true,
       },
     );
+  } else if (r.briefing?.outcome === 'HANDOFF') {
+    lines(
+      b,
+      21,
+      COL.TEXT,
+      prose(t('prose.tutorial.handoff'), loc, WIDTH.TEXT),
+      { fg: 'green' },
+    );
+  } else if (r.briefing?.outcome === 'PASSED') {
+    lines(
+      b,
+      21,
+      COL.TEXT,
+      prose(t('prose.tutorial.passed'), loc, WIDTH.TEXT),
+      { fg: 'green' },
+    );
+  } else if (r.briefing?.outcome === 'RETRY') {
+    lines(
+      b,
+      21,
+      COL.TEXT,
+      prose(t('prose.tutorial.retry'), loc, WIDTH.TEXT),
+      { fg: 'yellow' },
+    );
   } else {
     lines(
       b,
@@ -807,7 +1070,12 @@ function resolution(m: ScreenModel, b: FoldingPageBuilder): Page {
       { fg: 'green' },
     );
   }
-  hint(b, { id: 'footer.hint.resolution' });
+  hint(
+    b,
+    r.briefing && r.briefing.outcome !== 'HANDOFF'
+      ? { id: 'footer.hint.resolutionTutorial' }
+      : { id: 'footer.hint.resolution' },
+  );
   return b.build();
 }
 
@@ -923,6 +1191,10 @@ export function buildPage(model: ScreenModel): Page {
       return logPage(model, b);
     case 'MAILBOX':
       return mailbox(model, b);
+    case 'INBOX_ITEM':
+      return inboxItemPage(model, b);
+    case 'SWEEPSTAKES':
+      return sweepstakesPage(model, b);
     case 'MESSAGE':
       return messageForm(model, b);
     case 'CORRECTION':

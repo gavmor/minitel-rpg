@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  COSTS,
+  STARTING_UNITS,
+  constantRng,
+  createGame,
+} from './index.js';
+import { initialModeFromLocation, modeOverride } from '../ui/mode.js';
+
+describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
+  it('defaults to LIVE mode in createGame() so existing tests stay unaffected', () => {
+    const g = createGame();
+    expect(g.mode.value).toEqual({ kind: 'LIVE' });
+    expect(g.modeNotice.value).toBeNull();
+    expect(g.capabilities.value.bulletin).toBe(true);
+    expect(g.capabilities.value.guideFree).toBe(false);
+    expect(g.bulletin.value.map((c) => c.id)).toEqual([
+      'PC-4417',
+      'PC-4418',
+      'PC-4419',
+    ]);
+  });
+
+  it('Layer 0 (INBOX_CHECK): pages junk mail, deletes with ANNULATION, enters name in sweepstakes, then advances to BRIEFING 1', () => {
+    const g = createGame({ mode: { kind: 'INBOX_CHECK' } });
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+    expect(g.capabilities.value.bulletin).toBe(false);
+    expect(g.capabilities.value.mailbox).toBe(true);
+    expect(g.inboxItems.value.map((x) => x.id)).toEqual(['JUNK-1', 'JUNK-2']);
+    expect(g.sweepstakesEntered.value).toBe(false);
+
+    // ENVOI from SOMMAIRE opens MAILBOX (since bulletin is locked in INBOX_CHECK)
+    g.press('ENVOI');
+    expect(g.page.value.id).toBe('MAILBOX');
+
+    // Open 2-page JUNK-1, page forward/back, then clear with ANNULATION
+    g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
+    g.press('SUITE');
+    expect(g.page.value).toEqual({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 1 });
+    g.press('RETOUR');
+    expect(g.page.value).toEqual({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
+    expect(g.press('ANNULATION')).toEqual({
+      kind: 'commit',
+      page: { id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 },
+    });
+    expect(g.deleteInboxItem('JUNK-1').ok).toBe(true);
+    expect(g.inboxItems.value.map((x) => x.id)).toEqual(['JUNK-2']);
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+
+    // Empty sweepstakes entry is refused
+    expect(g.enterSweepstakes('   ')).toEqual({
+      ok: false,
+      reason: 'EMPTY',
+      cost: 0,
+    });
+
+    // Entering a custom name updates subscriberName across the OS
+    const entry = g.enterSweepstakes(' Moreau ');
+    expect(entry).toEqual({ ok: true, cost: 0, value: 'MOREAU' });
+    expect(g.playerName).toBe('MOREAU');
+    expect(g.subscriberName.value).toBe('MOREAU');
+    // Still in INBOX_CHECK until the last junk item is cleared
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+
+    // Clearing JUNK-2 completes Layer 0 and transitions to BRIEFING Stage 1
+    expect(g.deleteInboxItem('JUNK-2').ok).toBe(true);
+    expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(g.page.value).toEqual({ id: 'SOMMAIRE' });
+    expect(g.bulletin.value.map((c) => c.id)).toEqual(['PC-4410']);
+  });
+
+  it('Layer 1 (BRIEFING 1->2->3): gates verbs, retries safely, and hands off cleanly to LIVE Issue 1 without forced naming', () => {
+    const g = createGame({
+      mode: { kind: 'BRIEFING', stage: 1 },
+      playerName: 'MOREAU',
+      rng: constantRng(0), // will trigger organic naming once LIVE
+    });
+
+    // Stage 1: GUIDE is free, LOG/CORRECTION/ANNULATION locked, risk paused
+    expect(g.openGuide()).toEqual({ ok: true, cost: 0, value: undefined });
+    expect(g.units.value).toBe(STARTING_UNITS);
+    expect(g.risk.value).toBe(0);
+    g.readCase('PC-4410');
+    expect(g.press('CORRECTION')).toEqual({ kind: 'none' });
+    expect(g.press('ANNULATION')).toEqual({ kind: 'none' });
+
+    // Retry on fail
+    const retry1 = g.resolveIssue();
+    expect(retry1.briefing).toEqual({ stage: 1, outcome: 'RETRY' });
+    expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(g.units.value).toBe(STARTING_UNITS);
+    g.press('ENVOI');
+    expect(g.page.value.id).toBe('SOMMAIRE');
+
+    // Pass Stage 1 -> Stage 2
+    g.readCase('PC-4410');
+    g.requestIntervention('PC-4410', 'BERNARD, LUC', 'PL. 75005-A');
+    const pass1 = g.resolveIssue();
+    expect(pass1.briefing).toEqual({ stage: 1, outcome: 'PASSED' });
+    expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 2 });
+
+    // Stage 2: CORRECTION unlocked; pass -> Stage 3
+    g.readCase('PC-4411');
+    g.fileCorrection('PC-4411', 'Minority dissent');
+    const pass2 = g.resolveIssue();
+    expect(pass2.briefing).toEqual({ stage: 2, outcome: 'PASSED' });
+    expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 3 });
+
+    // Stage 3: LOG pre-seeded with LAMBERT; leaving unread fails; ANNULATION hands off cleanly
+    expect(g.currentLog.value).toHaveLength(1);
+    expect(g.currentLog.value[0]?.actor).toBe('LAMBERT');
+    const retry3 = g.resolveIssue();
+    expect(retry3.briefing).toEqual({ stage: 3, outcome: 'RETRY' });
+    expect(g.currentLog.value[0]?.actor).toBe('LAMBERT');
+
+    g.readCase('PC-4412');
+    g.annul('PC-4412');
+    const handoff = g.resolveIssue();
+    expect(handoff.briefing).toEqual({ stage: 3, outcome: 'HANDOFF' });
+    expect(handoff.playerNamed).toBe(false);
+    expect(g.mode.value).toEqual({ kind: 'LIVE' });
+    expect(g.issue.value).toBe(1);
+    expect(g.currentLog.value).toEqual([]);
+    // Live Issue 1 sandbox: PC-4417..4419 only (no forced PC-4416)
+    expect(g.bulletin.value.map((c) => c.id)).toEqual([
+      'PC-4417',
+      'PC-4418',
+      'PC-4419',
+    ]);
+
+    // ENVOI from HANDOFF resolution opens Live Issue 1 BULLETIN
+    g.press('ENVOI');
+    expect(g.page.value.id).toBe('BULLETIN');
+
+    // GUIDE now charges normal units in LIVE mode
+    expect(g.openGuide()).toEqual({
+      ok: true,
+      cost: COSTS.GUIDE,
+      value: undefined,
+    });
+
+    // Layer 2: Organic Call-to-Adventure in Issue 2 using player's entered name
+    g.readCase('PC-4417');
+    const liveClose = g.resolveIssue();
+    expect(liveClose.playerNamed).toBe(true);
+    expect(liveClose.newCases[0]?.name).toBe('MOREAU');
+    expect(liveClose.newCases[0]?.isPlayer).toBe(true);
+  });
+
+  it('setMode({ kind: LIVE }) skips onboarding cleanly from any layer', () => {
+    const g = createGame({ mode: { kind: 'INBOX_CHECK' } });
+    g.setMode({ kind: 'LIVE' });
+    expect(g.mode.value).toEqual({ kind: 'LIVE' });
+    expect(g.inboxItems.value).toEqual([]);
+    expect(g.bulletin.value.map((c) => c.id)).toEqual([
+      'PC-4417',
+      'PC-4418',
+      'PC-4419',
+    ]);
+  });
+
+  it('parses URL mode overrides cleanly', () => {
+    expect(modeOverride('?mode=live')).toEqual({ kind: 'LIVE' });
+    expect(modeOverride('?mode=briefing')).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(modeOverride('?mode=inbox')).toEqual({ kind: 'INBOX_CHECK' });
+    expect(modeOverride('?tutorial=off')).toEqual({ kind: 'LIVE' });
+    expect(modeOverride('?tutorial=on')).toEqual({ kind: 'INBOX_CHECK' });
+    expect(initialModeFromLocation('?mode=live')).toEqual({ kind: 'LIVE' });
+  });
+});

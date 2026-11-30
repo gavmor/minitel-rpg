@@ -24,6 +24,7 @@ export interface UiState {
   correctionBody: Signal<string>;
   interventionName: Signal<string>;
   interventionCode: Signal<string>;
+  sweepstakesName: Signal<string>;
   /** Clear every form zone; called when a form is sent or abandoned. */
   resetForms(): void;
 }
@@ -36,12 +37,14 @@ export function createUiState(): UiState {
     correctionBody: signal(''),
     interventionName: signal(''),
     interventionCode: signal(''),
+    sweepstakesName: signal(''),
     resetForms() {
       state.messageTo.value = '';
       state.messageBody.value = '';
       state.correctionBody.value = '';
       state.interventionName.value = '';
       state.interventionCode.value = '';
+      state.sweepstakesName.value = '';
     },
   };
   return state;

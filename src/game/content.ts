@@ -1,4 +1,9 @@
-import type { PrecogCase } from './types.js';
+import type {
+  AccessLogEntry,
+  BriefingStage,
+  InboxItem,
+  PrecogCase,
+} from './types.js';
 
 /**
  * Issue 1 of 3615 PRECOG: three pages, one of each hidden truth.
@@ -178,4 +183,165 @@ export function buildPlayerCase(args: {
       },
     ],
   };
+}
+
+/**
+ * Layer 0 (`INBOX_CHECK` mode): consumer junk mail clogging the terminal inbox.
+ * Clearing it teaches menu selection, SUITE/RETOUR paging, and ANNULATION.
+ */
+export function seedJunkMail(): InboxItem[] {
+  return [
+    {
+      id: 'JUNK-1',
+      sender: { id: 'content.junk1.sender' },
+      subject: { id: 'content.junk1.subject' },
+      pages: [{ id: 'content.junk1.page.1' }, { id: 'content.junk1.page.2' }],
+    },
+    {
+      id: 'JUNK-2',
+      sender: { id: 'content.junk2.sender' },
+      subject: { id: 'content.junk2.subject' },
+      pages: [{ id: 'content.junk2.page.1' }],
+    },
+  ];
+}
+
+/**
+ * Layer 1 (`BRIEFING` mode): Vallois's three single-file handoff shifts.
+ *   1 — PC-4410 (TRUE)        -> INTERVENTION
+ *   2 — PC-4411 (FALSE)       -> CORRECTION
+ *   3 — PC-4412 (SELF_CAUSED) -> ACCESS LOG (LAMBERT) + ANNULATION
+ */
+export function briefingCases(
+  stage: BriefingStage,
+  issue: number,
+): PrecogCase[] {
+  switch (stage) {
+    case 1:
+      return [
+        {
+          id: 'PC-4410',
+          name: 'BERNARD, LUC',
+          datetime: '10/03 18:15',
+          place: 'PL. 75005-A',
+          offence: { id: 'content.4410.offence' },
+          status: 'PENDING',
+          issue,
+          version: 1,
+          amendments: [],
+          isPlayer: false,
+          truth: 'TRUE',
+          majorityReport: [{ id: 'content.4410.report.1' }],
+          precogReadings: [
+            {
+              precog: 'DONNA',
+              dissenting: false,
+              text: { id: 'content.4410.reading.donna' },
+            },
+            {
+              precog: 'MIKE',
+              dissenting: false,
+              text: { id: 'content.4410.reading.mike' },
+            },
+            {
+              precog: 'JERRY',
+              dissenting: false,
+              text: { id: 'content.4410.reading.jerry' },
+            },
+          ],
+        },
+      ];
+    case 2:
+      return [
+        {
+          id: 'PC-4411',
+          name: 'MOREL, JEANNE',
+          datetime: '11/03 09:30',
+          place: 'PL. 69002-C',
+          offence: { id: 'content.4411.offence' },
+          status: 'PENDING',
+          issue,
+          version: 3,
+          amendments: [
+            { id: 'content.4411.amendment.2' },
+            { id: 'content.4411.amendment.3' },
+          ],
+          isPlayer: false,
+          truth: 'FALSE',
+          majorityReport: [{ id: 'content.4411.report.1' }],
+          precogReadings: [
+            {
+              precog: 'DONNA',
+              dissenting: false,
+              text: { id: 'content.4411.reading.donna' },
+            },
+            {
+              precog: 'MIKE',
+              dissenting: true,
+              text: { id: 'content.4411.reading.mike' },
+            },
+            {
+              precog: 'JERRY',
+              dissenting: true,
+              text: { id: 'content.4411.reading.jerry' },
+            },
+          ],
+        },
+      ];
+    case 3:
+      return [
+        {
+          id: 'PC-4412',
+          name: 'LAMBERT, PAUL',
+          datetime: '12/03 21:00',
+          place: 'PL. 75011-A',
+          offence: { id: 'content.4412.offence' },
+          status: 'PENDING',
+          issue,
+          version: 2,
+          amendments: [{ id: 'content.4412.amendment.2' }],
+          isPlayer: false,
+          truth: 'SELF_CAUSED',
+          majorityReport: [{ id: 'content.4412.report.1' }],
+          precogReadings: [
+            {
+              precog: 'DONNA',
+              dissenting: false,
+              text: { id: 'content.4412.reading.donna' },
+            },
+            {
+              precog: 'MIKE',
+              dissenting: false,
+              text: { id: 'content.4412.reading.mike' },
+            },
+            {
+              precog: 'JERRY',
+              dissenting: true,
+              text: { id: 'content.4412.reading.jerry' },
+            },
+          ],
+        },
+      ];
+  }
+}
+
+/** Pre-seeded Access Log entries for a briefing shift (Stage 3: LAMBERT). */
+export function briefingSeedLog(
+  stage: BriefingStage,
+  issue: number,
+  stamp: string,
+  nextSeq: () => number,
+): AccessLogEntry[] {
+  if (stage !== 3) return [];
+  return [
+    {
+      seq: nextSeq(),
+      issue,
+      caseId: 'PC-4412',
+      kind: 'CONSULTE',
+      actor: 'LAMBERT',
+      timestamp: stamp,
+      text: { id: 'log.consulte', values: { actor: 'LAMBERT' } },
+    },
+  ];
 }

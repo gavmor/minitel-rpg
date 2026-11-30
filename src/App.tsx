@@ -26,6 +26,7 @@ import {
   type PageRef,
 } from './game';
 import { createDisplaySetting } from './ui/display';
+import { markOnboardingDone } from './ui/mode';
 import { Field } from './ui/Field';
 import { verbatim } from './ui/format';
 import { InfoOverlay } from './ui/InfoOverlay';
@@ -37,9 +38,11 @@ import {
   bulletinItems,
   buildPage,
   caseItems,
+  inboxMenuEntries,
   mailboxItems,
   revealKeyOf,
   screenModel,
+  sommaireEntries,
   sommaireItems,
   type ScreenModel,
 } from './ui/pages';
@@ -138,6 +141,22 @@ export function App({ game, baud }: AppProps = {}) {
         if (ok) leaveForm();
         return;
       }
+      case 'INBOX_ITEM': {
+        if (!ref.inboxItemId) return;
+        const res = g.deleteInboxItem(ref.inboxItemId);
+        if (res.ok) say(DONE.JUNK_CLEARED);
+        return;
+      }
+      case 'SWEEPSTAKES': {
+        const res = g.enterSweepstakes(ui.sweepstakesName.value);
+        if (!res.ok) {
+          say(REFUSAL[res.reason]);
+          return;
+        }
+        ui.resetForms();
+        say(DONE.SWEEPSTAKES);
+        return;
+      }
       default:
         return;
     }
@@ -184,31 +203,39 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onSommaire(index: number): void {
-    switch (index) {
-      case 0:
+    const entry = sommaireEntries(m.capabilities, m.mode)[index];
+    if (!entry) return;
+    switch (entry.action) {
+      case 'BULLETIN':
         g.goto({ id: 'BULLETIN' });
         say(null);
         return;
-      case 1:
+      case 'LOG':
         g.goto({ id: 'LOG' });
         say(null);
         return;
-      case 2:
+      case 'MAILBOX':
         g.goto({ id: 'MAILBOX' });
         say(null);
         return;
-      case 3:
+      case 'MESSAGE':
         ui.resetForms();
         g.goto({ id: 'MESSAGE' });
         say(null);
         return;
-      case 4: {
+      case 'CLOSE': {
         const closed = g.resolveIssue();
+        if (closed.briefing?.outcome === 'HANDOFF') markOnboardingDone();
         say(issueClosed(closed.issue, closed.playerNamed));
         return;
       }
-      case 5:
+      case 'GUIDE':
         onKey('guide');
+        return;
+      case 'SKIP':
+        g.setMode({ kind: 'LIVE' });
+        markOnboardingDone();
+        say(null);
         return;
     }
   }
@@ -231,6 +258,18 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function onMailbox(index: number): void {
+    if (m.mode.kind === 'INBOX_CHECK') {
+      const entry = inboxMenuEntries(m.inboxItems, m.sweepstakesEntered)[index];
+      if (!entry) return;
+      if (entry.kind === 'ITEM') {
+        g.goto({ id: 'INBOX_ITEM', inboxItemId: entry.itemId, index: 0 });
+      } else {
+        ui.resetForms();
+        g.goto({ id: 'SWEEPSTAKES' });
+      }
+      say(null);
+      return;
+    }
     if (index !== 0) return;
     ui.resetForms();
     g.goto({ id: 'MESSAGE' });
@@ -290,7 +329,7 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}
-            items={sommaireItems()}
+            items={sommaireItems(m.capabilities, m.mode)}
             row={ROW.SOMMAIRE_MENU}
             col={COL.MENU}
             onSelect={h.onSommaire}
@@ -326,6 +365,19 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     }
 
     case 'MAILBOX':
+      if (m.mode.kind === 'INBOX_CHECK') {
+        const entries = inboxMenuEntries(m.inboxItems, m.sweepstakesEntered);
+        if (entries.length === 0) return null;
+        return (
+          <Menu
+            aria-label={t('aria.menu.mailbox')}
+            items={entries.map((e) => e.label)}
+            row={7}
+            col={COL.MENU}
+            onSelect={h.onMailbox}
+          />
+        );
+      }
       return (
         <Menu
           aria-label={t('aria.menu.mailbox')}
@@ -333,6 +385,20 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           row={ROW.MAILBOX_MENU}
           col={COL.MENU}
           onSelect={h.onMailbox}
+        />
+      );
+
+    case 'SWEEPSTAKES':
+      return (
+        <Field
+          label={t('aria.zone.sweepstakesName')}
+          size={30}
+          row={ROW.CORRECTION_FIELD}
+          col={COL.TEXT}
+          value={ui.sweepstakesName.value}
+          onChange={(v) => (ui.sweepstakesName.value = v)}
+          {...TOUCH.CORRECTION_FIELD}
+          autoFocus
         />
       );
 

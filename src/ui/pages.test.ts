@@ -282,3 +282,85 @@ describe('accessible text', () => {
     expect(spoken.join(' ')).toContain('BUREAU DE PREVISION DES DELITS');
   });
 });
+
+describe('onboarding modes (40x25 geometry in fr and en)', () => {
+  for (const loc of ['fr', 'en'] as const) {
+    it(`draws INBOX_CHECK and all 3 BRIEFING stages cleanly in ${loc}`, () => {
+      locale.value = loc;
+      const g = createGame({
+        clock: AT(),
+        rng: constantRng(0.999),
+        mode: { kind: 'INBOX_CHECK' },
+      });
+
+      const assert40x25 = (label: string) => {
+        const page = buildPage(screenModel(g));
+        expect(page.cells, label).toHaveLength(ROWS);
+        for (const row of page.cells) expect(row, label).toHaveLength(COLS);
+        for (const line of pageToText(page).split('\n')) {
+          expect(line.length, `${label}: ${line}`).toBeLessThanOrEqual(COLS);
+        }
+        return pageToText(page);
+      };
+
+      // Layer 0: INBOX_CHECK (SOMMAIRE, MAILBOX, INBOX_ITEM, SWEEPSTAKES)
+      const s0 = assert40x25(`${loc}:inbox:sommaire`);
+      expect(s0).toContain(loc === 'fr' ? 'ACCUEIL' : 'INBOX');
+      g.goto({ id: 'MAILBOX' });
+      assert40x25(`${loc}:inbox:mailbox`);
+      g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
+      assert40x25(`${loc}:inbox:junk1p1`);
+      g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 1 });
+      assert40x25(`${loc}:inbox:junk1p2`);
+      g.goto({ id: 'SWEEPSTAKES' });
+      assert40x25(`${loc}:inbox:sweepstakes`);
+
+      g.deleteInboxItem('JUNK-1');
+      g.deleteInboxItem('JUNK-2');
+      g.enterSweepstakes('MOREAU');
+
+      // Stage 1: SOMMAIRE, BULLETIN, CASE, RESOLUTION (PASSED)
+      const s1 = assert40x25(`${loc}:stage1:sommaire`);
+      expect(s1).toContain(loc === 'fr' ? 'POSTE 1/3' : 'DESK 1/3');
+      expect(s1).toContain('VALLOIS');
+      expect(s1).toContain('MOREAU');
+      expect(s1).toContain(loc === 'fr' ? '?=TOUCHES' : '?=KEYS');
+      g.goto({ id: 'BULLETIN' });
+      assert40x25(`${loc}:stage1:bulletin`);
+      g.readCase('PC-4410');
+      assert40x25(`${loc}:stage1:case`);
+      g.requestIntervention('PC-4410', 'BERNARD, LUC', 'PL. 75005-A');
+      g.resolveIssue();
+      const r1 = assert40x25(`${loc}:stage1:resolution`);
+      expect(r1).toContain('VALLOIS');
+
+      // Stage 2: SOMMAIRE, CASE, RESOLUTION (PASSED)
+      g.press('ENVOI');
+      const s2 = assert40x25(`${loc}:stage2:sommaire`);
+      expect(s2).toContain(loc === 'fr' ? 'POSTE 2/3' : 'DESK 2/3');
+      g.readCase('PC-4411');
+      assert40x25(`${loc}:stage2:case`);
+      g.fileCorrection('PC-4411', 'Minority dissent');
+      g.resolveIssue();
+      assert40x25(`${loc}:stage2:resolution`);
+
+      // Stage 3: SOMMAIRE, LOG (pre-seeded LAMBERT), CASE, RESOLUTION (HANDOFF)
+      g.press('ENVOI');
+      const s3 = assert40x25(`${loc}:stage3:sommaire`);
+      expect(s3).toContain(loc === 'fr' ? 'POSTE 3/3' : 'DESK 3/3');
+      g.goto({ id: 'LOG' });
+      const logText = assert40x25(`${loc}:stage3:log`);
+      expect(logText).toContain('LAMBERT');
+      g.readCase('PC-4412');
+      assert40x25(`${loc}:stage3:case`);
+      g.annul('PC-4412');
+      g.resolveIssue();
+      const handoffText = assert40x25(`${loc}:stage3:handoff`);
+      expect(handoffText).toContain(
+        loc === 'fr'
+          ? 'LE POSTE EST A VOUS'
+          : 'THE DESK IS YOURS',
+      );
+    });
+  }
+});
