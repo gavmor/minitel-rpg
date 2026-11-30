@@ -8,11 +8,8 @@
  * Priority at boot, highest first:
  *   1. `?lang=` in the URL (a deliberate, temporary override)
  *   2. the stored setting (what the switcher last wrote)
- *   3. `fr` — the service is French and boots French
- *
- * `navigator.language` is deliberately NOT consulted: 3615 PRECOG is a French
- * service and an English reader arriving on it should see what a French reader
- * sees until they ask for otherwise.
+ *   3. the browser's preferred language (`navigator.languages` / `navigator.language`)
+ *   4. `fr` — the service's base catalog when nothing else matches
  *
  * Once the reader uses the switcher, `setLocale` writes the choice to storage
  * *and strips `?lang=` from the address bar*, so a reload keeps their last
@@ -77,9 +74,29 @@ export function storeLocale(next: Locale): void {
   }
 }
 
+/**
+ * The browser's preferred shipped locale, or null when headless or when none
+ * of the browser's languages match a shipped catalog.
+ */
+export function navigatorLocale(): Locale | null {
+  if (typeof navigator === 'undefined') return null;
+  if (Array.isArray(navigator.languages)) {
+    for (const candidate of navigator.languages) {
+      const match = normalizeLocale(candidate);
+      if (match) return match;
+    }
+  }
+  return normalizeLocale(navigator.language);
+}
+
 /** What the terminal should boot in. */
 export function initialLocale(search = currentSearch()): Locale {
-  return localeOverride(search) ?? storedLocale() ?? DEFAULT_LOCALE;
+  return (
+    localeOverride(search) ??
+    storedLocale() ??
+    navigatorLocale() ??
+    DEFAULT_LOCALE
+  );
 }
 
 function currentSearch(): string {

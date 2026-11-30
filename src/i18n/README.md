@@ -33,9 +33,10 @@ taken from every page in every locale — so its text is not folded either.
   `IntlShape` — but the formatters it needs are already in the shared cache, so
   switching back and forth does not rebuild `Intl.NumberFormat` every time.
   `index.test.ts` asserts the same formatter object survives a round trip.
-- **Boot language is `fr`, never `navigator.language`.** 3615 PRECOG is a
-  French service; an English speaker arriving on it sees what everyone sees
-  until they ask otherwise. Precedence: `?lang=` > `localStorage` > `fr`.
+- **Boot language follows `?lang=` > `localStorage` > `navigator.language` > `fr`.**
+  `navigator.languages` is checked in order (falling back to `navigator.language`)
+  so browsers requesting a shipped locale boot in it directly, while unshipped
+  languages and headless environments fall back to `fr`.
 - **`?lang=` is temporary.** It wins at first load, but the moment the reader
   picks a language with the switcher, `setLocale` writes the choice to storage
   _and_ strips `lang` from the address bar with `history.replaceState`, so a

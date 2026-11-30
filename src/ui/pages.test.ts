@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { COLS, ROWS, pageToPlainText, pageToText } from 'videotex-ui';
 
 import {
@@ -9,6 +9,7 @@ import {
   type Game,
   type PageId,
 } from '../game';
+import { DEFAULT_LOCALE, locale } from '../i18n';
 import { ROW } from './layout';
 import {
   buildPage,
@@ -16,6 +17,10 @@ import {
   keyboardHintText,
   screenModel,
 } from './pages';
+
+beforeEach(() => {
+  locale.value = DEFAULT_LOCALE;
+});
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
 const newGame = () => createGame({ clock: AT(), rng: constantRng(0.999) });

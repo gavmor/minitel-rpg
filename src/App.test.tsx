@@ -1,15 +1,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROWS } from 'videotex-ui';
 
 import { App, baudFromLocation } from './App';
 import { constantRng, createGame, steppingClock, type Game } from './game';
+import { DEFAULT_LOCALE, locale } from './i18n';
 import { SKIP_REVEAL_KEY } from './ui/display';
 import { Field } from './ui/Field';
 import { fold } from './ui/format';
 import { ROW } from './ui/layout';
 import { TOUCH, TOUCH_ROWS } from './ui/pages';
 
+beforeEach(() => {
+  locale.value = DEFAULT_LOCALE;
+});
 afterEach(cleanup);
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);

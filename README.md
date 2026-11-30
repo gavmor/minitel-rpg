@@ -28,8 +28,8 @@ rather than copying someone else's `node_modules`.
 
 ## Languages
 
-French (`src/i18n/fr.json`) is the base catalog. The app boots in French;
-precedence is `?lang=` > localStorage (the switcher) > `fr`.
+French (`src/i18n/fr.json`) is the base catalog. Precedence at boot is
+`?lang=` > localStorage (the switcher) > `navigator.language` > `fr`.
 
 The English catalog (`src/i18n/en.json`) is an UNREVIEWED FIRST DRAFT. It keeps
 the Bureau's terse voice but has not been tightened by a human. Read it on the

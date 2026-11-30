@@ -8,6 +8,7 @@ import {
   initialLocale,
   locale,
   localeOverride,
+  navigatorLocale,
   normalizeLocale,
   setLocale,
   storedLocale,
@@ -58,24 +59,54 @@ describe('reading a locale from the outside world', () => {
 });
 
 describe('what the terminal boots in', () => {
-  it('boots French when nothing asks otherwise — never navigator.language', () => {
+  it('respects navigator.language / navigator.languages when nothing else is set', () => {
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] });
+    expect(navigatorLocale()).toBe('en');
+    expect(initialLocale('')).toBe('en');
+
+    // Picks the first shipped locale from navigator.languages.
+    vi.stubGlobal('navigator', {
+      language: 'de-DE',
+      languages: ['de-DE', 'en-GB', 'fr-FR'],
+    });
+    expect(navigatorLocale()).toBe('en');
+    expect(initialLocale('')).toBe('en');
+
+    // Falls back to navigator.language when navigator.languages is absent.
+    vi.stubGlobal('navigator', { language: 'fr-CA' });
+    expect(navigatorLocale()).toBe('fr');
+    expect(initialLocale('')).toBe('fr');
+  });
+
+  it('falls back to French when navigator has no shipped language or is absent', () => {
+    vi.stubGlobal('navigator', { language: 'de-DE', languages: ['de-DE', 'ja'] });
+    expect(navigatorLocale()).toBe(null);
+    expect(initialLocale('')).toBe('fr');
+
+    vi.stubGlobal('navigator', undefined);
+    expect(navigatorLocale()).toBe(null);
     expect(initialLocale('')).toBe('fr');
     expect(DEFAULT_LOCALE).toBe('fr');
   });
 
-  it('prefers ?lang= over the stored setting, and the stored setting over French', () => {
-    localStorage.setItem(LOCALE_KEY, 'en');
+  it('prefers ?lang= over localStorage, localStorage over navigator, and navigator over French', () => {
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] });
     expect(initialLocale('')).toBe('en');
-    expect(storedLocale()).toBe('en');
 
-    // The URL is a deliberate, temporary override: it wins at first load.
-    expect(initialLocale('?lang=fr')).toBe('fr');
-
+    // Stored setting wins over navigator.language.
     localStorage.setItem(LOCALE_KEY, 'fr');
+    expect(initialLocale('')).toBe('fr');
+    expect(storedLocale()).toBe('fr');
+
+    // The URL is a deliberate, temporary override: it wins over stored and navigator.
     expect(initialLocale('?lang=en')).toBe('en');
+
+    localStorage.setItem(LOCALE_KEY, 'en');
+    expect(initialLocale('?lang=fr')).toBe('fr');
   });
 
-  it('falls back to French on a stored or linked value it does not ship', () => {
+  it('falls back through navigator to French on a stored or linked value it does not ship', () => {
+    vi.stubGlobal('navigator', { language: 'de-DE', languages: ['de-DE'] });
     localStorage.setItem(LOCALE_KEY, 'de');
     expect(storedLocale()).toBe(null);
     expect(initialLocale('')).toBe('fr');
@@ -85,8 +116,9 @@ describe('what the terminal boots in', () => {
     expect(locale.value).toBe('fr');
   });
 
-  it('boots French rather than throwing when storage refuses', () => {
+  it('does not throw when storage refuses, and still falls back to navigator or French', () => {
     brokenStorage();
+    vi.stubGlobal('navigator', { language: 'de-DE', languages: ['de-DE'] });
     expect(storedLocale()).toBe(null);
     expect(() => initialLocale('')).not.toThrow();
     expect(initialLocale('')).toBe('fr');

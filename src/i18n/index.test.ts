@@ -1,5 +1,5 @@
 import { computed } from '@preact/signals';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import fr from './fr.json';
 import {
@@ -14,6 +14,9 @@ import {
   text,
 } from './index';
 
+beforeEach(() => {
+  locale.value = DEFAULT_LOCALE;
+});
 afterEach(() => {
   locale.value = DEFAULT_LOCALE;
 });
