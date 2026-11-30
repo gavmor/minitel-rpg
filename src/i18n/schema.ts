@@ -391,6 +391,10 @@ export function createCatalogSchema(
      * «Reply» should not have to say it on the index as well. */
     'menu.item.mailbox.message': MENU_ITEM_PRICED,
     'menu.item.inbox.sweepstakes': MENU_ITEM,
+    'menu.item.inboxItem.next': MENU_ITEM,
+    'menu.item.inboxItem.prev': MENU_ITEM,
+    'menu.item.inboxItem.delete': MENU_ITEM,
+    'menu.item.inboxItem.back': MENU_ITEM,
     /** The one item of the case menu, row 21. */
     'menu.item.case.intervention': MENU_ITEM_PRICED,
 
@@ -636,8 +640,15 @@ export function createCatalogSchema(
       maxCols: WIDTH.TEXT,
       sampleValues: { count: 9 },
     },
+    'row.inbox.junkDone': TEXT_ROW,
     'row.inbox.sweepstakesDone': TEXT_ROW,
     'row.inbox.sweepstakesTodo': TEXT_ROW,
+    'keycap.open': { mode: 'verbatim', maxCols: 10 },
+    'keycap.index': { mode: 'verbatim', maxCols: 10 },
+    'keycap.keys': { mode: 'verbatim', maxCols: 10 },
+    'keycap.next': { mode: 'verbatim', maxCols: 10 },
+    'keycap.back': { mode: 'verbatim', maxCols: 10 },
+    'keycap.delete': { mode: 'verbatim', maxCols: 10 },
     'prose.sweepstakes.explain': {
       mode: 'wrap',
       maxCols: WIDTH.TEXT,
@@ -897,6 +908,7 @@ export function createCatalogSchema(
     'aria.zone.serviceTarget': OFF_GRID,
     'aria.zone.serviceWhen': OFF_GRID,
     'aria.menu.kiosque': OFF_GRID,
+    'aria.menu.inboxItem': OFF_GRID,
 
     // --- the fiction of issue 1 -----------------------------------------------
 

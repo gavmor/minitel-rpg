@@ -37,6 +37,7 @@ import {
   buildPage,
   bulletinItems,
   caseItems,
+  inboxItemMenuEntries,
   inboxMenuEntries,
   kiosqueEntries,
   mailboxItems,
@@ -341,6 +342,27 @@ export function App({ game, baud }: AppProps = {}) {
     say(null);
   }
 
+  function onInboxItemAction(index: number): void {
+    const item = m.inboxItems.find((x) => x.id === m.page.inboxItemId);
+    const entry = inboxItemMenuEntries(item, m.page.index ?? 0)[index];
+    if (!entry) return;
+    switch (entry.action) {
+      case 'NEXT':
+        onKey('next');
+        return;
+      case 'PREV':
+        onKey('back');
+        return;
+      case 'DELETE':
+        onKey('cancel');
+        return;
+      case 'BACK':
+        g.back();
+        say(null);
+        return;
+    }
+  }
+
   function onKiosque(index: number): void {
     const entry = kiosqueEntries()[index];
     if (!entry) return;
@@ -374,6 +396,7 @@ export function App({ game, baud }: AppProps = {}) {
           onBulletin,
           onCaseAction,
           onMailbox,
+          onInboxItemAction,
           onKiosque,
         })}
     </Screen>
@@ -385,6 +408,7 @@ interface Handlers {
   onBulletin: (index: number) => void;
   onCaseAction: (index: number) => void;
   onMailbox: (index: number) => void;
+  onInboxItemAction: (index: number) => void;
   onKiosque: (index: number) => void;
 }
 
@@ -465,6 +489,21 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
           onSelect={h.onMailbox}
         />
       );
+
+    case 'INBOX_ITEM': {
+      const item = m.inboxItems.find((x) => x.id === m.page.inboxItemId);
+      const entries = inboxItemMenuEntries(item, m.page.index ?? 0);
+      if (entries.length === 0) return null;
+      return (
+        <Menu
+          aria-label={t('aria.menu.inboxItem')}
+          items={entries.map((e) => e.label)}
+          row={18}
+          col={COL.MENU}
+          onSelect={h.onInboxItemAction}
+        />
+      );
+    }
 
     case 'SWEEPSTAKES':
       return (

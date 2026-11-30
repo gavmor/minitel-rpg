@@ -47,6 +47,13 @@ import {
 } from '../game';
 import { locale, type MessageId, type TextRef, t, text } from '../i18n';
 import {
+  checkboxRow,
+  framedBox,
+  type KeycapItem,
+  keycapBar,
+  pageDots,
+} from './chrome';
+import {
   column,
   FoldingPageBuilder,
   fold,
@@ -206,6 +213,32 @@ export function sommaireEntries(
       ref: { id: 'menu.item.index.skipTutorial' },
     });
   }
+  return entries.map(({ action, ref }) => ({ action, label: menuLabel(ref) }));
+}
+
+export type InboxItemAction = 'NEXT' | 'PREV' | 'DELETE' | 'BACK';
+
+export interface InboxItemMenuEntry {
+  action: InboxItemAction;
+  label: string;
+}
+
+/** Interactive action menu below a Layer 0 inbox flyer (mirrors CASE actions). */
+export function inboxItemMenuEntries(
+  item: InboxItem | undefined,
+  index: number,
+): InboxItemMenuEntry[] {
+  if (!item) return [];
+  const entries: { action: InboxItemAction; ref: TextRef }[] = [];
+  if (index + 1 < item.pages.length) {
+    entries.push({ action: 'NEXT', ref: { id: 'menu.item.inboxItem.next' } });
+  } else if (index > 0) {
+    entries.push({ action: 'PREV', ref: { id: 'menu.item.inboxItem.prev' } });
+  }
+  entries.push(
+    { action: 'DELETE', ref: { id: 'menu.item.inboxItem.delete' } },
+    { action: 'BACK', ref: { id: 'menu.item.inboxItem.back' } },
+  );
   return entries.map(({ action, ref }) => ({ action, label: menuLabel(ref) }));
 }
 
@@ -402,6 +435,11 @@ function issueTag(m: ScreenModel): string {
     return text({ id: 'header.tag.tutorial', values: { stage: m.mode.stage } });
   }
   return `N.${m.issue}`;
+}
+
+function keycapHint(b: FoldingPageBuilder, items: readonly KeycapItem[]): void {
+  b.moveTo(ROW.RULE, 0).print('-'.repeat(COLS), { fg: 'blue' });
+  keycapBar(b, ROW.HINT, items);
 }
 
 function hint(
@@ -766,28 +804,38 @@ function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
   header(b, t('header.title.mailbox'), issueTag(m));
   if (m.mode.kind === 'INBOX_CHECK') {
-    b.moveTo(3, COL.TEXT).print(
-      verbatim(
-        text({ id: 'row.inbox.tasks', values: { count: m.inboxItems.length } }),
-        loc,
-        WIDTH.TEXT,
-      ),
-      { fg: m.inboxItems.length > 0 ? 'yellow' : 'green' },
+    const junkDone = m.inboxItems.length === 0;
+    checkboxRow(
+      b,
+      3,
+      COL.TEXT,
+      junkDone,
+      junkDone
+        ? t('row.inbox.junkDone')
+        : text({
+            id: 'row.inbox.tasks',
+            values: { count: m.inboxItems.length },
+          }),
+      WIDTH.TEXT,
     );
-    b.moveTo(4, COL.TEXT).print(
-      verbatim(
-        t(
-          m.sweepstakesEntered
-            ? 'row.inbox.sweepstakesDone'
-            : 'row.inbox.sweepstakesTodo',
-        ),
-        loc,
-        WIDTH.TEXT,
+    checkboxRow(
+      b,
+      4,
+      COL.TEXT,
+      m.sweepstakesEntered,
+      t(
+        m.sweepstakesEntered
+          ? 'row.inbox.sweepstakesDone'
+          : 'row.inbox.sweepstakesTodo',
       ),
-      { fg: m.sweepstakesEntered ? 'green' : 'cyan' },
+      WIDTH.TEXT,
     );
     // Rows 7.. carry the inbox Menu component.
-    hint(b, { id: 'footer.hint.mailboxInbox' });
+    keycapHint(b, [
+      { key: 'ENVOI', label: t('keycap.open'), bg: 'cyan' },
+      { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+      { key: '?', label: t('keycap.keys'), bg: 'yellow' },
+    ]);
     return b.build();
   }
   b.moveTo(3, COL.TEXT).print(
@@ -835,28 +883,41 @@ function inboxItemPage(m: ScreenModel, b: FoldingPageBuilder): Page {
   const item = m.inboxItems.find((x) => x.id === m.page.inboxItemId);
   if (!item) return unknownCase(b, { id: 'header.title.inboxItem' });
   const index = Math.min(m.page.index ?? 0, Math.max(0, item.pages.length - 1));
-  header(
-    b,
-    t('header.title.inboxItem'),
-    `${index + 1}/${Math.max(1, item.pages.length)}`,
+  const dots = pageDots(index, item.pages.length);
+  header(b, t('header.title.inboxItem'), `${index + 1}/${item.pages.length}`);
+
+  // Framed promotional flyer box (rows 3..16), keeping ad copy pure diegetic text.
+  framedBox(b, 3, 0, COLS, 14, { borderFg: 'magenta', bannerBg: 'magenta' });
+  const innerWidth = COLS - 4;
+  b.moveTo(4, 2).print(
+    verbatim(text(item.sender), loc, innerWidth - dots.length - 1),
+    { fg: 'yellow', bg: 'magenta' },
   );
-  b.moveTo(3, COL.TEXT).print(verbatim(text(item.sender), loc, WIDTH.TEXT), {
-    fg: 'yellow',
+  b.moveTo(4, COLS - 2 - dots.length).print(dots, {
+    fg: 'white',
+    bg: 'magenta',
   });
-  b.moveTo(4, COL.TEXT).print(verbatim(text(item.subject), loc, WIDTH.TEXT), {
+  b.moveTo(6, 2).print(verbatim(text(item.subject), loc, innerWidth), {
     fg: 'cyan',
   });
   const body = item.pages[index];
   if (body) {
-    lines(b, 6, 0, prose(text(body), loc, COLS), undefined, 19);
+    lines(b, 8, 2, prose(text(body), loc, innerWidth), undefined, 15);
   }
-  hint(
-    b,
+
+  // Rows 18..20 carry the interactive Menu component (`inboxItemMenuEntries`).
+  const keycaps: KeycapItem[] =
     item.pages.length > 1
-      ? { id: 'footer.hint.inboxItem' }
-      : { id: 'footer.hint.inboxItemSingle' },
-    'yellow',
-  );
+      ? [
+          { key: 'SUITE', label: t('keycap.next'), bg: 'cyan' },
+          { key: 'ANNUL.', label: t('keycap.delete'), bg: 'yellow' },
+          { key: 'RETOUR', label: t('keycap.back'), bg: 'white' },
+        ]
+      : [
+          { key: 'ANNUL.', label: t('keycap.delete'), bg: 'yellow' },
+          { key: 'RETOUR', label: t('keycap.back'), bg: 'white' },
+        ];
+  keycapHint(b, keycaps);
   return b.build();
 }
 
