@@ -62,3 +62,17 @@ pre-commit:
       glob: *catalog-inputs
       run: pnpm run check:i18n
       fail_text: "A message no longer fits the 40x25 screen; the report names the locale, key, row and column."
+
+    - name: build
+      glob:
+        - "src/**"
+        - "vite.config.ts"
+        - "tsconfig.json"
+      run: pnpm run build
+      fail_text: "Typecheck or production build failed."
+
+    - name: test
+      glob:
+        - "src/**"
+      run: pnpm test -- --run
+      fail_text: "Unit or DOM tests failed."

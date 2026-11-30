@@ -267,6 +267,11 @@ export function App({ game, baud }: AppProps = {}) {
     const entry = sommaireEntries(m.capabilities, m.mode)[index];
     if (!entry) return;
     switch (entry.action) {
+      case 'CONNECT': {
+        const res = g.connectPrecog();
+        say(res.ok ? null : REFUSAL[res.reason]);
+        return;
+      }
       case 'BULLETIN':
         g.goto({ id: 'BULLETIN' });
         say(null);
@@ -329,6 +334,10 @@ export function App({ game, baud }: AppProps = {}) {
       if (!entry) return;
       if (entry.kind === 'ITEM') {
         g.goto({ id: 'INBOX_ITEM', inboxItemId: entry.itemId, index: 0 });
+      } else if (entry.kind === 'CONNECT') {
+        const res = g.connectPrecog();
+        say(res.ok ? null : REFUSAL[res.reason]);
+        return;
       } else {
         ui.resetForms();
         g.goto({ id: 'SWEEPSTAKES' });

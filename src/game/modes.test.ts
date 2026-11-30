@@ -16,19 +16,24 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
     ]);
   });
 
-  it('Layer 0 (INBOX_CHECK): pages junk mail, deletes with ANNULATION, enters name in sweepstakes, then advances to BRIEFING 1', () => {
+  it('Layer 0 (INBOX_CHECK): starts at 0 min, refuses connect until 5 free min raffle coupon is redeemed, allows optional ad cleanup, then connects to BRIEFING 1', () => {
     const g = createGame({ mode: { kind: 'INBOX_CHECK' } });
     expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+    expect(g.units.value).toBe(0);
     expect(g.capabilities.value.bulletin).toBe(false);
     expect(g.capabilities.value.mailbox).toBe(true);
     expect(g.inboxItems.value.map((x) => x.id)).toEqual(['JUNK-1', 'JUNK-2']);
     expect(g.sweepstakesEntered.value).toBe(false);
 
+    // Trying to connect to 3615 PRECOG at 0 min is refused diegetically
+    expect(g.connectPrecog()).toEqual({ ok: false, reason: 'UNITS', cost: 0 });
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+
     // ENVOI from SOMMAIRE opens MAILBOX (since bulletin is locked in INBOX_CHECK)
     g.press('ENVOI');
     expect(g.page.value.id).toBe('MAILBOX');
 
-    // Open 2-page JUNK-1, page forward/back, then clear with ANNULATION
+    // Open 2-page JUNK-1, page forward/back, then clear with ANNULATION (optional tidying)
     g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
     g.press('SUITE');
     expect(g.page.value).toEqual({
@@ -57,17 +62,18 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
       cost: 0,
     });
 
-    // Entering a custom name updates subscriberName across the OS
+    // Redeeming the 5 free min coupon updates subscriberName and credits +5 min
     const entry = g.enterSweepstakes(' Moreau ');
     expect(entry).toEqual({ ok: true, cost: 0, value: 'MOREAU' });
     expect(g.playerName).toBe('MOREAU');
     expect(g.subscriberName.value).toBe('MOREAU');
-    // Still in INBOX_CHECK until the last junk item is cleared
+    expect(g.units.value).toBe(5);
     expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
 
-    // Clearing JUNK-2 completes Layer 0 and transitions to BRIEFING Stage 1
-    expect(g.deleteInboxItem('JUNK-2').ok).toBe(true);
+    // Even without deleting JUNK-2, the player can now connect to 3615 PRECOG -> BRIEFING Stage 1
+    expect(g.connectPrecog()).toEqual({ ok: true, cost: 0, value: undefined });
     expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(g.units.value).toBe(STARTING_UNITS);
     expect(g.page.value).toEqual({ id: 'SOMMAIRE' });
     expect(g.bulletin.value.map((c) => c.id)).toEqual(['PC-4410']);
   });

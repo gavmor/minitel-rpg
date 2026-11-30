@@ -44,6 +44,7 @@ import {
   type PrecogCase,
   type ResolutionReport,
   type ServiceMode,
+  SWEEPSTAKES_BONUS_MINUTES,
 } from '../game';
 import { locale, type MessageId, type TextRef, t, text } from '../i18n';
 import {
@@ -152,6 +153,7 @@ function menuLabel(ref: TextRef): string {
 }
 
 export type SommaireAction =
+  | 'CONNECT'
   | 'BULLETIN'
   | 'LOG'
   | 'MAILBOX'
@@ -174,6 +176,12 @@ export function sommaireEntries(
   mode: ServiceMode = LIVE_MODE,
 ): SommaireEntry[] {
   const entries: { action: SommaireAction; ref: TextRef }[] = [];
+  if (mode.kind === 'INBOX_CHECK') {
+    entries.push({
+      action: 'CONNECT',
+      ref: { id: 'menu.item.index.connectPrecog' },
+    });
+  }
   if (caps.bulletin) {
     entries.push({
       action: 'BULLETIN',
@@ -283,7 +291,8 @@ export function sommaireItems(
 
 export type InboxMenuEntry =
   | { kind: 'ITEM'; itemId: string; label: string }
-  | { kind: 'SWEEPSTAKES'; label: string };
+  | { kind: 'SWEEPSTAKES'; label: string }
+  | { kind: 'CONNECT'; label: string };
 
 /** Mailbox menu entries while in Layer 0 (`INBOX_CHECK`) mode. */
 export function inboxMenuEntries(
@@ -301,6 +310,10 @@ export function inboxMenuEntries(
       label: menuLabel({ id: 'menu.item.inbox.sweepstakes' }),
     });
   }
+  out.push({
+    kind: 'CONNECT',
+    label: menuLabel({ id: 'menu.item.inbox.connectPrecog' }),
+  });
   return out;
 }
 
@@ -808,17 +821,17 @@ function mailbox(m: ScreenModel, b: FoldingPageBuilder): Page {
   const loc = b.locale;
   header(b, t('header.title.mailbox'), issueTag(m));
   if (m.mode.kind === 'INBOX_CHECK') {
-    const junkDone = m.inboxItems.length === 0;
+    const ready = m.units >= SWEEPSTAKES_BONUS_MINUTES;
     checkboxRow(
       b,
       3,
       COL.TEXT,
-      junkDone,
-      junkDone
-        ? t('row.inbox.junkDone')
+      ready,
+      ready
+        ? text({ id: 'row.inbox.creditReady', values: { count: m.units } })
         : text({
-            id: 'row.inbox.tasks',
-            values: { count: m.inboxItems.length },
+            id: 'row.inbox.creditZero',
+            values: { need: SWEEPSTAKES_BONUS_MINUTES },
           }),
       WIDTH.TEXT,
     );

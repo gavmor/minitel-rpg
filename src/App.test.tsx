@@ -574,23 +574,34 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     const t = mount({ mode: { kind: 'INBOX_CHECK' } });
     const { game } = t;
 
-    // Layer 0: Sommaire has 3 items (Mailbox, Free Guide, Skip)
+    // Layer 0: Sommaire has 4 items (Connect 3615 PRECOG, Mailbox, Free Guide, Skip)
+    // and no Vallois yet — line starts at 0 min.
     expect(t.text()).toContain('ACCUEIL');
-    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(t.text()).not.toContain('VALLOIS');
+    expect(screen.getAllByRole('button')).toHaveLength(4);
 
-    // Open Mailbox, clear both junk ads with ANNULATION, enter name in sweepstakes
+    // Trying to connect at 0 min is refused diegetically
+    t.choose(/prise de poste/i);
+    expect(game.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+    expect(screen.getByRole('status').textContent).toContain(
+      'UNITES INSUFFISANTES',
+    );
+
+    // Open Mailbox, optionally inspect/clear a junk ad, then redeem 5 free min coupon
     t.choose(/boite aux lettres/i);
     t.choose(/cafetiere/i);
     t.key('next');
     expect(t.text()).toContain('2/2');
     t.key('cancel'); // clears JUNK-1
-    t.choose(/3615 fleurs/i);
-    t.key('cancel'); // clears JUNK-2
-    t.choose(/grand tirage/i);
+    t.choose(/5 mn gratuites/i);
     t.type('Votre nom', 'MOREAU');
     t.key('send');
 
-    // Auto-transitions to BRIEFING Stage 1 with player's name
+    // Now at 5 min credit — connect directly from Mailbox to BRIEFING Stage 1
+    expect(game.units.value).toBe(5);
+    t.choose(/prise de poste/i);
+
+    // Connects to BRIEFING Stage 1 with player's name and introduces Vallois
     expect(game.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
     expect(t.text()).toContain('POSTE 1/3');
     expect(t.text()).toContain('MOREAU');

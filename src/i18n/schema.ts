@@ -372,6 +372,7 @@ export function createCatalogSchema(
 
     // --- menu items, 35 columns from column 4 --------------------------------
 
+    'menu.item.index.connectPrecog': MENU_ITEM,
     'menu.item.index.bulletin': MENU_ITEM,
     'menu.item.index.journal': MENU_ITEM,
     'menu.item.index.mailbox': MENU_ITEM,
@@ -391,6 +392,7 @@ export function createCatalogSchema(
      * «Reply» should not have to say it on the index as well. */
     'menu.item.mailbox.message': MENU_ITEM_PRICED,
     'menu.item.inbox.sweepstakes': MENU_ITEM,
+    'menu.item.inbox.connectPrecog': MENU_ITEM,
     'menu.item.inboxItem.next': MENU_ITEM,
     'menu.item.inboxItem.prev': MENU_ITEM,
     'menu.item.inboxItem.delete': MENU_ITEM,
@@ -635,12 +637,16 @@ export function createCatalogSchema(
     'prose.service.taxi': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.service.fleurs': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
     'prose.service.stage': { mode: 'wrap', maxCols: WIDTH.TEXT, maxLines: 4 },
-    'row.inbox.tasks': {
+    'row.inbox.creditZero': {
       mode: 'verbatim',
       maxCols: WIDTH.TEXT,
-      sampleValues: { count: 9 },
+      sampleValues: { need: 5 },
     },
-    'row.inbox.junkDone': TEXT_ROW,
+    'row.inbox.creditReady': {
+      mode: 'verbatim',
+      maxCols: WIDTH.TEXT,
+      sampleValues: { count: 5 },
+    },
     'row.inbox.sweepstakesDone': TEXT_ROW,
     'row.inbox.sweepstakesTodo': TEXT_ROW,
     'keycap.open': { mode: 'verbatim', maxCols: 10 },
@@ -958,6 +964,7 @@ export function createCatalogSchema(
     // --- onboarding directives & dossiers (PC-4410..4412) ---------------------
 
     'prose.mode.inboxCheck': { mode: 'wrap', maxCols: 36, maxLines: 3 },
+    'prose.mode.inboxReady': { mode: 'wrap', maxCols: 36, maxLines: 3 },
     'prose.tutorial.stage1': { mode: 'wrap', maxCols: 36, maxLines: 3 },
     'prose.tutorial.stage2': { mode: 'wrap', maxCols: 36, maxLines: 3 },
     'prose.tutorial.stage3': { mode: 'wrap', maxCols: 36, maxLines: 3 },

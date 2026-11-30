@@ -333,6 +333,7 @@ describe('onboarding modes (40x25 geometry in fr and en)', () => {
       // Layer 0: INBOX_CHECK (SOMMAIRE, MAILBOX, INBOX_ITEM, SWEEPSTAKES)
       const s0 = assert40x25(`${loc}:inbox:sommaire`);
       expect(s0).toContain(loc === 'fr' ? 'ACCUEIL' : 'INBOX');
+      expect(s0).not.toContain('VALLOIS');
       g.goto({ id: 'MAILBOX' });
       assert40x25(`${loc}:inbox:mailbox`);
       g.goto({ id: 'INBOX_ITEM', inboxItemId: 'JUNK-1', index: 0 });
@@ -342,9 +343,10 @@ describe('onboarding modes (40x25 geometry in fr and en)', () => {
       g.goto({ id: 'SWEEPSTAKES' });
       assert40x25(`${loc}:inbox:sweepstakes`);
 
-      g.deleteInboxItem('JUNK-1');
-      g.deleteInboxItem('JUNK-2');
       g.enterSweepstakes('MOREAU');
+      g.goto({ id: 'SOMMAIRE' });
+      assert40x25(`${loc}:inbox:ready`);
+      g.connectPrecog();
 
       // Stage 1: SOMMAIRE, BULLETIN, CASE, RESOLUTION (PASSED)
       const s1 = assert40x25(`${loc}:stage1:sommaire`);

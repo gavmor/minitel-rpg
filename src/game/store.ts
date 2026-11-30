@@ -67,6 +67,8 @@ export const COSTS = {
 /** Allowance granted at the start of each issue. Unspent units carry over. */
 export const UNITS_PER_ISSUE = 30;
 export const STARTING_UNITS = 30;
+/** Free minutes granted by redeeming the Layer 0 Kiosque raffle coupon. */
+export const SWEEPSTAKES_BONUS_MINUTES = 5;
 
 export interface GameOptions {
   /** Subscriber name as it appears in the public access log. */
@@ -177,6 +179,7 @@ export interface Game {
   ): ActionResult<InterventionRequest>;
   deleteInboxItem(itemId: string): ActionResult<undefined>;
   enterSweepstakes(name: string): ActionResult<string>;
+  connectPrecog(): ActionResult<undefined>;
   dialService(code: string): ActionResult<PageId>;
   lookupDirectory(query: string): ActionResult<DirectoryEntry[]>;
   submitWorldAction(
@@ -204,7 +207,7 @@ export function createGame(options: GameOptions = {}): Game {
   const initialMode: ServiceMode = options.mode ?? { kind: 'LIVE' };
   const subscriberName = signal(options.playerName ?? 'DURAND');
   const mode = signal<ServiceMode>(initialMode);
-  const units = signal(startingUnits);
+  const units = signal(initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits);
   const issue = signal(1);
   const cases = signal<PrecogCase[]>(
     initialMode.kind === 'BRIEFING'
@@ -245,7 +248,14 @@ export function createGame(options: GameOptions = {}): Game {
   const capabilities = computed(() => capabilitiesForMode(mode.value));
   const modeNotice = computed<TextRef | null>(() => {
     const m = mode.value;
-    if (m.kind === 'INBOX_CHECK') return { id: 'prose.mode.inboxCheck' };
+    if (m.kind === 'INBOX_CHECK') {
+      return {
+        id:
+          units.value >= SWEEPSTAKES_BONUS_MINUTES
+            ? 'prose.mode.inboxReady'
+            : 'prose.mode.inboxCheck',
+      };
+    }
     if (m.kind === 'BRIEFING') {
       const ids: Record<BriefingStage, MessageId> = {
         1: 'prose.tutorial.stage1',
@@ -576,15 +586,7 @@ export function createGame(options: GameOptions = {}): Game {
     if (!getInboxItem(itemId)) return refuse('NO_SUCH_CASE');
     batch(() => {
       inboxItems.value = inboxItems.value.filter((item) => item.id !== itemId);
-      if (
-        mode.value.kind === 'INBOX_CHECK' &&
-        inboxItems.value.length === 0 &&
-        sweepstakesEntered.value
-      ) {
-        setMode({ kind: 'BRIEFING', stage: 1 });
-      } else {
-        back();
-      }
+      back();
     });
     return { ok: true, cost: 0, value: undefined };
   }
@@ -594,14 +596,26 @@ export function createGame(options: GameOptions = {}): Game {
     if (!cleaned) return refuse('EMPTY');
     batch(() => {
       subscriberName.value = cleaned;
-      sweepstakesEntered.value = true;
-      if (mode.value.kind === 'INBOX_CHECK' && inboxItems.value.length === 0) {
-        setMode({ kind: 'BRIEFING', stage: 1 });
-      } else {
-        back();
+      if (
+        mode.value.kind === 'INBOX_CHECK' &&
+        !sweepstakesEntered.value &&
+        units.value < SWEEPSTAKES_BONUS_MINUTES
+      ) {
+        units.value = units.value + SWEEPSTAKES_BONUS_MINUTES;
       }
+      sweepstakesEntered.value = true;
+      back();
     });
     return { ok: true, cost: 0, value: cleaned };
+  }
+
+  function connectPrecog(): ActionResult<undefined> {
+    if (mode.value.kind !== 'INBOX_CHECK') {
+      return { ok: true, cost: 0, value: undefined };
+    }
+    if (units.value < SWEEPSTAKES_BONUS_MINUTES) return refuse('UNITS');
+    setMode({ kind: 'BRIEFING', stage: 1 });
+    return { ok: true, cost: 0, value: undefined };
   }
 
   function dialService(code: string): ActionResult<PageId> {
@@ -699,7 +713,7 @@ export function createGame(options: GameOptions = {}): Game {
     batch(() => {
       mode.value = next;
       issue.value = 1;
-      units.value = startingUnits;
+      units.value = next.kind === 'INBOX_CHECK' ? 0 : startingUnits;
       mailbox.value = [];
       corrections.value = [];
       annulments.value = [];
@@ -1010,6 +1024,7 @@ export function createGame(options: GameOptions = {}): Game {
     requestIntervention,
     deleteInboxItem,
     enterSweepstakes,
+    connectPrecog,
     dialService,
     lookupDirectory,
     submitWorldAction,
