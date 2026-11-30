@@ -26,6 +26,15 @@ Note for non-Linux machines: `@formatjs/cli` and `lefthook` both ship native
 binaries as optional per-platform packages, so install from your own machine
 rather than copying someone else's `node_modules`.
 
+## Languages
+
+French (`src/i18n/fr.json`) is the base catalog. The app boots in French;
+precedence is `?lang=` > localStorage (the switcher) > `fr`.
+
+The English catalog (`src/i18n/en.json`) is an UNREVIEWED FIRST DRAFT. It keeps
+the Bureau's terse voice but has not been tightened by a human. Read it on the
+rendered 40x25 screens (`npm run dev`) before any deploy.
+
 ## Status
 
 Concept stage. Candidate premises live in `docs/premises/`.
