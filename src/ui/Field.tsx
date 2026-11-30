@@ -16,11 +16,12 @@
  * - `enterKeyHint="send"`: the phone's Enter key is ENVOI here (the kit lets
  *   Enter through to FunctionKeys while a zone has the focus).
  * - `touchUp` / `touchDown`: how far the zone's invisible tap box may grow out
- *   of its one grid row. See below, and src/ui/terminal-keys.css.
+ *   of its one grid row. See below, and src/ui/field.css.
  * - The 16 px minimum that keeps iOS from zooming the page on focus is a CSS
- *   rule on `.vtx-field-input`, in src/ui/terminal-keys.css.
+ *   rule on `.vtx-field-input`, in src/ui/field.css.
  */
 import { InputField, type InputFieldProps } from 'videotex-ui';
+import './field.css';
 
 export interface FieldProps extends Omit<InputFieldProps, 'type'> {
   /** Digits only: filters the value and asks phones for a numeric keypad. */

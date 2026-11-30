@@ -1,19 +1,36 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ROWS } from 'videotex-ui';
 
 import { App, baudFromLocation } from './App';
 import { constantRng, createGame, steppingClock, type Game } from './game';
-import { SKIP_REVEAL_KEY, createDisplaySetting } from './ui/display';
+import { SKIP_REVEAL_KEY } from './ui/display';
 import { Field } from './ui/Field';
 import { fold } from './ui/format';
 import { ROW } from './ui/layout';
 import { TOUCH, TOUCH_ROWS } from './ui/pages';
-import { TerminalKeys } from './ui/TerminalKeys';
 
 afterEach(cleanup);
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
+
+const KEY_EVENT: Record<string, { key: string; code: string; shiftKey?: boolean }> = {
+  index: { key: 'Home', code: 'Home' },
+  guide: { key: 'g', code: 'KeyG' },
+  next: { key: 'PageDown', code: 'PageDown' },
+  back: { key: 'PageUp', code: 'PageUp' },
+  repeat: { key: 'End', code: 'End' },
+  correction: { key: 'Backspace', code: 'Backspace' },
+  cancel: { key: 'Escape', code: 'Escape' },
+  send: { key: 'Enter', code: 'Enter' },
+};
+
+function pressShortcut(
+  target: Window | Element,
+  init: { key: string; code: string; shiftKey?: boolean },
+) {
+  fireEvent.keyDown(target, { bubbles: true, ...init });
+}
 
 function mount(overrides: Parameters<typeof createGame>[0] = {}) {
   const game = createGame({
@@ -33,13 +50,11 @@ function mount(overrides: Parameters<typeof createGame>[0] = {}) {
       .map((p) => p.textContent)
       .join('\n');
 
-  /** Click one of the eight Minitel keys. */
+  /** Trigger one of the eight Minitel keys via its keyboard shortcut. */
   const key = (name: string) => {
-    const button = container.querySelector<HTMLButtonElement>(
-      `[data-key="${name}"]`,
-    );
-    if (!button) throw new Error(`no function key "${name}"`);
-    fireEvent.click(button);
+    const init = KEY_EVENT[name];
+    if (!init) throw new Error(`no function key "${name}"`);
+    pressShortcut(window, init);
   };
 
   const choose = (label: RegExp) =>
@@ -153,19 +168,31 @@ describe('the playable path', () => {
 });
 
 describe('Minitel keys', () => {
-  it('maps the physical keyboard through the kit shortcuts', () => {
+  it('maps both navigation keys and historical F1-F8 Minitel keys', () => {
     const t = mount();
-    // Home = SOMMAIRE, PageDown = SUITE, PageUp = RETOUR, End = REPETITION.
-    fireEvent.keyDown(window, { key: 'PageDown' });
+    // Navigation keys: Home = SOMMAIRE, PageDown = SUITE, PageUp = RETOUR, End = REPETITION.
+    pressShortcut(window, { key: 'PageDown', code: 'PageDown' });
     expect(t.game.page.value.id).toBe('BULLETIN');
-    fireEvent.keyDown(window, { key: 'PageDown' });
+    pressShortcut(window, { key: 'PageDown', code: 'PageDown' });
     expect(t.game.page.value.id).toBe('LOG');
-    fireEvent.keyDown(window, { key: 'PageUp' });
+    pressShortcut(window, { key: 'PageUp', code: 'PageUp' });
     expect(t.game.page.value.id).toBe('BULLETIN');
-    fireEvent.keyDown(window, { key: 'End' });
+    pressShortcut(window, { key: 'End', code: 'End' });
     expect(t.game.repaints.value).toBe(1);
     expect(t.status()).toBe('PAGE REAFFICHEE');
-    fireEvent.keyDown(window, { key: 'Home' });
+    pressShortcut(window, { key: 'Home', code: 'Home' });
+    expect(t.game.page.value.id).toBe('SOMMAIRE');
+
+    // Historical STUM 1B F1-F8 aliases: F8 = SUITE, F2 = RETOUR, F3 = REPETITION, F6 = SOMMAIRE, F4 = GUIDE.
+    pressShortcut(window, { key: 'F8', code: 'F8' });
+    expect(t.game.page.value.id).toBe('BULLETIN');
+    pressShortcut(window, { key: 'F3', code: 'F3' });
+    expect(t.game.repaints.value).toBe(2);
+    pressShortcut(window, { key: 'F2', code: 'F2' });
+    expect(t.game.page.value.id).toBe('SOMMAIRE');
+    pressShortcut(window, { key: 'F4', code: 'F4' });
+    expect(t.game.page.value.id).toBe('GUIDE');
+    pressShortcut(window, { key: 'F6', code: 'F6' });
     expect(t.game.page.value.id).toBe('SOMMAIRE');
   });
 
@@ -215,16 +242,50 @@ describe('Minitel keys', () => {
 });
 
 describe('the terminal itself', () => {
-  it('renders the kit components under preact/compat', () => {
+  it('renders the full-screen terminal without on-screen button chrome', () => {
     const t = mount();
-    // Screen, Title, StatusRow, Menu and FunctionKeys all come from the kit.
+    // Screen, Title, StatusRow and Menu all come from the kit; no FunctionKeys chrome.
     expect(t.container.querySelector('.vtx-screen')).toBeTruthy();
+    expect(t.container.querySelector('.vtx-keys')).toBe(null);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
       '3615 PRECOG',
     );
     expect(screen.getByRole('status')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Envoi' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sommaire' })).toBeTruthy();
+  });
+
+  it('opens the info page with ? and lists every keyboard shortcut', () => {
+    const t = mount();
+    expect(screen.queryByRole('dialog')).toBe(null);
+
+    pressShortcut(window, { key: '?', code: 'Slash', shiftKey: true });
+    const dialog = screen.getByRole('dialog');
+    for (const label of [
+      'Home',
+      'F6',
+      'F4',
+      'PageDown',
+      'F8',
+      'PageUp',
+      'F2',
+      'End',
+      'F3',
+      'Backspace',
+      'F7',
+      'Esc',
+      'F5',
+      'Enter',
+      'F1',
+      '?',
+      'L',
+      'I',
+    ]) {
+      expect(dialog.textContent).toContain(label);
+    }
+
+    // Escape closes the info overlay without triggering ANNULATION in the game.
+    pressShortcut(window, { key: 'Escape', code: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBe(null);
+    expect(t.game.page.value.id).toBe('SOMMAIRE');
   });
 
   it('draws at 1200 baud unless the URL asks otherwise', () => {
@@ -238,74 +299,6 @@ describe('the terminal itself', () => {
 describe('touch controls', () => {
   /** What a phone needs: a tap target of at least 44 px (Apple HIG). */
   const MIN_TOUCH_PX = 44;
-
-  /** The kit's own order: the Minitel 1B's two rows of four, read across. */
-  const KEYS = [
-    'index',
-    'cancel',
-    'back',
-    'repeat',
-    'guide',
-    'correction',
-    'next',
-    'send',
-  ];
-
-  it('offers all eight Minitel keys as buttons, below the screen', () => {
-    const t = mount();
-    const row = t.container.querySelector('.app__keys');
-    if (!row) throw new Error('no on-screen key row');
-    const keys = Array.from(
-      row.querySelectorAll<HTMLButtonElement>('.vtx-key'),
-    );
-    expect(keys.map((k) => k.dataset.key)).toEqual(KEYS);
-    expect(keys.every((k) => k.type === 'button')).toBe(true);
-    // 'compact' is the kit's wrapping row, so eight keys fall into two rows on
-    // a phone instead of overflowing. Its 40 px key is raised back to 44 px by
-    // src/ui/terminal-keys.css, which the stylesheet asserts below.
-    expect(row.classList.contains('vtx-keys-compact')).toBe(true);
-  });
-
-  it('gives every key a 44 px tap target', () => {
-    const t = mount();
-    const keys = Array.from(
-      t.container.querySelectorAll<HTMLButtonElement>('.app__keys .vtx-key'),
-    );
-    expect(keys).toHaveLength(8);
-    // src/ui/terminal-keys.css, applied for real: vitest is configured with
-    // css: true, so this is the stylesheet the browser would use.
-    for (const key of keys) {
-      expect(getComputedStyle(key).minHeight).toBe(`${MIN_TOUCH_PX}px`);
-      expect(getComputedStyle(key).touchAction).toBe('manipulation');
-    }
-    const setting = screen.getByRole('button', { name: /affichage/i });
-    expect(getComputedStyle(setting).minHeight).toBe(`${MIN_TOUCH_PX}px`);
-  });
-
-  it('runs every key through the same handler as the physical keyboard', () => {
-    const tapped = mount();
-    tapped.key('next');
-    const byTap = tapped.game.page.value;
-
-    cleanup();
-    const typed = mount();
-    fireEvent.keyDown(window, { key: 'PageDown' });
-    expect(typed.game.page.value).toEqual(byTap);
-  });
-
-  it('sends all eight keys to the one handler when tapped', () => {
-    const onKey = vi.fn();
-    const display = createDisplaySetting();
-    const { container } = render(
-      <TerminalKeys onKey={onKey} display={display} />,
-    );
-    const keys = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.app__keys .vtx-key'),
-    );
-    expect(keys).toHaveLength(8);
-    for (const button of keys) fireEvent.click(button);
-    expect(onKey.mock.calls.flat()).toEqual(KEYS);
-  });
 
   it('keeps every form zone above the phone keyboard', () => {
     // A zone low on the page is typed blind: the keyboard covers it.
@@ -445,7 +438,7 @@ describe('touch controls', () => {
     // listener from inside the input, which the kit allows only because the
     // zone carries data-vtx-field.
     expect(zone.hasAttribute('data-vtx-field')).toBe(true);
-    fireEvent.keyDown(zone, { key: 'Enter', bubbles: true });
+    pressShortcut(zone, { key: 'Enter', code: 'Enter' });
 
     expect(t.game.corrections.value).toHaveLength(1);
     expect(t.game.page.value.id).toBe('CASE');
@@ -478,21 +471,16 @@ describe('touch controls', () => {
     expect(input?.getAttribute('inputmode')).toBe('numeric');
   });
 
-  it('skips the 1200-baud reveal when the setting is on, and remembers it', () => {
+  it('skips the 1200-baud reveal when toggled via the I shortcut, and remembers it', () => {
     localStorage.clear();
     const game = createGame({ clock: AT(), rng: constantRng(0.999) });
     // No `baud` prop: the App reads the setting.
     const { container } = render(<App game={game} />);
-    const toggle = screen.getByRole('button', {
-      name: /affichage instantané/i,
-    });
 
     // Off by default: the page is drawing, so the kit hides the overlay.
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(container.querySelector('.vtx-revealing')).toBeTruthy();
 
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    pressShortcut(window, { key: 'i', code: 'KeyI' });
     expect(container.querySelector('.vtx-revealing')).toBe(null);
     expect(localStorage.getItem(SKIP_REVEAL_KEY)).toBe('1');
 
@@ -500,11 +488,6 @@ describe('touch controls', () => {
     cleanup();
     const again = render(<App game={game} />);
     expect(again.container.querySelector('.vtx-revealing')).toBe(null);
-    expect(
-      screen
-        .getByRole('button', { name: /affichage instantané/i })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
     localStorage.clear();
   });
 

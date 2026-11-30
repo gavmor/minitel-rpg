@@ -5,189 +5,34 @@
 html,
 body {
   margin: 0;
+  height: 100%;
+  overflow: hidden;
   background: #000;
 }
 
 /*
- * The app is one viewport-sized box: the 40x25 screen, then the function keys.
- *
- * `100dvh` rather than `100vh` so the box tracks mobile Safari's and Chrome's
- * collapsing address bar — with `100vh` the bottom of the layout sits behind
- * browser chrome and the last screen rows (and the keys) are clipped. Every
- * edge pads to at least its `env(safe-area-inset-*)`, so a notch, a rounded
- * corner or the iOS home indicator never lands on a key; `viewport-fit=cover`
- * in index.html is what makes those insets non-zero.
- *
- * The four insets are kept as separate variables because the fit arithmetic
- * further down has to subtract exactly the padding that was applied.
+ * Full-screen Minitel canvas: the 40x25 CRT fills the viewport (344x274 dots
+ * including the 12-dot CRT bezel) while respecting device safe-area insets.
+ * `container-type: size` lets `.app__screen` compute `--vtx-px` from `100cqw`
+ * and `100cqh` so the canvas scales smoothly to edge-to-edge full-screen on
+ * both desktop and mobile without scrollbars or button chrome.
  */
 #app {
-  --app-pad: 0.75rem;
-  --app-gap: 0.75rem;
-  /*
-   * Height the key area gets below the screen in portrait. It must be at
-   * least what src/ui/TerminalKeys.tsx actually measures, or `#app` grows
-   * past the box the screen was fitted into: two 44 px key rows + an 8 px
-   * grid gap + a 0.5 rem column gap + the 44 px setting button = 148 px.
-   * At 9rem (144 px) the document overflowed by 4 px wherever the screen was
-   * height-bound rather than width-bound, i.e. below ~450 px of layout
-   * height (QA t_ea95c9aa, D4: `#app` measured 403.9 px in a 400 px box).
-   */
-  --app-keys-reserve: 9.25rem;
-  /* Width the key area gets beside the screen in landscape. */
-  --app-keys-column: 11.5rem;
-
-  --app-pad-top: max(var(--app-pad), env(safe-area-inset-top));
-  --app-pad-right: max(var(--app-pad), env(safe-area-inset-right));
-  --app-pad-bottom: max(var(--app-pad), env(safe-area-inset-bottom));
-  --app-pad-left: max(var(--app-pad), env(safe-area-inset-left));
-
-  /* Height left for the screen once padding and the key area are taken out. */
-  --app-avail-h: calc(
-    100dvh - var(--app-pad-top) - var(--app-pad-bottom) - var(--app-gap) -
-      var(--app-keys-reserve)
-  );
-
   box-sizing: border-box;
-  min-height: 100dvh;
-  padding: var(--app-pad-top) var(--app-pad-right) var(--app-pad-bottom)
-    var(--app-pad-left);
+  width: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--app-gap);
-
-  /*
-   * Lets the rules below say `100cqw` for "the width #app actually has for its
-   * children": the viewport minus this padding and minus a desktop scrollbar,
-   * measured by the browser instead of re-derived from `100dvw` (which counts
-   * the scrollbar and would overflow a narrow desktop window).
-   */
-  container-type: inline-size;
+  overflow: hidden;
+  container-type: size;
 }
 
-/*
- * Screen's `scale="auto"` picks the largest whole dot size that fits its own
- * width (it measures the root element with a ResizeObserver). It does not look
- * at height, so on a wide desktop the 344x274-dot CRT grows taller than the
- * viewport and pushes FunctionKeys below the fold. Cap the width by what the
- * remaining height can afford.
- */
 .app__screen {
-  width: 100%;
+  width: auto;
   min-width: 0;
-  max-width: calc(var(--app-avail-h) * 344 / 274);
-}
-
-/*
- * Phones: fit the grid to the width instead of taking the kit's whole-dot step.
- *
- * 711px is where the kit's integer auto-scale first reaches 2x with `crt`
- * (2 * (320 + 2 * 12) = 712 CSS px). No phone gets there, so on every phone
- * `scale="auto"` settles on a 1px dot and leaves the rest of the width as
- * centred margin: 31px wasted at 375, 68px at 412. Overriding `--vtx-px` with
- * the fractional dot that exactly fills the box gives 1.07x at 375 and 1.17x
- * at 412 — a 14.4px and a 15.9px glyph instead of 13.5px.
- *
- * The trade-off, measured in docs/mobile-notes.md §5: a fractional dot puts
- * the kit's one-dot details on half device pixels. The underline
- * (`bottom / 100% var(--vtx-px)`) and the CRT scanlines (a repeating gradient
- * with a `--vtx-px` period) go from hairlines to grey smears, and inverse-video
- * cells get edges that do not all round the same way. The one effect bad enough
- * to refuse this — Mosaic sixels, whose percentage-positioned background layers
- * seam visibly off an integer grid — does not apply here: 3615 PRECOG draws no
- * mosaics (src/ui/pages.ts is text and double-size titles only). Glyphs are
- * VT323 vector text and antialias at any size. On a 40-column page read at
- * arm's length the extra 7-17% of glyph is worth more than a crisp scanline,
- * and pinch-zoom stays available (index.html does not set `user-scalable=no`).
- *
- * Above 711px the override is off: desktops have room for a whole 2x or 3x dot,
- * where the kit's integer scaling is both sharp and large enough.
- *
- * `!important` is load-bearing: Screen writes `--vtx-px` as an inline style on
- * the same element, and only an important declaration outranks that.
- * 344 = 320 dots + 2 * 12 for the `crt` border App.tsx asks for; 274 = 250 + 24.
- */
-@media (max-width: 711px) {
-  #app {
-    /* Pay less of the scarce width to padding; the safe-area floors still hold. */
-    --app-pad: 0.25rem;
-  }
-
-  .app__screen {
-    max-width: none;
-    --vtx-px: min(calc(100cqw / 344), calc(var(--app-avail-h) / 274)) !important;
-  }
-
-  /*
-   * The kit's own narrow-screen key type, applied up to this breakpoint instead
-   * of its `width <= 420px` one. Measured at 430x932: ANNULATION overflows its
-   * `faithful` track by 8px and CORRECTION by 4px at the default 12px, because
-   * 430px-wide phones sit just past the kit's cutoff while the French labels
-   * stay just as long. Same declarations as the kit's rule, so it is a no-op
-   * wherever that one already fires, and harmless under `layout="compact"`.
-   */
-  #app .vtx-key {
-    padding-inline: 0.3em;
-    font-size: 10px;
-    letter-spacing: 0.02em;
-  }
-}
-
-/*
- * Landscape on a phone: height is the scarce axis (an 812x375 viewport has
- * 375px for a screen that wants 274 dots), so stacking the keys under the
- * screen would crush it. Put them in a column beside it and give the screen the
- * full height. The `max-height` bound keeps desktop and tablet landscape —
- * also `orientation: landscape` — on the stacked portrait-style layout.
- */
-@media (orientation: landscape) and (max-height: 560px) {
-  #app {
-    flex-direction: row;
-    --app-pad: 0.25rem;
-    --app-avail-h: calc(100dvh - var(--app-pad-top) - var(--app-pad-bottom));
-  }
-
-  .app__screen {
-    flex: 1 1 auto;
-    max-width: none;
-    --vtx-px: min(
-      calc((100cqw - var(--app-keys-column) - var(--app-gap)) / 344),
-      calc(var(--app-avail-h) / 274)
-    ) !important;
-  }
-
-  /*
-   * The key area is "whatever #app's other child is", so this still places the
-   * keys if the key task wraps FunctionKeys in a component of its own. The
-   * re-layout below is keyed on the kit's container class instead, since it is
-   * undoing specifically what that container does: `faithful` is an inline-grid
-   * of four 9em tracks (re-tracked here to two) and `compact` is a wrapping flex
-   * row (re-wrapped here into columns). A custom key container is expected to
-   * handle its own narrow-column arrangement.
-   */
-  #app > :not(.app__screen) {
-    box-sizing: border-box;
-    flex: 0 0 var(--app-keys-column);
-    width: var(--app-keys-column);
-    align-self: center;
-  }
-
-  #app .vtx-keys {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex-direction: column;
-    flex-wrap: wrap;
-    align-content: center;
-  }
-
-  /*
-   * The kit's own narrow-screen key type: its `width <= 420px` rule does not
-   * fire when the phone is turned sideways, but the labels are just as long.
-   */
-  #app .vtx-key {
-    padding-inline: 0.3em;
-    font-size: 10px;
-    letter-spacing: 0.02em;
-  }
+  max-width: none;
+  --vtx-px: min(calc(100cqw / 344), calc(100cqh / 274)) !important;
 }

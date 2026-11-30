@@ -784,6 +784,21 @@ export function createCatalogSchema(
     'control.display': OFF_GRID,
     'control.display.value': { ...OFF_GRID, sampleValues: { on: 'yes' } },
 
+    /** The `?` info overlay listing all keyboard shortcuts. Off the grid. */
+    'info.title': OFF_GRID,
+    'info.closeHint': OFF_GRID,
+    'info.section.minitel': OFF_GRID,
+    'info.section.terminal': OFF_GRID,
+    'info.action.info': OFF_GRID,
+    'info.key.sommaire': OFF_GRID,
+    'info.key.guide': OFF_GRID,
+    'info.key.suite': OFF_GRID,
+    'info.key.retour': OFF_GRID,
+    'info.key.repetition': OFF_GRID,
+    'info.key.correction': OFF_GRID,
+    'info.key.annulation': OFF_GRID,
+    'info.key.envoi': OFF_GRID,
+
     /** Accessible names for the screen, the overlaid kit components and the
      * form zones. Announced, never printed, so they keep their accents and
      * claim no columns — `src/App.tsx` passes them straight from `t()`. */

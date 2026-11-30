@@ -9,7 +9,7 @@
  * keyboard shortcuts both arrive through `FunctionKeys.onKey`.
  */
 import { computed } from '@preact/signals';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import {
   Menu,
   Screen,
@@ -28,8 +28,9 @@ import {
 import { createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
 import { verbatim } from './ui/format';
+import { InfoOverlay } from './ui/InfoOverlay';
 import { MINITEL_KEY } from './ui/keys';
-import { TerminalKeys } from './ui/TerminalKeys';
+import { useTerminalShortcuts } from './ui/shortcuts';
 import { COL, ROW, TITLE_WIDTH } from './ui/layout';
 import {
   TOUCH,
@@ -71,6 +72,7 @@ export interface AppProps {
 export function App({ game, baud }: AppProps = {}) {
   const g = game ?? defaultGame;
   const ui = useMemo(() => createUiState(), [g]);
+  const [infoOpen, setInfoOpen] = useState(false);
   const display = useMemo(
     () =>
       createDisplaySetting(
@@ -235,6 +237,14 @@ export function App({ game, baud }: AppProps = {}) {
     say(null);
   }
 
+  useTerminalShortcuts({
+    onKey,
+    display,
+    infoOpen,
+    onToggleInfo: () => setInfoOpen((open) => !open),
+    onCloseInfo: () => setInfoOpen(false),
+  });
+
   return (
     <>
       <Screen
@@ -249,7 +259,7 @@ export function App({ game, baud }: AppProps = {}) {
         <StatusRow {...serviceRow(ui.message.value, m.units)} />
         {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
       </Screen>
-      <TerminalKeys onKey={onKey} display={display} />
+      <InfoOverlay open={infoOpen} display={display} />
     </>
   );
 }

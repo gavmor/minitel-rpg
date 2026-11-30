@@ -35,7 +35,6 @@ import {
   cleanup,
   fireEvent,
   render,
-  screen,
 } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COLS, PageBuilder, ROWS, Screen, Title } from 'videotex-ui';
@@ -270,10 +269,6 @@ function speak(when: Locale): void {
   });
 }
 
-/** The language switcher, found the way a reader's thumb finds it. */
-const switcher = () =>
-  screen.getByRole('button', { name: /^(langue|language)\b/i });
-
 function reset(): void {
   localStorage.clear();
   history.replaceState(null, '', '/');
@@ -291,12 +286,6 @@ describe('the composed 40 x 25 frame', () => {
     it(`fits every ${when} page, chrome and all, with the worst values`, () => {
       locale.value = when;
       const t = mount();
-      // The switcher is on the page for every assertion below, and outside
-      // the frame: that is the claim being tested, not an assumption.
-      expect(switcher()).toBeTruthy();
-      expect(
-        t.container.querySelector('.vtx-screen')?.contains(switcher()),
-      ).toBe(false);
 
       const drawn: string[] = [];
       for (const page of ALL_PAGES) {
@@ -463,12 +452,12 @@ describe('switching language at runtime', () => {
     );
   });
 
-  it('follows the switcher as well as the signal, on the page itself', () => {
+  it('follows the L language shortcut as well as the signal, on the page itself', () => {
     const t = mount();
     t.show({ id: 'GUIDE' });
     expect(composeFrame(t.container).join('\n')).toContain('GUIDE DU SERVICE');
 
-    fireEvent.click(switcher());
+    fireEvent.keyDown(window, { key: 'l', code: 'KeyL' });
 
     expect(locale.value).toBe('en');
     expect(composeFrame(t.container).join('\n')).toContain(

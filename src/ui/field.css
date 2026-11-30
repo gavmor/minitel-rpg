@@ -1,0 +1,20 @@
+/*
+ * Phone affordances for the kit's input zones (D3 / iOS zoom prevention).
+ * Kept with Field.tsx so standalone Field renders and App both get them.
+ */
+.vtx-field-input {
+  font-size: 16px;
+}
+
+.vtx-layer .vtx-field-input {
+  --app-touch-height: min(
+    44px,
+    calc(var(--vtx-cell-h) * var(--app-touch-rows, 1))
+  );
+  top: calc((100% - var(--app-touch-height)) * var(--app-touch-bias, 0));
+  bottom: auto;
+  height: var(--app-touch-height);
+  min-height: 100%;
+  z-index: 1;
+  touch-action: manipulation;
+}
