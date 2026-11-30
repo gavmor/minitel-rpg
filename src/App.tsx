@@ -28,12 +28,12 @@ import {
 import { createDisplaySetting } from './ui/display';
 import { Field } from './ui/Field';
 import { verbatim } from './ui/format';
-import { InfoOverlay } from './ui/InfoOverlay';
 import { MINITEL_KEY } from './ui/keys';
 import { useTerminalShortcuts } from './ui/shortcuts';
 import { COL, ROW, TITLE_WIDTH } from './ui/layout';
 import {
   TOUCH,
+  buildInfoPage,
   bulletinItems,
   buildPage,
   caseItems,
@@ -82,6 +82,10 @@ export function App({ game, baud }: AppProps = {}) {
   );
   const model = useMemo(() => computed(() => screenModel(g)), [g]);
   const page = useMemo(() => computed(() => buildPage(model.value)), [model]);
+  const infoPage = useMemo(
+    () => computed(() => buildInfoPage(display.skipReveal.value)),
+    [display],
+  );
   const revealKey = useMemo(() => computed(() => revealKeyOf(g)), [g]);
   const rate = baud ?? display.baud.value;
 
@@ -246,21 +250,19 @@ export function App({ game, baud }: AppProps = {}) {
   });
 
   return (
-    <>
-      <Screen
-        page={page.value}
-        revealKey={revealKey.value}
-        baud={rate}
-        crt
-        palette="color"
-        className="app__screen"
-        aria-label={t('aria.screen')}
-      >
-        <StatusRow {...serviceRow(ui.message.value, m.units)} />
-        {overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
-      </Screen>
-      <InfoOverlay open={infoOpen} display={display} />
-    </>
+    <Screen
+      page={infoOpen ? infoPage.value : page.value}
+      revealKey={infoOpen ? 'INFO' : revealKey.value}
+      baud={infoOpen ? false : rate}
+      crt
+      palette="color"
+      className="app__screen"
+      aria-label={t('aria.screen')}
+    >
+      <StatusRow {...serviceRow(ui.message.value, m.units)} />
+      {!infoOpen &&
+        overlay(m, ui, { onSommaire, onBulletin, onCaseAction, onMailbox })}
+    </Screen>
   );
 }
 

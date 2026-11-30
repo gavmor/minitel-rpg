@@ -257,39 +257,43 @@ describe('the terminal itself', () => {
     expect(screen.getByRole('status')).toBeTruthy();
   });
 
-  it('opens the info page with ? and lists every keyboard shortcut', () => {
+  it('opens the info page with ? inside the terminal and lists every keyboard shortcut', () => {
     const t = mount();
-    expect(screen.queryByRole('dialog')).toBe(null);
+    const unitsBefore = t.game.units.value;
+    expect(t.text()).not.toContain('RACCOURCIS CLAVIER');
 
     pressShortcut(window, { key: '?', code: 'Slash', shiftKey: true });
-    const dialog = screen.getByRole('dialog');
+    expect(screen.queryByRole('dialog')).toBe(null);
+    const body = t.text();
+    expect(body).toContain('RACCOURCIS CLAVIER');
     for (const label of [
-      'Home',
-      'F6',
-      'F4',
-      'PageDown',
-      'F8',
-      'PageUp',
-      'F2',
-      'End',
-      'F3',
-      'Backspace',
-      'F7',
-      'Esc',
-      'F5',
-      'Enter',
-      'F1',
+      'HOME/F6',
+      'G/F4',
+      'PGDN/F8',
+      'PGUP/F2',
+      'END/F3',
+      'BKSP/F7',
+      'ESC/F5',
+      'ENTER/F1',
       '?',
       'L',
       'I',
     ]) {
-      expect(dialog.textContent).toContain(label);
+      expect(body).toContain(label);
     }
+    // Underlying SOMMAIRE menu is hidden while the info page is open.
+    expect(screen.queryByRole('button', { name: /bulletin/i })).toBe(null);
 
-    // Escape closes the info overlay without triggering ANNULATION in the game.
+    // Switching language updates the info page in place.
+    pressShortcut(window, { key: 'l', code: 'KeyL' });
+    expect(t.text()).toContain('KEYBOARD SHORTCUTS');
+    expect(t.text()).toContain('LANGUAGE: ENGLISH');
+
+    // Escape closes the info page without triggering ANNULATION or costing units.
     pressShortcut(window, { key: 'Escape', code: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBe(null);
+    expect(t.text()).not.toContain('KEYBOARD SHORTCUTS');
     expect(t.game.page.value.id).toBe('SOMMAIRE');
+    expect(t.game.units.value).toBe(unitsBefore);
   });
 
   it('draws at 1200 baud unless the URL asks otherwise', () => {

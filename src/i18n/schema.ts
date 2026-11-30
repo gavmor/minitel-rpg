@@ -784,20 +784,20 @@ export function createCatalogSchema(
     'control.display': OFF_GRID,
     'control.display.value': { ...OFF_GRID, sampleValues: { on: 'yes' } },
 
-    /** The `?` info overlay listing all keyboard shortcuts. Off the grid. */
-    'info.title': OFF_GRID,
-    'info.closeHint': OFF_GRID,
-    'info.section.minitel': OFF_GRID,
-    'info.section.terminal': OFF_GRID,
-    'info.action.info': OFF_GRID,
-    'info.key.sommaire': OFF_GRID,
-    'info.key.guide': OFF_GRID,
-    'info.key.suite': OFF_GRID,
-    'info.key.retour': OFF_GRID,
-    'info.key.repetition': OFF_GRID,
-    'info.key.correction': OFF_GRID,
-    'info.key.annulation': OFF_GRID,
-    'info.key.envoi': OFF_GRID,
+    /** The `?` info page listing all keyboard shortcuts, drawn on the 40x25 grid. */
+    'info.title': HEADER_TITLE,
+    'info.closeHint': HINT,
+    'info.section.minitel': TEXT_ROW,
+    'info.section.terminal': TEXT_ROW,
+    'info.action.info': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.sommaire': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.guide': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.suite': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.retour': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.repetition': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.correction': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.annulation': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
+    'info.key.envoi': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },
 
     /** Accessible names for the screen, the overlaid kit components and the
      * form zones. Announced, never printed, so they keep their accents and

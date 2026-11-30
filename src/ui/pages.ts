@@ -26,7 +26,7 @@
  *   guide, the DATE/LIEU line of a report — are `verbatim()` or `column()` and
  *   are never re-flowed, because their meaning is in their alignment.
  */
-import { COLS, LAST_ROW, type Page } from 'videotex-ui';
+import { COLS, LAST_ROW, type FunctionKeyName, type Page } from 'videotex-ui';
 
 import {
   COSTS,
@@ -48,12 +48,13 @@ import {
   statusLabel,
   verbatim,
 } from './format';
-import { locale, t, text, type TextRef } from '../i18n';
+import { locale, t, text, type MessageId, type TextRef } from '../i18n';
 import {
   BULLETIN,
   COL,
   GUIDE_GLOSS_COL,
   HEADER,
+  INFO_KEY_COLS,
   MENU_LABEL_WIDTH,
   RESOLUTION,
   ROW,
@@ -61,6 +62,7 @@ import {
   TARIFF_PAD_MIN,
   WIDTH,
 } from './layout';
+import { SHORTCUTS, type ShortcutEntry } from './shortcuts';
 
 /**
  * Rows a zone's tap box may grow into. Five rows, split around the drawn row.
@@ -936,4 +938,93 @@ export function buildPage(model: ScreenModel): Page {
     case 'GUIDE':
       return guide(model, b);
   }
+}
+
+const INFO_KEY_ABBREV: Record<string, string> = {
+  PageDown: 'PgDn',
+  PageUp: 'PgUp',
+  Backspace: 'Bksp',
+};
+
+const INFO_MINITEL_ID: Record<FunctionKeyName, MessageId> = {
+  index: 'info.key.sommaire',
+  guide: 'info.key.guide',
+  next: 'info.key.suite',
+  back: 'info.key.retour',
+  repeat: 'info.key.repetition',
+  correction: 'info.key.correction',
+  cancel: 'info.key.annulation',
+  send: 'info.key.envoi',
+};
+
+function infoKeyLabel(entry: ShortcutEntry): string {
+  return entry.keys.map((k) => INFO_KEY_ABBREV[k] ?? k).join('/');
+}
+
+function infoDescription(entry: ShortcutEntry, skipReveal: boolean): string {
+  if (entry.group === 'minitel' && entry.minitelKey) {
+    return t(INFO_MINITEL_ID[entry.minitelKey]);
+  }
+  switch (entry.action) {
+    case 'info':
+      return t('info.action.info');
+    case 'language':
+      return `${t('control.language')}: ${t('control.language.name', {
+        code: locale.value,
+      })}`;
+    case 'display':
+      return `${t('control.display')}: ${t('control.display.value', {
+        on: skipReveal ? 'yes' : 'no',
+      })}`;
+    default:
+      return '';
+  }
+}
+
+/**
+ * Draw the `?` keyboard-shortcut page as a native 40x25 Videotex screen.
+ *
+ * Kept out of the game core's page stack so consulting shortcuts never
+ * modifies game state, history, or unit balance.
+ */
+export function buildInfoPage(skipReveal: boolean): Page {
+  const b = new FoldingPageBuilder(locale.value);
+  const loc = b.locale;
+
+  header(b, t('info.title'), '?');
+
+  b.moveTo(3, COL.TEXT).print(
+    verbatim(t('info.section.minitel'), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+  );
+  const minitel = SHORTCUTS.filter((s) => s.group === 'minitel');
+  minitel.forEach((entry, i) => {
+    const row = 5 + i;
+    b.moveTo(row, COL.TEXT).print(
+      column(infoKeyLabel(entry), INFO_KEY_COLS, loc),
+      { fg: 'yellow' },
+    );
+    b.moveTo(row, COL.TEXT + INFO_KEY_COLS).print(
+      verbatim(infoDescription(entry, skipReveal), loc, WIDTH.INFO_DESC),
+    );
+  });
+
+  b.moveTo(14, COL.TEXT).print(
+    verbatim(t('info.section.terminal'), loc, WIDTH.TEXT),
+    { fg: 'cyan' },
+  );
+  const terminal = SHORTCUTS.filter((s) => s.group === 'terminal');
+  terminal.forEach((entry, i) => {
+    const row = 16 + i;
+    b.moveTo(row, COL.TEXT).print(
+      column(infoKeyLabel(entry), INFO_KEY_COLS, loc),
+      { fg: 'yellow' },
+    );
+    b.moveTo(row, COL.TEXT + INFO_KEY_COLS).print(
+      verbatim(infoDescription(entry, skipReveal), loc, WIDTH.INFO_DESC),
+    );
+  });
+
+  hint(b, { id: 'info.closeHint' });
+  return b.build();
 }

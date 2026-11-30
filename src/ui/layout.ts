@@ -86,6 +86,9 @@ export const HEADER = {
 /** The guide's key legend: `REPETITION . ` is 13 wide, and the gloss starts after it. */
 export const GUIDE_GLOSS_COL = 13;
 
+/** The `?` info page's keycap column: `ENTER/F1 ` is 9 wide, and the description starts after it. */
+export const INFO_KEY_COLS = 9;
+
 /**
  * The bulletin's first two columns, in characters: the reference and the
  * subject. What is left of the menu label after them and a blank each is the
@@ -132,6 +135,7 @@ export interface Geometry {
   readonly col: { readonly [K in keyof typeof COL]: number };
   readonly header: { readonly [K in keyof typeof HEADER]: number };
   readonly guideGlossCol: number;
+  readonly infoKeyCols: number;
   readonly bulletin: { readonly [K in keyof typeof BULLETIN]: number };
   readonly resolution: {
     readonly REF: number;
@@ -149,6 +153,7 @@ export const GEOMETRY: Geometry = {
   col: COL,
   header: HEADER,
   guideGlossCol: GUIDE_GLOSS_COL,
+  infoKeyCols: INFO_KEY_COLS,
   bulletin: BULLETIN,
   resolution: RESOLUTION,
   stateCols: STATE_COLS,
@@ -203,6 +208,8 @@ export function widthsOf(g: Geometry) {
     SUBSCRIBER: g.subscriberCols,
     /** A key legend's gloss in the guide. */
     GUIDE_GLOSS: text - g.guideGlossCol,
+    /** A shortcut description on the `?` info page (with a 1-col right margin). */
+    INFO_DESC: text - g.infoKeyCols - 1,
     /** One cell of the guide's two-column tariff table: two share a row with
      * a blank between them. */
     TARIFF_CELL: Math.floor((text - 1) / 2),

@@ -184,9 +184,9 @@
   "info.key.guide": "GUIDE — Guide du service",
   "info.key.suite": "SUITE — Page suivante",
   "info.key.retour": "RETOUR — Page précédente",
-  "info.key.repetition": "RÉPÉTITION — Réafficher la page",
+  "info.key.repetition": "RÉPÉTITION — Réafficher",
   "info.key.correction": "CORRECTION — Corriger la page",
-  "info.key.annulation": "ANNULATION — Annuler / renoncer",
+  "info.key.annulation": "ANNULATION — Annuler",
   "info.key.envoi": "ENVOI — Valider / consulter",
 
   "aria.screen": "3615 PRÉCOG",

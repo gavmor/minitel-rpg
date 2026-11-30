@@ -12,6 +12,7 @@ import {
 import { DEFAULT_LOCALE, locale } from '../i18n';
 import { ROW } from './layout';
 import {
+  buildInfoPage,
   buildPage,
   bulletinItems,
   keyboardHintText,
@@ -280,5 +281,24 @@ describe('accessible text', () => {
     game.page.value = { id: 'SOMMAIRE' };
     const spoken = pageToPlainText(buildPage(screenModel(game)));
     expect(spoken.join(' ')).toContain('BUREAU DE PREVISION DES DELITS');
+  });
+});
+
+describe('info page (?)', () => {
+  it('draws a 40x25 Videotex page listing Minitel and terminal shortcuts in both locales', () => {
+    for (const loc of ['fr', 'en'] as const) {
+      locale.value = loc;
+      const page = buildInfoPage(false);
+      const rendered = pageToText(page).split('\n');
+      expect(rendered).toHaveLength(ROWS);
+      for (const line of rendered) {
+        expect(line.length).toBeLessThanOrEqual(COLS);
+      }
+      const joined = rendered.join('\n');
+      expect(joined).toContain('HOME/F6');
+      expect(joined).toContain('ENTER/F1');
+      expect(joined).toContain(loc === 'fr' ? 'RACCOURCIS CLAVIER' : 'KEYBOARD SHORTCUTS');
+      expect(joined).toContain(loc === 'fr' ? 'FRANCAIS' : 'ENGLISH');
+    }
   });
 });
