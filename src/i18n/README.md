@@ -57,7 +57,10 @@ taken from every page in every locale — so its text is not folded either.
   once at the render boundary in `src/ui/format.ts`, and the order there is
   **fold → wrap → pad/fit**: folding changes length (`Œ`→`OE`, `ß`→`SS`,
   `…`→`...`), so wrapping must measure the folded string.
-  `index.test.ts` pins what actually arrives at that boundary.
+  `index.test.ts` pins what actually arrives at that boundary, and
+  `src/ui/frame.test.tsx` measures what leaves it: the composed screen — the
+  page *plus* every overlaid kit component — rebuilt from the DOM and checked
+  at 40 × 25 printable ASCII, every page, both locales, worst-case values.
 - **Missing translations fall back to French**, not to the raw id, and are
   recorded in `missingTranslations()` so a parity suite can read the backlog.
 
@@ -91,7 +94,7 @@ The prefixes, each one a region of the 40 × 25 frame:
 
 | Prefix                           | Where it lands                                                |
 | -------------------------------- | ------------------------------------------------------------- |
-| `title.*`                        | the double-size `Title`, rows 3-4 of the index                |
+| `title.*`                        | the double-size `Title`, rows 3-4 of the index — 19 characters, because each is two cells wide |
 | `header.title.*`                 | the blue header's title field, row 1, 28 columns              |
 | `header.tag.*`                   | the blue header's right-hand tag, row 1, 9 columns            |
 | `menu.item.*`                    | a kit `Menu` label, 35 columns from column 4                  |
@@ -201,16 +204,28 @@ after looking at the rendered 40×25 screens (`npm run dev`). Treat the French
 as the source of truth; `fr.json` is also what an untranslated id falls back
 to.
 
-## Catalog parity, with upstream tooling
+## Catalog parity
+
+Two gates, and they overlap on purpose.
+
+`src/i18n/parity.test.ts` runs with `npm test`. It parses every message in
+every catalog with `@formatjs/icu-messageformat-parser` — the runtime's own
+parser — and fails when the catalogs stop naming the same ids, or when one
+message's placeholders drift from another's. A `{name}` typed `{nmae}` is
+valid ICU, formats without an error, and prints the braces on the page in one
+language only; a `{count, number}` that lost its `number` prints `9999` where
+the row was measured at `9 999`. Both are set comparisons, not regexes over
+braces, so a placeholder inside a plural branch counts like any other.
 
 ```
 npm run i18n:verify
 ```
 
-`formatjs verify` (from `@formatjs/cli`, same family as the runtime) compares
-every catalog against the French source and exits non-zero on a missing or
-extra key — no hand-rolled parity script. It is deliberately NOT part of
-`npm test`: `en.json` is expected to lag `fr.json` while content migrates.
+is the same ground from the command line, for a translator working outside
+the suite: `formatjs verify` (from `@formatjs/cli`) with `--missing-keys
+--extra-keys --structural-equality` against the French source. It stays a
+separate command rather than a `pretest` hook — the suite is the gate, this
+is the tool.
 
 ## What else exists upstream, and why it is not here yet
 

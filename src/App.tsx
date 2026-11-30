@@ -33,6 +33,7 @@ import { TerminalKeys } from './ui/TerminalKeys';
 import {
   COL,
   ROW,
+  TITLE_WIDTH,
   TOUCH,
   bulletinItems,
   buildPage,
@@ -276,8 +277,8 @@ function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
     case 'SOMMAIRE':
       return (
         <>
-          <Title level={1} row={ROW.SOMMAIRE_TITLE} col={2}>
-            {verbatim(t('title.service'), locale.value, 28)}
+          <Title level={1} row={ROW.SOMMAIRE_TITLE} col={COL.TITLE}>
+            {verbatim(t('title.service'), locale.value, TITLE_WIDTH)}
           </Title>
           <Menu
             aria-label={t('aria.menu.index')}

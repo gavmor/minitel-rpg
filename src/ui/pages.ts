@@ -86,7 +86,26 @@ export const COL = {
   MESSAGE_TO: 15,
   /** Where the mailbox prints a message's timestamp. */
   MAILBOX_STAMP: 27,
+  /** Where the index's double-size banner starts (`Title`, src/App.tsx). */
+  TITLE: 2,
 } as const;
+
+/**
+ * Characters the index's banner can show: nineteen, not thirty-eight.
+ *
+ * `Title` draws it double-size, so every character is two cells wide
+ * (`sizeSpan`, videotex-ui/core/cell) and the 38 columns it has at
+ * {@link COL.TITLE} hold half that many characters.
+ *
+ * Past them the kit does not clip, it *wraps*: the twentieth character lands
+ * on row 5, and a double-height character covers the row above it, so the
+ * overflow erases the first half of the banner that was just drawn — a
+ * twenty-six character title came back as seven. Cutting here is what keeps a
+ * longer translation to a shortened title instead of a corrupted one, and
+ * `WIDTH.TITLE_BANNER` (src/i18n/schema.ts) states the same budget where the
+ * width gate can read it.
+ */
+export const TITLE_WIDTH = Math.floor((COLS - COL.TITLE) / 2);
 
 /**
  * Rows a zone's tap box may grow into. Five rows, split around the drawn row.

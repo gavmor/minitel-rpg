@@ -70,6 +70,17 @@ export const WIDTH = {
   BODY: COLS,
   /** The blue header's title: `verbatim(title, locale, 28)` in `header()`. */
   HEADER_TITLE: 28,
+  /**
+   * The index's double-size banner, in characters rather than columns.
+   *
+   * `Title` draws it at column 2 with every character two cells wide
+   * (`TITLE_WIDTH`, `src/ui/pages.ts`), so the 38 columns it occupies hold
+   * nineteen characters. Not the 28 of a header title: past its width the kit
+   * wraps the banner onto the row below, where the double height of the
+   * overflow covers — and erases — the start of the line it just drew. A
+   * budget of 28 here would pass a translation the screen cannot draw.
+   */
+  TITLE_BANNER: Math.floor((COLS - 2) / 2),
   /** The header's right-hand tag: `verbatim(right, locale, 9)` in `header()`. */
   HEADER_TAG: 9,
   /** A menu label; the kit prints `" N "` then a blank first. */
@@ -350,8 +361,9 @@ export const catalogSchema: Readonly<Record<MessageId, MessageConstraint>> = {
 
   /** The only thing the `Title` component draws, and the only id in its slot.
    * Separate from `header.title.index` even though both read «3615 PRÉCOG»:
-   * one is a double-size banner, the other a 28-column header field. */
-  'title.service': { mode: 'verbatim', maxCols: WIDTH.HEADER_TITLE },
+   * one is a double-size banner — nineteen characters, see
+   * {@link WIDTH.TITLE_BANNER} — the other a 28-column header field. */
+  'title.service': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
 
   // --- the blue header, row 1 ----------------------------------------------
 
