@@ -31,7 +31,7 @@ function check(
 
 describe('the shipped catalogs', () => {
   it('fit every box the manifest gives them, in every locale', () => {
-    expect(report(checkCatalogs())).toBe('i18n: every message fits its box.');
+    expect(report(checkCatalogs())).toBe('i18n OK (fr, en)');
   });
 
   it('renders a select once per locale code, not once per sample', () => {
@@ -164,6 +164,7 @@ describe('a broken catalog', () => {
     });
 
     expect(violations.map((violation) => violation.kind)).toEqual(['character', 'icu']);
-    expect(report(violations)).toContain('i18n: 2 violations.');
+    expect(report(violations)).toContain('i18n: 2 violations in fr.');
+    expect(report(violations)).toContain('[fr]');
   });
 });

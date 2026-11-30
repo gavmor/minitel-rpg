@@ -304,14 +304,36 @@ function measure(
 
 /** One violation, as a line a translator can act on. */
 export function formatViolation(violation: Violation): string {
-  const { locale, id, row, col, kind, detail } = violation;
-  return `${locale} ${id} ${row}:${col} ${kind} — ${detail}`;
+  return `${violation.locale} ${describe(violation)}`;
 }
 
-/** The whole run, as the CLI and a failing assertion both print it. */
-export function report(violations: readonly Violation[]): string {
-  if (violations.length === 0) return 'i18n: every message fits its box.';
-  const lines = violations.map((violation) => `  ${formatViolation(violation)}`);
+/** The same line without the locale, for a report that groups by catalog. */
+function describe({ id, row, col, kind, detail }: Violation): string {
+  return `${id} ${row}:${col} ${kind} — ${detail}`;
+}
+
+/**
+ * The whole run, as the CLI and a failing assertion both print it.
+ *
+ * Grouped by catalog, because a violation is almost always one translator's
+ * to fix, and a clean run names the locales it looked at — an empty report
+ * and a report over an empty locale list would otherwise read the same.
+ */
+export function report(
+  violations: readonly Violation[],
+  locales: readonly string[] = LOCALES,
+): string {
+  if (violations.length === 0) return `i18n OK (${locales.join(', ')})`;
+
+  const seen = [...new Set(violations.map((violation) => violation.locale))];
+  const blocks = seen.map((locale) =>
+    [
+      `[${locale}]`,
+      ...violations
+        .filter((violation) => violation.locale === locale)
+        .map((violation) => `  ${describe(violation)}`),
+    ].join('\n'),
+  );
   const count = violations.length === 1 ? '1 violation' : `${violations.length} violations`;
-  return [`i18n: ${count}.`, ...lines].join('\n');
+  return [...blocks, '', `i18n: ${count} in ${seen.join(', ')}.`].join('\n');
 }
