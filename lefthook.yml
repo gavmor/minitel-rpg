@@ -1,0 +1,58 @@
+# The only automated gate this repository has.
+#
+# There is no CI here, so the screen-fit rules that `src/i18n/check.ts`,
+# `src/i18n/schema.ts` and `formatjs verify` encode are worth exactly as much
+# as the moment they run. That moment is `git commit`: a catalog cannot reach
+# `main` carrying a row wider than the 40-column frame, a character the
+# teleprinter cannot print, a key one language has and the other does not, an
+# id the manifest has never measured, or ICU that does not parse.
+#
+# Three deliberate choices:
+#
+# 1. **`glob` keeps it off every other commit.** The list below is the set of
+#    files the answer depends on — the catalogs themselves, the manifest that
+#    says where each message has to fit, the game text that supplies the ids,
+#    and `format.ts`, which is the fold/wrap pipeline the check measures
+#    *through*. Stage none of those and lefthook skips every job and gets out
+#    of the way in about 20 ms.
+# 2. **Three jobs, because the four ways a catalog breaks have three owners.**
+#    `formatjs verify` owns key parity between the catalogs and ICU structure;
+#    `tsc` owns parity between the catalogs and the manifest (`MessageId` is
+#    `keyof typeof fr`, so an id added to a catalog and not to `catalogSchema`
+#    is a missing property — and `checkCatalogs()` iterates the manifest, so
+#    an unmeasured id is otherwise silently skipped); `check:i18n` owns fold,
+#    width and the line budget.
+# 3. **Nothing is `piped`.** All three run, so a commit that breaks the ICU
+#    *and* overflows a row is told about both in one pass. A translator fixing
+#    a catalog wants the whole list once, not the first failure and a re-run.
+#
+# `npm run check:i18n` is the same `checkCatalogs()` the Vitest suite runs, so
+# the hook and `npm test` cannot disagree about what fits. Measured on this
+# tree: 2.4-2.6 s when the glob matches (tsc 1.6 s, check:i18n 0.7 s, verify
+# 0.2 s), 18 ms when it does not.
+#
+# Escape hatch for a genuine emergency: `LEFTHOOK=0 git commit` or
+# `git commit --no-verify`. Both leave a trace in the shell history of whoever
+# used them, which is the point.
+
+pre-commit:
+  parallel: false
+  jobs:
+    - name: icu-catalogs
+      glob: &catalog-inputs
+        - "src/i18n/*.json"
+        - "src/i18n/schema.ts"
+        - "src/game/content.ts"
+        - "src/ui/format.ts"
+      run: npm run i18n:verify
+      fail_text: "The catalogs disagree: a key is missing or extra, or its ICU does not parse."
+
+    - name: manifest-parity
+      glob: *catalog-inputs
+      run: npm run check:types
+      fail_text: "A message id and src/i18n/schema.ts disagree; every id needs a constraint before it can be measured."
+
+    - name: screen-fit
+      glob: *catalog-inputs
+      run: npm run check:i18n
+      fail_text: "A message no longer fits the 40x25 screen; the report names the locale, key, row and column."
