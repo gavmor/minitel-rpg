@@ -36,7 +36,7 @@
 # used them, which is the point.
 
 pre-commit:
-  parallel: false
+  parallel: true
   jobs:
     - name: biome
       glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,css}"
