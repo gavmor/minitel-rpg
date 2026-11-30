@@ -32,7 +32,7 @@
 
 import type { PageId, RefusalReason, ServiceMode } from '../game';
 import { type TextRef, text } from '../i18n';
-import { fit, fold, minutes } from './format';
+import { fitWidth, fold, minutes } from './format';
 import { SCREEN, SERVICE } from './layout';
 
 /** The Bureau's service name, shown on row 0 while connected to 3615 PRECOG. */
@@ -163,7 +163,7 @@ export function serviceRow(
   const printed = message ? fold(text(message)) : '';
   return {
     left: printed ? '' : fold(text(channel)),
-    message: fit(printed, messageWidth(right)),
+    message: fitWidth(printed, messageWidth(right)),
     right,
   };
 }

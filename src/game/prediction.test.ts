@@ -104,7 +104,9 @@ describe('the Bureau naming the player', () => {
     expect(report.playerNamed).toBe(true);
     expect(report.newCases).toHaveLength(1);
 
-    const mine = report.newCases[0]!;
+    const mine = report.newCases[0];
+    expect(mine).toBeDefined();
+    if (!mine) return;
     expect(mine).toMatchObject({
       name: 'DURAND',
       isPlayer: true,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { steppingClock } from './clock.js';
-import { createGame, COSTS, STARTING_UNITS } from './store.js';
+import { COSTS, createGame, STARTING_UNITS } from './store.js';
 import type { ActionResult } from './types.js';
 
 /** Narrowing helper: the refusal reason, or undefined when the action passed. */
@@ -95,9 +95,10 @@ describe('fileCorrection', () => {
     });
 
     // Published means visible on the page itself: version bumped + amendment.
-    const amended = game.getCase('PC-4418')!;
-    expect(amended.version).toBe(4);
-    expect(amended.amendments.at(-1)).toEqual({
+    const amended = game.getCase('PC-4418');
+    expect(amended).toBeDefined();
+    expect(amended?.version).toBe(4);
+    expect(amended?.amendments.at(-1)).toEqual({
       id: 'content.amendment.correction',
       values: { version: 4, actor: 'DURAND' },
     });
@@ -193,7 +194,7 @@ describe('requestIntervention', () => {
     expect(
       game.accessLog.value.filter((e) => e.kind === 'INTERVENTION'),
     ).toHaveLength(2);
-    expect(game.accessLog.value.at(-1)!.text).toEqual({
+    expect(game.accessLog.value.at(-1)?.text).toEqual({
       id: 'log.intervention',
       values: { actor: 'DURAND' },
     });

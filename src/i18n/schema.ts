@@ -3,7 +3,7 @@
  *
  * The catalogs say *what* the service prints; this file says *where it has to
  * fit*. A 40x25 page has no scrollbar and no reflow: a string that grew in
- * translation does not push the layout down, it is silently cut by `fit()` or
+ * translation does not push the layout down, it is silently cut by `fitWidth()` or
  * it runs over the row below. The manifest is the machine-readable version of
  * the geometry that is otherwise buried in `src/ui/pages.ts`, so a width check
  * can be written once against data instead of once per page.
@@ -390,10 +390,6 @@ export function createCatalogSchema(
     'menu.item.kiosque.fleurs': MENU_ITEM_PRICED,
     'menu.item.kiosque.stage': MENU_ITEM_PRICED,
     'menu.item.kiosque.precog': MENU_ITEM,
-    /** The mailbox offers the same action from its own menu. Its own id: the
-     * two menus are two slots, and a language that wants the mailbox to say
-     * «Reply» should not have to say it on the index as well. */
-    'menu.item.mailbox.message': MENU_ITEM_PRICED,
     'menu.item.inbox.sweepstakes': MENU_ITEM,
     'menu.item.inboxItem.next': MENU_ITEM,
     'menu.item.inboxItem.prev': MENU_ITEM,
@@ -659,7 +655,7 @@ export function createCatalogSchema(
     'keycap.back': { mode: 'verbatim', maxCols: 10 },
     'keycap.delete': { mode: 'verbatim', maxCols: 10 },
     'panel.title.vallois': { mode: 'verbatim', maxCols: 34 },
-    'panel.title.inboxFull': { mode: 'verbatim', maxCols: 34 },
+    'panel.title.publicNetwork': { mode: 'verbatim', maxCols: 34 },
     'badge.vallois': { mode: 'verbatim', maxCols: 12 },
     'prose.sweepstakes.explain': {
       mode: 'wrap',
@@ -814,9 +810,6 @@ export function createCatalogSchema(
     'footer.hint.journal': HINT,
     'footer.hint.journalTutorial': HINT,
     'footer.hint.mailbox': HINT,
-    'footer.hint.mailboxInbox': HINT,
-    'footer.hint.inboxItem': HINT,
-    'footer.hint.inboxItemSingle': HINT,
     'footer.hint.kiosque': HINT,
     'footer.hint.formSend': HINT,
     'footer.hint.formConfirm': HINT,

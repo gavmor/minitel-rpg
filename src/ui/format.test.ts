@@ -1,35 +1,35 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { COLS, pageToText } from 'videotex-ui';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  type AccessLogEntry,
   constantRng,
   createGame,
-  steppingClock,
-  type AccessLogEntry,
   type Game,
   type Message,
   type PageId,
   type PrecogCase,
+  steppingClock,
 } from '../game';
 import {
+  catalogs,
+  DEFAULT_LOCALE,
+  LOCALES,
+  type Locale,
+  locale,
+  type MessageId,
+  type TextRef,
+} from '../i18n';
+import {
+  column,
   FOLD_MAP,
   FoldingPageBuilder,
-  column,
   fold,
   prose,
   verbatim,
   wrap,
 } from './format';
-import {
-  DEFAULT_LOCALE,
-  LOCALES,
-  catalogs,
-  locale,
-  type Locale,
-  type MessageId,
-  type TextRef,
-} from '../i18n';
-import { buildPage, screenModel, type ScreenModel } from './pages';
+import { buildPage, type ScreenModel, screenModel } from './pages';
 
 /**
  * What a Videotex cell can hold once the Bureau has folded it: printable
@@ -98,7 +98,7 @@ describe('fold', () => {
 
   it('folds an accented letter that has no entry of its own', () => {
     // No Ǎ in the map: the combining mark is stripped after the map runs.
-    expect(FOLD_MAP['Ǎ']).toBeUndefined();
+    expect(FOLD_MAP.Ǎ).toBeUndefined();
     expect(fold('Ǎ')).toBe('A');
     expect(fold('ē')).toBe('E');
     // A decomposed é (e + U+0301) folds like the precomposed one.
@@ -386,9 +386,10 @@ describe('the page under the longest values it can be given', () => {
         const rows = pageToText(page).split('\n');
         expect(rows, id).toHaveLength(25);
         for (const [i, row] of rows.entries()) {
-          expect(row, `${where} ${id} row ${i}: ${JSON.stringify(row)}`).toMatch(
-            PRINTABLE_ASCII,
-          );
+          expect(
+            row,
+            `${where} ${id} row ${i}: ${JSON.stringify(row)}`,
+          ).toMatch(PRINTABLE_ASCII);
           expect(row.length, `${where} ${id} row ${i}`).toBeLessThanOrEqual(
             COLS,
           );
@@ -402,7 +403,9 @@ describe('the page under the longest values it can be given', () => {
     game.readCase('PC-4417');
 
     locale.value = 'fr';
-    const bulletin = pageToText(buildPage(worstCaseModel(game, 'BULLETIN', 'fr')));
+    const bulletin = pageToText(
+      buildPage(worstCaseModel(game, 'BULLETIN', 'fr')),
+    );
     // The longest weekday and month French has, folded to the Bureau's ASCII.
     expect(bulletin).toContain('MERCREDI 30 SEPTEMBRE');
     const index = pageToText(buildPage(worstCaseModel(game, 'SOMMAIRE', 'fr')));
@@ -411,7 +414,9 @@ describe('the page under the longest values it can be given', () => {
     expect(index).toContain('9 999 MN');
 
     locale.value = 'en';
-    const english = pageToText(buildPage(worstCaseModel(game, 'SOMMAIRE', 'en')));
+    const english = pageToText(
+      buildPage(worstCaseModel(game, 'SOMMAIRE', 'en')),
+    );
     expect(english).toContain('1,234');
     expect(english).toContain('9,999 MIN');
   });

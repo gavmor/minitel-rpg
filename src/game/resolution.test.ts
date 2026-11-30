@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { steppingClock } from './clock.js';
-import { constantRng } from './rng.js';
 import { NO_ACTIVITY, resolveCase } from './resolution.js';
-import { createGame, UNITS_PER_ISSUE, STARTING_UNITS } from './store.js';
+import { constantRng } from './rng.js';
+import { createGame, STARTING_UNITS, UNITS_PER_ISSUE } from './store.js';
 import type { CaseResolution, PrecogCase } from './types.js';
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
@@ -13,8 +13,12 @@ const QUIET_BUREAU = constantRng(0.999);
 
 const newGame = () => createGame({ clock: AT(), rng: QUIET_BUREAU });
 
-const statusOf = (changes: CaseResolution[], id: string) =>
-  changes.find((c) => c.caseId === id)!;
+const statusOf = (changes: CaseResolution[], id: string): CaseResolution => {
+  const found = changes.find((c) => c.caseId === id);
+  expect(found).toBeDefined();
+  if (!found) throw new Error(`Missing resolution for ${id}`);
+  return found;
+};
 
 const stubCase = (over: Partial<PrecogCase>): PrecogCase => ({
   id: 'PC-0001',
@@ -194,7 +198,7 @@ describe('issue advance', () => {
 
     // The access log is public history; closing an issue does not erase it.
     expect(game.accessLog.value).toHaveLength(1);
-    expect(game.accessLog.value[0]!.issue).toBe(1);
+    expect(game.accessLog.value[0]?.issue).toBe(1);
     expect(game.currentLog.value).toHaveLength(0); // issue 2 is clean so far
   });
 

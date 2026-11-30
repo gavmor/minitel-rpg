@@ -8,12 +8,12 @@
  * text: catalogs stay clean UTF-8 French and English, `t()` returns them
  * untouched, and the folding happens here, once, when a page is drawn.
  *
- * The pipeline is strictly **fold -> wrap -> pad/fit**:
+ * The pipeline is strictly **fold -> wrap -> pad/fitWidth**:
  *
  * 1. {@link fold} upper-cases and transliterates. It changes length — `Œ` is
  *    two characters, `…` is three — so nothing may measure the raw string.
  * 2. {@link wrap} breaks the folded string at 40 columns.
- * 3. {@link pad} / {@link fit} cut folded text to a column width.
+ * 3. {@link pad} / {@link fitWidth} cut folded text to a column width.
  *
  * {@link prose}, {@link verbatim} and {@link column} are those three orders
  * packaged, so a caller cannot get them the wrong way round. Wrapped prose and
@@ -25,9 +25,9 @@
  * they stay in mixed-case accented French — which is why folding lives in
  * {@link FoldingPageBuilder} (the page-body path) rather than in `t()`.
  */
-import { COLS, PageBuilder, type AttributesInput } from 'videotex-ui';
-import { locale, t, type Locale, type MessageId } from '../i18n';
+import { type AttributesInput, COLS, PageBuilder } from 'videotex-ui';
 import type { CaseStatus } from '../game';
+import { type Locale, locale, type MessageId, t } from '../i18n';
 
 /**
  * How a character the teleprinter does not have is spelled out.
@@ -171,13 +171,13 @@ export function fold(text: string, where: string = locale.value): string {
 }
 
 /** Cut to `width` characters. */
-export function fit(text: string, width: number): string {
+export function fitWidth(text: string, width: number): string {
   return text.length <= width ? text : text.slice(0, width);
 }
 
 /** Cut to `width` characters, then pad with spaces to exactly that width. */
 export function pad(text: string, width: number): string {
-  return fit(text, width).padEnd(width);
+  return fitWidth(text, width).padEnd(width);
 }
 
 /** Word-wrap, keeping explicit line breaks and blank lines. */
@@ -220,7 +220,7 @@ export function verbatim(
   where: string = locale.value,
   width: number = COLS,
 ): string {
-  return fit(fold(text, where), width);
+  return fitWidth(fold(text, where), width);
 }
 
 /** One fixed-width column of a table row: folded first, so columns line up. */
@@ -254,7 +254,7 @@ export class FoldingPageBuilder extends PageBuilder {
     this.locale = where;
   }
 
-  /** {@link fold}, in this page's locale. Use it before `pad()` or `fit()`. */
+  /** {@link fold}, in this page's locale. Use it before `pad()` or `fitWidth()`. */
   fold(text: string): string {
     return fold(text, this.locale);
   }

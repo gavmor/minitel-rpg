@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { steppingClock } from './clock.js';
-import { constantRng } from './rng.js';
 import { navigate } from './navigation.js';
+import { constantRng } from './rng.js';
 import { COSTS, createGame, STARTING_UNITS } from './store.js';
 
 const AT = () => steppingClock(new Date(2026, 2, 9, 21, 0), 60_000);
@@ -116,7 +116,7 @@ describe('press (keys wired to the game)', () => {
       index: 0,
     });
     expect(game.units.value).toBe(STARTING_UNITS - COSTS.READ_CASE);
-    expect(game.accessLog.value.at(-1)!.text).toEqual({
+    expect(game.accessLog.value.at(-1)?.text).toEqual({
       id: 'log.consulte',
       values: { actor: 'DURAND' },
     });

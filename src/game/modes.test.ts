@@ -234,7 +234,9 @@ describe('3615 Kiosque userspace services (WorldAction hybrid)', () => {
       id: 'prose.resolution.reason.relocated',
     });
     expect(r1.playerNamed).toBe(true);
-    const playerCase = r1.newCases[0]!;
+    const playerCase = r1.newCases[0];
+    expect(playerCase).toBeDefined();
+    if (!playerCase) return;
     expect(playerCase.name).toBe('MOREAU');
 
     // Issue 2: read our own dossier, then establish an ALIBI via 3615 STAGE

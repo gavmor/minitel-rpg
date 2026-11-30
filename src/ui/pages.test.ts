@@ -133,7 +133,7 @@ describe('case pages', () => {
 
     game.page.value = { id: 'CASE', caseId: 'PC-4418', index: 0 };
     expect(textOf(game)).toContain('RAPPORT MAJORITAIRE  PC-4418  VERSION 3');
-    expect(linesOf(game)[1]).toContain('1/' + view.length);
+    expect(linesOf(game)[1]).toContain(`1/${view.length}`);
 
     const dissent = view.findIndex((p) => p.title.values?.dissenting === 'yes');
     expect(dissent).toBeGreaterThan(0);
