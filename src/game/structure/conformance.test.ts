@@ -411,7 +411,7 @@ describe('conformance: the report', () => {
   });
 });
 
-describe('conformance: against registered specs', () => {
+describe('conformance: against the five registered specs', () => {
   it('takes a StructureSpec through inputForSpec, entry and checks included', () => {
     const spec: StructureSpec = {
       ...validSpokeAndHub.structure,
@@ -429,12 +429,23 @@ describe('conformance: against registered specs', () => {
   });
 
   /**
-   * The registry is empty until the real specs land, so this passes
-   * vacuously today and starts doing work the moment one is registered —
-   * which is the point of making the checks generic over `Structure`.
+   * The real specs, one test each, so a broken structure names itself
+   * instead of hiding in a list. These are the modes the game actually runs:
+   * Layer 0, the three briefing stages and LIVE. No exceptions are recorded
+   * anywhere — every rule holds against every spec as written.
    */
-  it('holds every registered structure to the pattern it claims', () => {
+  it.each(STRUCTURES.map((spec) => [spec.id, spec] as const))(
+    '%s conforms to the pattern it claims',
+    (_id, spec) => {
+      const report = checkSpec(spec);
+      expect(formatReport(report)).toContain('conforms');
+      expect(report.violations).toEqual([]);
+    },
+  );
+
+  it('holds every registered structure, and there are five of them', () => {
     const failing = STRUCTURES.map(checkSpec).filter((r) => !r.ok);
     expect(failing.map(formatReport).join('\n\n')).toBe('');
+    expect(STRUCTURES).toHaveLength(5);
   });
 });

@@ -2,7 +2,7 @@
 
 Source vocabulary: "Standard patterns in choice-based games" (Heterogenous Tasks, 2015-01-26, https://heterogenoustasks.wordpress.com/2015/01/26/standard-patterns-in-choice-based-games). The one-line definitions below are our paraphrase; the effects text there is worth reading in full.
 
-Status: design. Nothing here is implemented. The patterns are a vocabulary, not discrete categories; most works blend several, and so does this one.
+Status: implemented in `src/game/structure/`, and read by the store. The patterns are a vocabulary, not discrete categories; most works blend several, and so does this one.
 
 ## Why model them at all
 Flaubert's advice, applied to the work itself: be orderly and ordinary in the structure so the story can be violent and original. The standard patterns are the orderly part, a known, tested vocabulary for how choices connect. Modelling them literally (typed structures with conformance checks) keeps the plumbing boring and verifiable, which leaves the content free to be strange and transgressive. Corollary for the code: the structure layer carries topology only (nodes, edges, guards, regions). It never carries story. Narrative text and its oddness live in `TextRef` catalogs and case content, where nothing in the structure checks them for taste.
@@ -27,7 +27,7 @@ Flaubert's advice, applied to the work itself: be orderly and ordinary in the st
 
 ## Architecture as it is (read from `main`)
 - `src/game` is framework-agnostic. `createGame()` is the store: one object holding `@preact/signals-core` signals for state (units, issue, cases, accessLog, mailbox, inboxItems, corrections, annulments, interventions, worldActions, page, history, selectedCaseId, mode, lastResolution), `computed` values for derivations (capabilities, modeNotice, risk, bulletin, currentCase, currentLog), and imperative action methods (readCase, fileCorrection, resolveIssue, dialService, setMode, press ...) that write the signals.
-- Navigation is pure: `navigate()` in `navigation.ts` turns a key plus context into a `NavOutcome`; the store applies it. Capabilities come from a hand-written table, `capabilitiesForMode(mode)`.
+- Navigation is pure: `navigate()` in `navigation.ts` turns a key plus context into a `NavOutcome`; the store applies it. Capabilities are derived from the active structure by `capabilitiesOf()` in `src/game/structure/capabilities.ts`; the hand-written `capabilitiesForMode(mode)` table it replaced is gone, and `capabilities.snapshot.ts` keeps that table's last output as the parity anchor.
 - Text is never stored as sentences: everything the service says is a `TextRef` (message id plus values), so the language switch re-letters history.
 - `src/ui` owns UI-only state in `createUiState()` (form fields, the service-row message), built per App instance. Geometry is in `src/ui/layout.ts`. `src/i18n` holds the locale signal and a `computed` intl.
 - A declarative registry already exists for Teletel services (`src/game/services.ts`, `ServiceSpec`). That is the idiom to reuse.
@@ -48,6 +48,23 @@ The patterns become typed data with conformance checks, the same way the 40-colu
   - all: every node reachable, no dead ends outside declared terminals.
 - The structure layer is pure data and pure functions: no UI imports, no i18n formatter. Narrative text stays as `TextRef`.
 
+### As built: the store reads the structure
+The proposal above is implemented. What the wiring actually does, and what it deliberately does not:
+
+- **`game.structure`** is a `computed` over `mode`: the registered spec for the mode the terminal is in. `structureForMode()` is total — `STRUCTURE_BY_MODE` is a `Record<ModeKey, StructureSpec>`, so a mode without a structure is a compile error, not an `undefined` the store has to interpret.
+- **`game.reachableEdges`** is a `computed` over the structure, the page and the state: the edges leaving the current page whose guard passes right now. The store flattens its own signals into one `StructureState` snapshot for the guards, because a guard may not touch a signal. Empty when the current page has no node in the active mode's structure — that is the structure saying the page is not part of this mode.
+- **It is a reading, not a ruling.** `press()` still asks `navigate()`. The structure describes what `navigate()` does; it does not yet drive it. Making the structure authoritative over navigation is a separate change and a bigger one.
+- **`capabilities` is derived, and the table is deleted.** Seven of the ten gates are "does the mode have this page?" — the convention the specs are written in, where a capability constant for a whole mode is expressed by the presence of a node and its edges rather than by a guard. `guideFree` is read off the tariff the edges that open the guide declare. `annulation` is the one that cannot be a node test: Layer 0 has the capability and no `ANNULATION` page, because there the key deletes a junk-mail flyer, so the rule is the one `navigate()` itself applies — the key is a verb here, as opposed to a form cancelling itself. `riskActive` is the pattern: the Bureau rolls against a record that survived the turn, and only a loop carries one.
+- **Cost.** The production bundle grows about 17 kB raw (3 kB gzipped) because the five spec graphs are now live data rather than tree-shaken documentation. Deriving the ten capability booleans alone would be far cheaper; `reachableEdges` is what needs the whole graph in the bundle.
+
+### As built: conformance against the real specs
+`conformance.test.ts` runs all thirteen rules against every registered spec, one Vitest case per structure, plus the suite-wide assertion that no registered structure has a violation. All five conform as written: **no exceptions are recorded, and none were needed.** If one is ever needed it belongs here, in this document, named — not in a weakened rule.
+
+### As built: seeding a start mid-case
+`createGame({ start })` opens a session in the middle of something. `start.entry` moves the structure's entry node through `seedEntry()`; the store opens on `entryPage()` of the result, so the boot page is now derived from the structure rather than hard-coded. `start.units` opens on a balance already partly spent, `start.accessLog` on a log that already says something happened (seeded entries are built the way `log()` builds them, so they are indistinguishable from entries the player caused), and `start.selectedCaseId` on a dossier. Seeding is strict: an undeclared entry node, an entry that is a mode handover, or a case that is not on the opening bulletin all throw.
+
+The default boot is untouched: no `start` means entry `SOMMAIRE`, the full allowance, an empty log — exactly as before — and `src/ui/mode.ts` still decides first-run on its own.
+
 ## Opening: Layer 0 stays first (decided by Gavin)
 First-run boots Layer 0 (`INBOX_CHECK`): a junk-mail inbox on a 0-minute line, a mundane interaction, before any case. This is deliberate and stays the default: Gavin's reason is that the first interaction should be a mundane one for the user. The in-medias-res idea is not dropped, it moves: the break from Layer 0 into the first case (the desk handoff, `BRIEFING` stage 1) is where the game drops the player into the middle of a file. Do not put a case in front of Layer 0.
 
@@ -55,7 +72,10 @@ The entry node of the first structure is still parameterised, but only so tests 
 
 As built (`src/game/structure/`): the seed is `layer0({ entry })`, and `withEntry(spec, node)` does the same to any registered structure. Both are pure functions returning a new spec, and both refuse a node the structure does not declare. `LAYER0` — the registered spec, and the one anything reading the registry gets — is `layer0()` with no options, entry `SOMMAIRE`, which is exactly where `createGame()` boots. Nothing in `src/ui/mode.ts` changed, so first-run still opens Layer 0.
 
+The store-side half is `createGame({ start })`, described under "As built: seeding a start mid-case" above: the entry node plus the state a mid-case start needs (balance, log, selected dossier). It is reachable only from code today — no URL parameter, no menu — and that is the remaining open question below.
+
 ## Open decisions
 1. ~~Layer 0 first, or in medias res first?~~ Decided: Layer 0 first.
 2. Show prediction risk as a coarse signal, or keep it hidden?
 3. Game-state persistence across sessions: yes or no?
+4. Should the browser layer be able to seed a start — a `?start=` deep link wired into `src/ui/mode.ts` alongside `?mode=` — or does `createGame({ start })` stay a code-only facility for tests and development? Nothing is exposed today; the seed exists and `src/ui/mode.ts` is untouched.

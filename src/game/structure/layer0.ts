@@ -18,11 +18,12 @@
  * to point at — and inventing one is content, which this layer may not add.
  *
  * **Guards declare what varies *within* the mode.** Capabilities are fixed
- * for the whole of a mode (`capabilitiesForMode` is a table on the mode, not
- * on state), so a capability is expressed by the presence or absence of the
- * edge, not by a guard that would read the same value on every evaluation.
- * What the guards do read is what actually changes while the player is here:
- * the line credit, the raffle, the inbox, the case, the filings.
+ * for the whole of a mode, so a capability is expressed by the presence or
+ * absence of the edge, not by a guard that would read the same value on every
+ * evaluation — which is exactly what `capabilitiesOf()` in `capabilities.ts`
+ * reads back out. What the guards do read is what actually changes while the
+ * player is here: the line credit, the raffle, the inbox, the case, the
+ * filings.
  *
  * **`back` is a stack pop.** `RETOUR`, and cancelling or committing a form,
  * return to whatever page is on top of `history`. A declared graph cannot

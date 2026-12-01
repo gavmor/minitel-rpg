@@ -9,9 +9,9 @@
  * leaves the default boot alone.
  */
 import { describe, expect, it } from 'vitest';
-import { capabilitiesForMode } from '../navigation.js';
 import { SERVICE_BY_ID } from '../services.js';
 import { COSTS, SWEEPSTAKES_BONUS_MINUTES } from '../store.js';
+import { CAPABILITIES_BEFORE_DERIVATION } from './capabilities.snapshot.js';
 import {
   BRIEFING_1,
   BRIEFING_2,
@@ -73,20 +73,20 @@ describe('what each structure says about its mode', () => {
       'spoke:guide',
       'spoke:kiosque',
     ]);
-    // Layer 0 has no bulletin and no journal: the capability table says so,
-    // and the structure has no node for either.
-    const caps = capabilitiesForMode({ kind: 'INBOX_CHECK' });
+    // Layer 0 has no bulletin and no journal: the table the derivation
+    // replaced said so, and the structure has no node for either.
+    const caps = CAPABILITIES_BEFORE_DERIVATION.INBOX_CHECK;
     expect(caps.bulletin).toBe(false);
     expect(caps.log).toBe(false);
     expect(nodeIds(LAYER0)).not.toContain('BULLETIN');
     expect(nodeIds(LAYER0)).not.toContain('LOG');
   });
 
-  it('unlocks the briefing stage by stage, exactly as capabilitiesForMode does', () => {
+  it('unlocks the briefing stage by stage, exactly as the old table did', () => {
     const stages = [BRIEFING_1, BRIEFING_2, BRIEFING_3] as const;
     stages.forEach((spec, i) => {
       const stage = (i + 1) as 1 | 2 | 3;
-      const caps = capabilitiesForMode({ kind: 'BRIEFING', stage });
+      const caps = CAPABILITIES_BEFORE_DERIVATION[`BRIEFING:${stage}`];
       const ids = nodeIds(spec);
       expect(spec.pattern).toBe('gauntlet');
       expect(ids.includes('CORRECTION')).toBe(caps.correction);

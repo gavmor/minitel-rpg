@@ -11,12 +11,7 @@ import {
   seedDirectory,
   seedJunkMail,
 } from './content.js';
-import {
-  capabilitiesForMode,
-  type NavContext,
-  type NavOutcome,
-  navigate,
-} from './navigation.js';
+import { type NavContext, type NavOutcome, navigate } from './navigation.js';
 import { countActorEntries, predictionRisk } from './prediction.js';
 import {
   type CaseActivity,
@@ -30,6 +25,18 @@ import {
   SERVICE_BY_ID,
   type WorldActionServiceId,
 } from './services.js';
+import {
+  capabilitiesOf,
+  edgesFrom,
+  entryPage,
+  type NodeId,
+  nodeForPage,
+  type StructureEdge,
+  type StructureSpec,
+  type StructureState,
+  seedEntry,
+  structureForMode,
+} from './structure/index.js';
 import type {
   AccessLogEntry,
   ActionResult,
@@ -76,6 +83,52 @@ export const STARTING_UNITS = 30;
 /** Free minutes granted by redeeming the Layer 0 Kiosque raffle coupon. */
 export const SWEEPSTAKES_BONUS_MINUTES = 5;
 
+/**
+ * One access-log entry a seeded start says was already published.
+ *
+ * Terse on purpose: the store fills in the sequence number, the issue, the
+ * timestamp and the message, exactly as {@link Game.readCase} and friends do
+ * when the player causes an entry. What a seed gets to say is what happened
+ * and to whom.
+ */
+export interface SeededLogEntry {
+  kind: LogKind;
+  /** Case the entry is about; omit for a service-level entry (a message). */
+  caseId?: string | null;
+  /** Subscriber who caused it. Defaults to the player. */
+  actor?: string;
+}
+
+/**
+ * A start seeded mid-case.
+ *
+ * The "Opening in medias res" question from
+ * `docs/design/narrative-structure.md`, as far as it is settled: Layer 0
+ * stays the default opening (Gavin's decision, recorded there), and this is
+ * the mechanism tests, development and a future `?start=` deep link use to
+ * drop a session into the middle of something instead. Every field is
+ * optional, and `createGame()` with no `start` boots exactly as it always
+ * has.
+ *
+ * Seeding is strict: an entry node the structure does not declare, or a
+ * selected case that is not on the opening bulletin, throws rather than
+ * quietly producing a terminal looking at a page that is not there.
+ */
+export interface StartSeed {
+  /**
+   * Node of the starting mode's structure to open on, seeded through
+   * `seedEntry()`. Defaults to the structure's own entry — `SOMMAIRE` for all
+   * five registered specs, which is where the store has always opened.
+   */
+  entry?: NodeId;
+  /** Minutes left on the line, for a balance that is already partly spent. */
+  units?: number;
+  /** Entries the public access log already carries when the player arrives. */
+  accessLog?: readonly SeededLogEntry[];
+  /** Case the session opens on, for an entry node that is about a case. */
+  selectedCaseId?: string;
+}
+
 export interface GameOptions {
   /** Subscriber name as it appears in the public access log. */
   playerName?: string;
@@ -88,6 +141,8 @@ export interface GameOptions {
   startingUnits?: number;
   /** Initial operating mode of the terminal (defaults to LIVE for tests). */
   mode?: ServiceMode;
+  /** Start mid-case instead of at the top. Leaves the default boot alone. */
+  start?: StartSeed;
 }
 
 export type { CaseViewBlock, CaseViewPage } from './caseView.js';
@@ -100,6 +155,14 @@ const LOG_MESSAGE: Record<LogKind, MessageId> = {
   INTERVENTION: 'log.intervention',
   MESSAGE: 'log.message',
 };
+
+/** Pages that are about one dossier, and print nothing without it. */
+const CASE_PAGES: readonly PageId[] = [
+  'CASE',
+  'CORRECTION',
+  'ANNULATION',
+  'INTERVENTION',
+];
 
 export interface Game {
   /** Current subscriber name (reactive via {@link subscriberName}). */
@@ -136,6 +199,22 @@ export interface Game {
   mode: Signal<ServiceMode>;
 
   // --- computed ------------------------------------------------------------
+  /**
+   * The structure describing the active mode — the graph of pages, guarded
+   * edges and regions `src/game/structure/` declares for it. Reactive on
+   * `mode`, so it changes exactly when the terminal does.
+   */
+  structure: ReadonlySignal<StructureSpec>;
+  /**
+   * Edges leaving the current page whose guard passes against the state right
+   * now: what the structure says can be pressed here.
+   *
+   * A reading, not a ruling. `press()` still asks `navigate()`, and the two
+   * are kept honest by the structure specs describing what `navigate()` does;
+   * this signal is what makes that description observable from the running
+   * game instead of only from a test.
+   */
+  reachableEdges: ReadonlySignal<StructureEdge[]>;
   /** Active feature gates for the current operating mode. */
   capabilities: ReadonlySignal<Capabilities>;
   /** Mode-specific notice for SOMMAIRE, or null in LIVE mode. */
@@ -192,9 +271,24 @@ export function createGame(options: GameOptions = {}): Game {
 
   const startingUnits = options.startingUnits ?? STARTING_UNITS;
   const initialMode: ServiceMode = options.mode ?? { kind: 'LIVE' };
+  const start = options.start ?? {};
   const subscriberName = signal(options.playerName ?? 'DURAND');
   const mode = signal<ServiceMode>(initialMode);
-  const units = signal(initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits);
+
+  /**
+   * Where this session opens. The structure of the starting mode, seeded or
+   * not, says which node that is, and the node says which page: unseeded,
+   * every registered spec answers `SOMMAIRE`, which is the page the store
+   * used to hard-code. `seedEntry()` throws on a node the structure does not
+   * declare, so a bad seed fails here rather than on the first key press.
+   */
+  const startPage: PageRef = entryPage(
+    seedEntry(structureForMode(initialMode), { entry: start.entry }),
+  );
+
+  const units = signal(
+    start.units ?? (initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits),
+  );
   const issue = signal(1);
   const cases = signal<PrecogCase[]>(
     initialMode.kind === 'BRIEFING'
@@ -208,16 +302,45 @@ export function createGame(options: GameOptions = {}): Game {
   );
   const sweepstakesEntered = signal(false);
 
+  if (
+    start.selectedCaseId !== undefined &&
+    !cases.value.some((c) => c.id === start.selectedCaseId)
+  ) {
+    throw new Error(
+      `createGame: start.selectedCaseId '${start.selectedCaseId}' is not on the opening bulletin`,
+    );
+  }
+
   let seq = 0;
   let nextCaseNumber = 4420;
   const nextSeq = () => (seq += 1);
   const stamp = () => formatStamp(clock());
 
-  const accessLog = signal<AccessLogEntry[]>(
-    initialMode.kind === 'BRIEFING'
+  /**
+   * The log a seeded start says the player walked in on. Built through the
+   * same shape `log()` writes, so a seeded entry is indistinguishable from
+   * one the player caused — which is the point: it is supposed to read as
+   * history, not as scaffolding.
+   */
+  const seededLog: AccessLogEntry[] = (start.accessLog ?? []).map((entry) => {
+    const actor = entry.actor ?? subscriberName.value;
+    return {
+      seq: nextSeq(),
+      issue: issue.value,
+      caseId: entry.caseId ?? null,
+      kind: entry.kind,
+      actor,
+      timestamp: stamp(),
+      text: { id: LOG_MESSAGE[entry.kind], values: { actor } },
+    };
+  });
+
+  const accessLog = signal<AccessLogEntry[]>([
+    ...(initialMode.kind === 'BRIEFING'
       ? briefingSeedLog(initialMode.stage, 1, stamp(), nextSeq)
-      : [],
-  );
+      : []),
+    ...seededLog,
+  ]);
   const mailbox = signal<Message[]>([]);
   const corrections = signal<Correction[]>([]);
   const annulments = signal<Annulment[]>([]);
@@ -226,13 +349,31 @@ export function createGame(options: GameOptions = {}): Game {
   const lastDirectoryQuery = signal<string | null>(null);
   const lastDirectoryResults = signal<DirectoryEntry[]>([]);
   const directory = seedDirectory();
-  const page = signal<PageRef>({ id: 'SOMMAIRE' });
+  const page = signal<PageRef>(
+    // A page about a case needs to say which one; a seeded start is the only
+    // way to open on one, since reaching it in play is what `readCase()` is.
+    start.selectedCaseId !== undefined && CASE_PAGES.includes(startPage.id)
+      ? { ...startPage, caseId: start.selectedCaseId }
+      : startPage,
+  );
   const history = signal<PageRef[]>([]);
-  const selectedCaseId = signal<string | null>(null);
+  const selectedCaseId = signal<string | null>(start.selectedCaseId ?? null);
   const repaints = signal(0);
   const lastResolution = signal<ResolutionReport | null>(null);
 
-  const capabilities = computed(() => capabilitiesForMode(mode.value));
+  /**
+   * The structure describing the mode the terminal is in. Total — every mode
+   * has a registered spec — and reactive on `mode` alone, because a
+   * structure is the shape of a mode, not of a moment inside it.
+   *
+   * The entry seed is deliberately *not* reapplied here: `start.entry` says
+   * where this session opened, and `setMode()` restarts a mode at its own
+   * entry, so a seeded session that walks back into its starting mode gets
+   * the registered structure, not a replay of its seed.
+   */
+  const structure = computed<StructureSpec>(() => structureForMode(mode.value));
+
+  const capabilities = computed(() => capabilitiesOf(structure.value));
   const modeNotice = computed<TextRef | null>(() => {
     const m = mode.value;
     if (m.kind === 'INBOX_CHECK') {
@@ -267,6 +408,49 @@ export function createGame(options: GameOptions = {}): Game {
   const currentCase = computed(() => {
     const id = page.value.caseId;
     return id ? (cases.value.find((c) => c.id === id) ?? null) : null;
+  });
+
+  /**
+   * The signals, flattened to the read model guards are written against.
+   *
+   * A guard may not touch a signal — the structure layer is pure data and
+   * pure functions, and a predicate that subscribed to something would be a
+   * second store. So the store reads its own signals once, here, and hands
+   * the guards a snapshot. Every facet of {@link StructureState} that the
+   * game actually has is filled in, because a guard declaring a read of a
+   * facet the snapshot omitted would silently fall back instead of failing.
+   */
+  const structureState = computed<StructureState>(() => ({
+    mode: mode.value,
+    page: page.value,
+    units: units.value,
+    issue: issue.value,
+    capabilities: capabilities.value,
+    cases: cases.value,
+    selectedCaseId: selectedCaseId.value,
+    accessLogCount: accessLog.value.length,
+    mailboxCount: mailbox.value.length,
+    correctionCount: corrections.value.length,
+    annulmentCount: annulments.value.length,
+    interventionCount: interventions.value.length,
+    worldActionCount: worldActions.value.length,
+    inboxItemCount: inboxItems.value.length,
+    sweepstakesEntered: sweepstakesEntered.value,
+    risk: risk.value,
+    resolvedIssues: issue.value - 1,
+  }));
+
+  /**
+   * The edges the structure says are open from the page the player is on.
+   *
+   * Empty when the current page has no node in the active structure, which
+   * is the structure saying this page is not part of this mode rather than
+   * an error — `navigate()` is still the authority on what a key does.
+   */
+  const reachableEdges = computed<StructureEdge[]>(() => {
+    const active = structure.value;
+    const node = nodeForPage(active, page.value);
+    return node ? edgesFrom(active, node.id, structureState.value) : [];
   });
 
   const getCase = (caseId: string) => cases.value.find((c) => c.id === caseId);
@@ -935,6 +1119,8 @@ export function createGame(options: GameOptions = {}): Game {
     repaints,
     lastResolution,
     mode,
+    structure,
+    reachableEdges,
     capabilities,
     modeNotice,
     risk,

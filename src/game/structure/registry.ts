@@ -11,10 +11,11 @@
  * describes — "a gauntlet of structures" — so reading the array top to bottom
  * is reading the progression.
  *
- * Nothing in the running game reads this registry yet: the store still
- * derives capabilities from `capabilitiesForMode()` and still navigates with
- * `navigate()`. Registering the specs therefore changes no behaviour; it
- * gives the conformance checks something to be wrong about.
+ * The store reads this registry: `createGame()` derives `capabilities` from
+ * the active structure, opens on its entry node, and reports the edges open
+ * from the current page. Getting a spec wrong is therefore a behaviour bug,
+ * not a documentation one — which is what the conformance checks and the
+ * capability parity test are for.
  */
 import type { ServiceMode } from '../types.js';
 import { BRIEFING_1, BRIEFING_2, BRIEFING_3 } from './briefing.js';
@@ -40,6 +41,22 @@ export function modeKey(mode: ServiceMode): ModeKey {
     : mode.kind;
 }
 
+/**
+ * Every registered structure, one per operating mode.
+ *
+ * A `Record` keyed by {@link ModeKey} rather than a lookup that may miss:
+ * every mode the terminal can be in has a structure, and the type says so, so
+ * forgetting one is a compile error rather than an `undefined` the store
+ * would have to decide what to do about.
+ */
+export const STRUCTURE_BY_MODE = {
+  INBOX_CHECK: LAYER0,
+  'BRIEFING:1': BRIEFING_1,
+  'BRIEFING:2': BRIEFING_2,
+  'BRIEFING:3': BRIEFING_3,
+  LIVE,
+} as const satisfies Record<ModeKey, StructureSpec>;
+
 /** Every registered structure, one per operating mode, in progression order. */
 export const STRUCTURES: readonly StructureSpec[] = [
   LAYER0,
@@ -54,10 +71,9 @@ export function structureById(id: StructureId): StructureSpec | undefined {
   return STRUCTURES.find((s) => s.id === id);
 }
 
-/** The structure describing this operating mode, or `undefined`. */
-export function structureForMode(mode: ServiceMode): StructureSpec | undefined {
-  const key = modeKey(mode);
-  return STRUCTURES.find((s) => modeKey(s.mode) === key);
+/** The structure describing this operating mode. Total: every mode has one. */
+export function structureForMode(mode: ServiceMode): StructureSpec {
+  return STRUCTURE_BY_MODE[modeKey(mode)];
 }
 
 /** Every registered structure claiming this pattern. */

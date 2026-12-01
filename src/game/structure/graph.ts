@@ -11,6 +11,7 @@
  * need the second reading ("is this node reachable at all?"), the store needs
  * the first ("what can be pressed here?").
  */
+import type { PageRef } from '../types.js';
 import type {
   NodeId,
   RegionId,
@@ -31,6 +32,25 @@ export function nodeById(
   id: NodeId,
 ): StructureNode | undefined {
   return structure.nodes.find((n) => n.id === id);
+}
+
+/**
+ * The node standing for this page of the service, or `undefined` when the
+ * structure has no such page — which is how a structure says the page is not
+ * part of this mode.
+ *
+ * Only `page.id` is matched: a {@link PageRef} also carries which case or
+ * flyer it is about and how far into it the player has paged, and a node is
+ * the page, not one visit to it. This is the lookup "what can be pressed
+ * here?" starts with.
+ */
+export function nodeForPage(
+  structure: Structure,
+  page: PageRef,
+): StructureNode | undefined {
+  return structure.nodes.find(
+    (n) => n.target.kind === 'page' && n.target.page.id === page.id,
+  );
 }
 
 /** True when a guard is absent (always open) or its predicate passes. */

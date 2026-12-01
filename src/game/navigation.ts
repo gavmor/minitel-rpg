@@ -6,7 +6,15 @@ import type {
   ServiceMode,
 } from './types.js';
 
-/** Full-service capability set (LIVE mode). */
+/**
+ * Full-service capability set (LIVE mode).
+ *
+ * The default `navigate()` assumes when a caller gives it no context, and the
+ * one `src/ui/pages/terminal.ts` renders with. Not a table of modes: the
+ * per-mode answer is derived from the mode's structure by `capabilitiesOf()`
+ * in `src/game/structure/capabilities.ts`, and `capabilities.test.ts` holds
+ * this constant to what that function answers for the LIVE structure.
+ */
 export const ALL_CAPABILITIES: Capabilities = {
   bulletin: true,
   log: true,
@@ -19,66 +27,6 @@ export const ALL_CAPABILITIES: Capabilities = {
   annulation: true,
   riskActive: true,
 };
-
-/** Derive active OS capabilities from the current ServiceMode. */
-export function capabilitiesForMode(mode: ServiceMode): Capabilities {
-  if (mode.kind === 'LIVE') return ALL_CAPABILITIES;
-  if (mode.kind === 'INBOX_CHECK') {
-    return {
-      bulletin: false,
-      log: false,
-      mailbox: true,
-      kiosque: false,
-      guide: true,
-      guideFree: true,
-      intervention: false,
-      correction: false,
-      annulation: true,
-      riskActive: false,
-    };
-  }
-  switch (mode.stage) {
-    case 1:
-      return {
-        bulletin: true,
-        log: false,
-        mailbox: false,
-        kiosque: false,
-        guide: true,
-        guideFree: true,
-        intervention: true,
-        correction: false,
-        annulation: false,
-        riskActive: false,
-      };
-    case 2:
-      return {
-        bulletin: true,
-        log: false,
-        mailbox: false,
-        kiosque: false,
-        guide: true,
-        guideFree: true,
-        intervention: true,
-        correction: true,
-        annulation: false,
-        riskActive: false,
-      };
-    case 3:
-      return {
-        bulletin: true,
-        log: true,
-        mailbox: false,
-        kiosque: false,
-        guide: true,
-        guideFree: true,
-        intervention: true,
-        correction: true,
-        annulation: true,
-        riskActive: false,
-      };
-  }
-}
 
 /** Pages that are forms: ENVOI commits them, ANNULATION cancels them. */
 export const FORM_PAGES: readonly PageId[] = [

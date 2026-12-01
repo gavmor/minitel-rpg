@@ -15,6 +15,7 @@ import {
   reachableFrom,
   reachableWithout,
   regionsOf,
+  STRUCTURE_BY_MODE,
   STRUCTURES,
   type StructureSpec,
   sinkNodes,
@@ -193,10 +194,13 @@ describe('structure registry', () => {
   it('looks a structure up by id, by mode and by pattern', () => {
     expect(structureById('live')?.pattern).toBe('loop-and-grow');
     expect(structureById('fixture-hub')).toBeUndefined();
-    expect(structureForMode({ kind: 'LIVE' })?.id).toBe('live');
-    expect(structureForMode({ kind: 'BRIEFING', stage: 2 })?.id).toBe(
+    // By mode the lookup is total: every mode the terminal can be in has a
+    // structure, which is what lets the store derive from it unconditionally.
+    expect(structureForMode({ kind: 'LIVE' }).id).toBe('live');
+    expect(structureForMode({ kind: 'BRIEFING', stage: 2 }).id).toBe(
       'briefing-2',
     );
+    expect(STRUCTURES).toEqual(Object.values(STRUCTURE_BY_MODE));
     expect(structuresByPattern('loop-and-grow').map((s) => s.id)).toEqual([
       'live',
     ]);

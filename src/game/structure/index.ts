@@ -12,6 +12,7 @@
  * `layer0.ts`.
  */
 export * from './briefing.js';
+export * from './capabilities.js';
 export * from './conformance.js';
 export * from './entry.js';
 export * from './graph.js';
