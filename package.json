@@ -29,6 +29,7 @@
     "@biomejs/biome": "2.6.9",
     "@formatjs/cli": "^6.23.1",
     "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@michaelhelvey/vitest-bdd": "2.0.4",
     "@preact/preset-vite": "^2.10.2",
     "@testing-library/preact": "^3.2.4",
     "@types/node": "^26.6.11",

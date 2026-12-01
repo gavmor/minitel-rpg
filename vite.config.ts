@@ -1,5 +1,6 @@
-import { defineConfig } from 'vitest/config';
+import vitestBdd from '@michaelhelvey/vitest-bdd';
 import preact from '@preact/preset-vite';
+import { defineConfig } from 'vitest/config';
 
 // videotex-ui is a React kit (peer deps react >= 18). We run it under preact/compat:
 // every `react` / `react-dom` import inside the published dist resolves to Preact's
@@ -10,7 +11,10 @@ export default defineConfig({
   // prefix; with the default base they would be absolute /assets/... and 404.
   // A host that serves the app from its own root (Fly) sets BASE_PATH=/.
   base: process.env.BASE_PATH ?? '/minitel-rpg/',
-  plugins: [preact()],
+  // given/when/it with lazy $inputs/$subject in *.test.* files (compile-time
+  // transform; inert everywhere else). Pinned to 2.x: 3.x requires vite-plus
+  // (https://github.com/gavmor/vitest-bdd/issues/1).
+  plugins: [preact(), vitestBdd()],
   resolve: {
     alias: {
       react: 'preact/compat',
