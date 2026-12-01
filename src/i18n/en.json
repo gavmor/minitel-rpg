@@ -135,6 +135,9 @@
   "keycap.next": "page",
   "keycap.back": "back",
   "keycap.delete": "delete",
+  "keycap.close": "close",
+  "keycap.language": "language",
+  "keycap.display": "display",
   "panel.title.vallois": "Vallois — Desk chief",
   "panel.title.publicNetwork": "Public network",
   "badge.vallois": "Vallois",
@@ -250,7 +253,6 @@
   "control.display.value": "{on, select, yes {Yes} other {No}}",
 
   "info.title": "Keyboard shortcuts",
-  "info.closeHint": "? or Esc to close",
   "info.section.minitel": "Minitel keys",
   "info.section.terminal": "Terminal",
   "info.action.info": "Show / close this page",

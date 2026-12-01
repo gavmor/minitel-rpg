@@ -455,6 +455,32 @@ function infoDescription(entry: ShortcutEntry, skipReveal: boolean): string {
 }
 
 /**
+ * The terminal's own three controls, as row 24 of the `?` page offers them.
+ *
+ * The `?` page used to end on a line of prose — "? or Esc to close" — and
+ * carry no interactive element at all (`keys={[]}` in `src/App.tsx`). On a
+ * phone that was a dead end in the strictest sense: the three settings it
+ * documents are `tinykeys` bindings on `window`, a thumb has no keyboard to
+ * reach them with, and the page it had just opened could not be closed. So
+ * the page prints its own keycap bar instead, and `src/App.tsx` hangs the
+ * same three verbs off it.
+ *
+ * The legends are the letters the page already prints in its own key column
+ * (`?`, `L`, `I`) rather than translated words: they are what the binding is
+ * called, in every catalog, which is what makes them a stable handle for the
+ * end-to-end suite as well as for the reader.
+ */
+export type InfoControl = '?' | 'L' | 'I';
+
+export function infoKeycaps(): KeycapItem[] {
+  return [
+    { key: '?', label: t('keycap.close'), bg: 'white' },
+    { key: 'L', label: t('keycap.language'), bg: 'cyan' },
+    { key: 'I', label: t('keycap.display'), bg: 'yellow' },
+  ];
+}
+
+/**
  * Draw the `?` keyboard-shortcut page as a native 40x25 Videotex screen.
  *
  * Kept out of the game core's page stack so consulting shortcuts never
@@ -498,6 +524,8 @@ export function buildInfoPage(skipReveal: boolean): Page {
     );
   });
 
-  hint(b, { id: 'info.closeHint' });
+  // Row 24 is the keycap bar rather than a line of prose, because these three
+  // keys have to be reachable by thumb as well as by keyboard.
+  keycapHint(b, infoKeycaps());
   return b.build();
 }

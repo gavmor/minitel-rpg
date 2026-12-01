@@ -266,7 +266,12 @@ Feature: The 3615 Kiosque and the userspace Teletel services
     When the subscriber types "PL. 75012-B" into the "Destinataire ou lieu" zone
     And the subscriber types "12/03 21:00" into the "Date et heure" zone
     And the subscriber presses "ENVOI"
-    And the subscriber presses "SOMMAIRE"
+    # One ANNUL., not two: a booking that goes through already leaves its own
+    # form (`leaveForm()`, src/App.tsx), so ENVOI has put the reader back on
+    # the Kiosque and ANNUL. takes them out to the index that opened it. A
+    # service page paints no SOMMAIRE keycap, so this is the way back a thumb
+    # actually has.
+    And the subscriber presses "ANNUL."
     And the subscriber chooses "JOURNAL D'ACCES"
     Then the page header reads "JOURNAL D'ACCES"
     And the screen does not show "FLEURS"
@@ -299,9 +304,21 @@ Feature: The 3615 Kiosque and the userspace Teletel services
     Then the page header reads "SOMMAIRE"
     And the status row shows "3615 PRECOG"
 
+  # A service page paints ENVOI and ANNUL. on row 24 and nothing else, so
+  # SOMMAIRE from inside one is a keyboard claim. A thumb is not stranded:
+  # ANNUL. returns to the Kiosque and ANNUL. again to the index.
+  @desktop
   Scenario: SOMMAIRE returns to the Bureau index from inside a service
     Given the terminal is switched on in "fr" showing the "3615 taxi"
-    When the subscriber presses "SOMMAIRE"
+    When the subscriber presses "SOMMAIRE" on the keyboard
+    Then the page header reads "SOMMAIRE"
+
+  @mobile
+  Scenario: ANNUL. twice is the thumb's way from a service back to the index
+    Given the terminal is switched on in "fr" showing the "3615 taxi"
+    When the subscriber presses "ANNUL."
+    Then the page header reads "3615 KIOSQUE"
+    When the subscriber presses "ANNUL."
     Then the page header reads "SOMMAIRE"
 
   Scenario: Leaving a service abandons what was typed into it

@@ -68,23 +68,19 @@ export const BASE_URL = `http://127.0.0.1:${PORT}${BASE_PATH}`;
  * and the fixtures file is where that `test` is defined. Leave it out and
  * generation fails with "Can't guess test instance".
  *
- * `missingSteps: 'skip-scenario'` because this repository writes its Gherkin
- * ahead of the glue: the user stories under `e2e/features/` are a spec of the
- * whole game, and the step definitions land behind them. The default,
- * `fail-on-gen`, would stop generation dead on the first unimplemented step
- * and take the implemented scenarios down with it. With `skip-scenario` an
- * unimplemented scenario is generated as `fixme` — it shows up in the report
- * as pending, by name, instead of vanishing, and `bddgen` still prints the
- * snippet for every missing step.
- *
- * Flip it back to `fail-on-gen` once every feature has its steps; from then
- * on, a scenario that quietly stops being covered should break the build.
+ * `missingSteps: 'fail-on-gen'` is the default and is deliberate now that
+ * every feature has its glue. This repository wrote its Gherkin ahead of the
+ * step definitions, and while it did, generation ran under `'skip-scenario'`
+ * so an unimplemented scenario was reported as pending by name rather than
+ * taking the implemented ones down with it. That phase is over: from here a
+ * scenario whose step quietly stops being covered must break the build, not
+ * vanish into a pending count nobody reads.
  */
 const bdd = {
   featuresRoot: 'e2e',
   features: 'e2e/features/**/*.feature',
-  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.steps.ts'],
-  missingSteps: 'skip-scenario' as const,
+  steps: ['e2e/fixtures.ts', 'e2e/parameters.ts', 'e2e/steps/**/*.steps.ts'],
+  missingSteps: 'fail-on-gen' as const,
 };
 
 export default defineConfig({

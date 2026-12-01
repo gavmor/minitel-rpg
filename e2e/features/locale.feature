@@ -201,7 +201,7 @@ Feature: Which language the terminal speaks
     And the screen shows "SOMMAIRE ACCUEIL"
     When the subscriber presses the "l" key
     Then the screen shows "HOME TERMINAL"
-    And the screen shows "SOMMAIRE INBOX"
+    And the screen shows "INDEX INBOX"
     And the document language is "en"
 
   # --- a language the service does not ship ---------------------------------
@@ -216,11 +216,10 @@ Feature: Which language the terminal speaks
 
   # --- reaching the switcher without a keyboard -----------------------------
   #
-  # The terminal controls (`?`, `L`, `I`) are keyboard bindings only: the
-  # language switcher has no tap target anywhere on the grid, and the `?`
-  # overlay renders no interactive element at all. This scenario states what
-  # the terminal owes a touch-only reader. It is expected to FAIL against the
-  # tree as it stands — see the card result; do not weaken it to make it pass.
+  # The three terminal controls (`?`, `L`, `I`) are `tinykeys` bindings on
+  # `window`, so a thumb could reach none of them — and the `?` page it could
+  # open had no interactive element at all, which made it a dead end as well.
+  # Row 24 of that page now carries the three as keycaps.
 
   @mobile
   Scenario: A touch-only reader can change the terminal's language
@@ -228,5 +227,15 @@ Feature: Which language the terminal speaks
     When the terminal is switched on with the query "mode=live&baud=off"
     And the subscriber presses "?"
     Then the screen shows "LANGUE: FRANCAIS"
-    When the subscriber presses "LANGUE"
+    When the subscriber presses "L"
     Then the document language is "en"
+    And the screen shows "LANGUAGE: ENGLISH"
+
+  @mobile
+  Scenario: A touch-only reader can close the shortcut page again
+    Given the terminal is switched on in "fr" at the "live"
+    When the subscriber presses "?"
+    Then the page header reads "RACCOURCIS CLAVIER"
+    When the subscriber presses "?"
+    Then the page header reads "SOMMAIRE"
+    And the screen does not show "RACCOURCIS CLAVIER"

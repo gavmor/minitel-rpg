@@ -1,5 +1,5 @@
 /**
- * The eight Minitel function keys, by both routes the terminal offers.
+ * The Minitel's keys, by both routes the terminal offers.
  *
  * `src/ui/terminal/KeycapBar.tsx` snaps a transparent `<button>` onto each
  * keycap painted on row 24 and names it `"<LEGEND>: <gloss>"` — the legend is
@@ -13,9 +13,16 @@
  * stable hooks, `data-keycap` and `data-keypill`, which say *which* of the
  * two a scenario means and are the same word in every catalog.
  *
- * `src/ui/shortcuts.ts` binds the same eight verbs to physical keys. That
- * route exists only where there is a keyboard, which is why scenarios that
- * use `pressOnKeyboard()` are tagged `@desktop`.
+ * Two of the legends are abbreviated where row 24 is crowded: a dossier
+ * prints `CORR.` and `ANNUL.` rather than the full words, because five verbs
+ * share forty columns. They are the same verbs, and the keyboard binds them
+ * to the same keys, so {@link KEYBOARD} maps both spellings.
+ *
+ * `src/ui/shortcuts.ts` binds those verbs to physical keys, and binds three
+ * more that have no keycap at all — `?`, `L` and `I`, the terminal's own
+ * settings. {@link press} is the thumb's route and {@link pressOnKeyboard}
+ * the desk's; {@link pressBinding} is for the scenarios that name a physical
+ * key rather than a verb.
  */
 import { expect, type Locator, type Page as PwPage } from '@playwright/test';
 
@@ -24,13 +31,19 @@ export type Legend =
   | 'SOMMAIRE'
   | 'GUIDE'
   | 'ANNULATION'
+  | 'ANNUL.'
   | 'CORRECTION'
   | 'CORR.'
   | 'RETOUR'
   | 'SUITE'
   | 'REPETITION'
   | 'ENVOI'
-  | '?';
+  // The terminal's own three settings, which row 24 of the `?` page offers.
+  // They are letters rather than words on purpose: that is what the page
+  // prints in its key column, in every catalog.
+  | '?'
+  | 'L'
+  | 'I';
 
 /**
  * The physical key `src/ui/shortcuts.ts` binds each verb to. One per verb —
@@ -41,6 +54,7 @@ export const KEYBOARD: Readonly<Partial<Record<Legend, string>>> = {
   SOMMAIRE: 'F6',
   GUIDE: 'F4',
   ANNULATION: 'F5',
+  'ANNUL.': 'F5',
   CORRECTION: 'F7',
   'CORR.': 'F7',
   RETOUR: 'F2',
@@ -49,12 +63,44 @@ export const KEYBOARD: Readonly<Partial<Record<Legend, string>>> = {
   ENVOI: 'F1',
 };
 
+/**
+ * The abbreviation row 24 falls back to when the keycaps are crowded.
+ *
+ * A dossier offers five verbs on forty columns, so the bar prints `CORR.`
+ * and `ANNUL.` instead of the full words. They are the same two verbs — the
+ * keyboard binds each pair to one key — so a scenario may name either, and
+ * {@link Keys.press} takes whichever one the page actually printed.
+ */
+const ABBREVIATED: Readonly<Partial<Record<Legend, Legend>>> = {
+  CORRECTION: 'CORR.',
+  'CORR.': 'CORRECTION',
+  ANNULATION: 'ANNUL.',
+  'ANNUL.': 'ANNULATION',
+};
+
+/**
+ * Physical keys that need saying differently to Playwright than a scenario
+ * says them.
+ *
+ * `?` is bound as `[Shift]+?` (`SHORTCUTS`, `src/ui/shortcuts.ts`), so the
+ * event the terminal listens for carries the modifier; pressing the bare
+ * character would not match the binding.
+ */
+const PHYSICAL: Readonly<Record<string, string>> = {
+  '?': 'Shift+?',
+  Esc: 'Escape',
+};
+
 export class Keys {
   constructor(readonly page: PwPage) {}
 
   /** The row-24 keycap for a legend. */
   key(legend: Legend): Locator {
-    return this.page.locator(`[data-keycap="${legend}"]`);
+    const spelling = ABBREVIATED[legend];
+    const selector = spelling
+      ? `[data-keycap="${legend}"], [data-keycap="${spelling}"]`
+      : `[data-keycap="${legend}"]`;
+    return this.page.locator(selector);
   }
 
   /** An inline key pill, such as the Home Terminal dialer's own ENVOI. */
@@ -81,6 +127,17 @@ export class Keys {
     await this.page.keyboard.press(physical);
   }
 
+  /**
+   * Press a physical key by its own name — `Home`, `PageDown`, `g`, `l`, `?`.
+   *
+   * The scenarios that use this are about the binding rather than the verb:
+   * a reader is told the terminal answers `End` as well as `F3`, and that is
+   * what is under test.
+   */
+  async pressBinding(binding: string): Promise<void> {
+    await this.page.keyboard.press(PHYSICAL[binding] ?? binding);
+  }
+
   /** Every legend row 24 currently offers, in screen order. */
   async offered(): Promise<string[]> {
     return this.page
@@ -97,4 +154,35 @@ export class Keys {
   async expectNotOffered(legend: Legend): Promise<void> {
     await expect(this.key(legend)).toHaveCount(0);
   }
+
+  async expectPillOffered(legend: Legend): Promise<void> {
+    await expect(this.pill(legend)).toBeVisible();
+  }
+}
+
+/** Every legend the terminal can print, for the error when a scenario mistypes. */
+const LEGENDS: readonly Legend[] = [
+  'SOMMAIRE',
+  'GUIDE',
+  'ANNULATION',
+  'ANNUL.',
+  'CORRECTION',
+  'CORR.',
+  'RETOUR',
+  'SUITE',
+  'REPETITION',
+  'ENVOI',
+  '?',
+  'L',
+  'I',
+];
+
+export function asLegend(value: string): Legend {
+  const legend = value.trim().toUpperCase() as Legend;
+  if (!LEGENDS.includes(legend)) {
+    throw new Error(
+      `"${value}" is not a Minitel key. The terminal has: ${LEGENDS.join(', ')}`,
+    );
+  }
+  return legend;
 }

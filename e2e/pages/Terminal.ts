@@ -5,7 +5,7 @@
  * the terminal is the thing you switch on, and everything else (the host, the
  * issue, the rubrique, the page, its zones) is reached through it.
  *
- * Two things this class owns, and nothing else should:
+ * Three things this class owns, and nothing else should:
  *
  * 1. **The boot URL.** Every switch the app reads from the address bar —
  *    `?lang=`, `?baud=`, `?mode=`, `?seed=`, `?units=`, `?entry=`, `?case=` —
@@ -17,14 +17,22 @@
  * 2. **Reading the screen.** The 40x25 grid is drawn cell by cell and marked
  *    `aria-hidden`; what a screen reader (and therefore Playwright) sees is
  *    the kit's plain-text mirror, one `<p>` per row, inside `.vtx-sr-only`.
- *    So assertions go through `rows()` / `row(n)` / `expectText()` and read
- *    real rendered text. There is no polling and no timeout here: every
- *    locator is lazy and every assertion is a Playwright web-first assertion,
- *    which retries until the text is there or the test times out.
+ *    So assertions go through {@link rows} / {@link row} / {@link expectText}
+ *    and read real rendered text. There is no polling interval and no sleep
+ *    here: every assertion retries until the text is there or the test times
+ *    out.
+ *
+ * 3. **What the browser knew before the app booted.** The stored language and
+ *    the browser's own preference are read once, at module load, by
+ *    `src/i18n/locale.ts`. A scenario that sets either of them has to set it
+ *    *before* the page's scripts run, which is what {@link rememberLanguage}
+ *    and {@link preferLanguages} do — they install init scripts, so every
+ *    later navigation and reload sees them too.
  */
 import { expect, type Locator, type Page as PwPage } from '@playwright/test';
 import { Keys } from './Keys';
 import { Page } from './Page';
+import { type PageName, routeTo } from './routes';
 import { Zone } from './Zone';
 
 /** The catalogs the service ships, as `?lang=` spells them. */
@@ -60,9 +68,51 @@ export interface BootOptions {
 /** Any seed will do; what matters is that it is the same one every run. */
 export const DEFAULT_SEED = 1;
 
+/** localStorage key `src/i18n/locale.ts` keeps the reader's choice under. */
+export const LOCALE_KEY = 'precog.locale';
+
+/**
+ * Marks that a scenario's opening state has already been written, so it is
+ * written once per tab rather than once per navigation. See
+ * {@link Terminal.rememberLanguage}.
+ */
+export const SEEDED_KEY = 'e2e.seeded';
+
+/**
+ * The grid the service draws on, and the one thing every page must fit.
+ * `videotex-ui`'s `COLS` / `ROWS`, restated here so the harness asserts the
+ * contract rather than importing the number under test.
+ */
+export const GRID = { cols: 40, rows: 25 } as const;
+
+/** Rows of the grid that carry fixed chrome, by their 0-based index. */
+export const GRID_ROW = {
+  /** The service line: channel or message on the left, balance on the right. */
+  STATUS: 0,
+  /** The blue header: page title on the left, issue tag on the right. */
+  HEADER: 1,
+  /** The footer hint, under the rule on row 23. */
+  HINT: 24,
+} as const;
+
+/** Collapse every run of whitespace, so a wrapped row reads as one sentence. */
+export function flatten(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export class Terminal {
   readonly screen: Locator;
   readonly keys: Keys;
+
+  /**
+   * Minutes the line opens with, when a scenario says so.
+   *
+   * `null` leaves the layer's own credit alone — 30 mn on 3615 PRECOG, 0 on
+   * the Home Terminal. A scenario sets it to put the reader on a line that is
+   * already nearly spent, which is the only way to reach the refusals that
+   * only a short balance produces.
+   */
+  startingUnits: number | null;
 
   constructor(
     readonly page: PwPage,
@@ -74,6 +124,7 @@ export class Terminal {
      */
     public locale: Locale = 'fr',
   ) {
+    this.startingUnits = null;
     // `.app__screen` is the class `<Page>` already puts on the kit's
     // `<figure class="vtx-screen">`; the figure's accessible name is the
     // service name, which is translated, so the class is the locale-proof
@@ -105,8 +156,42 @@ export class Terminal {
    * not a network idle guess.
    */
   async switchOn(options: BootOptions = {}): Promise<void> {
-    await this.page.goto(Terminal.query(options, this.locale));
+    const units = options.units ?? this.startingUnits ?? undefined;
+    await this.open(Terminal.query({ ...options, units }, this.locale));
+  }
+
+  /**
+   * Switch on with a literal query string.
+   *
+   * For the one feature whose subject *is* the address bar: the language
+   * precedence rules are about what the URL says, so those scenarios must be
+   * able to ask for a malformed `?lang=` that {@link query} would never build.
+   */
+  async switchOnWithQuery(query: string): Promise<void> {
+    const trimmed = query.replace(/^\?/, '');
+    await this.open(trimmed ? `?${trimmed}` : '');
+  }
+
+  private async open(query: string): Promise<void> {
+    await this.page.goto(query);
     await expect(this.rows().first()).toBeAttached();
+  }
+
+  /** Reload the page the reader is on, address bar and storage unchanged. */
+  async reload(): Promise<void> {
+    await this.page.reload();
+    await expect(this.rows().first()).toBeAttached();
+  }
+
+  /**
+   * Walk to a named page the way a reader would: boot, then follow the menu
+   * entries and function keys that lead there. See `pages/routes.ts` — the
+   * route is deliberately played rather than seeded through `?entry=`, so the
+   * balance, the page history and the access log are the ones a reader would
+   * actually arrive with.
+   */
+  async goTo(name: PageName): Promise<void> {
+    await routeTo(this, name);
   }
 
   /** The current page, as the Videotex ladder's `<Page>` sees it. */
@@ -120,66 +205,326 @@ export class Terminal {
   }
 
   /**
-   * The kit's plain-text mirror of the whole grid: a `<div class="vtx-sr-only">`
-   * that is a direct child of the screen, holding one `<p>` per row.
+   * The kit's plain-text mirror of the page body: a `<div class="vtx-sr-only">`
+   * that is a direct child of the screen, holding one `<p>` per **non-empty**
+   * row of the page.
    *
-   * Addressed as a direct child on purpose — the kit also puts `.vtx-sr-only`
-   * on the status row's two spans and on every menu item's label, and a
+   * Non-empty is the catch, and it is why nothing below reads the screen
+   * through this: a blank row is not mirrored, so `<p>` number 3 is not grid
+   * row 3. The mirror is still the right handle for one thing — how wide the
+   * page's own rows are — because the kit writes each row of page text into
+   * one `<p>` before the grid pads it out.
+   *
+   * Addressed as a direct child on purpose: the kit also puts `.vtx-sr-only`
+   * on the status row's spans and on every menu item's label, and a
    * descendant match would find all of them and trip strict mode.
    */
   private get mirror(): Locator {
     return this.page.locator('.app__screen > .vtx-sr-only');
   }
 
-  /**
-   * Every screen row as the accessibility tree sees it: the kit's plain-text
-   * mirror of the grid, which is what `aria-hidden` leaves readable.
-   */
+  /** Each non-empty row of the page body, as the kit mirrors it. */
   rows(): Locator {
     return this.mirror.locator('p');
   }
 
-  /** One screen row, 0-based, counting from the top of the 25-row screen. */
-  row(index: number): Locator {
-    return this.rows().nth(index);
-  }
-
   /**
-   * Row 0 — the service line. Carries the service name on the left and the
-   * balance on the right; the kit mirrors both into one screen-reader span,
-   * which is what this reads.
+   * Row 0 whole — the service line *and* the transient message, which the kit
+   * draws as two spans of one row.
+   *
+   * A scenario that says "the status row shows" means the row, and the row
+   * carries the channel, the balance and whatever the service last said. The
+   * narrower reading — only the message — is {@link statusMessage}.
    */
-  get serviceLine(): Locator {
-    return this.page.locator('.app__status .vtx-sr-only').first();
+  get statusRow(): Locator {
+    return this.page.locator('.app__status');
   }
 
   /**
    * The transient message row 0 shows after an action ("CONSULTE -2 MN", a
    * refusal, a hint). It is the kit's `role="status"` live region, which is
-   * separate from the service line above.
+   * separate from the service line beside it.
    */
   get statusMessage(): Locator {
     return this.page.getByRole('status');
   }
 
-  /** The whole screen as one string, with rows separated by newlines. */
+  /**
+   * The screen as a reader sees it: twenty-five rows of forty columns.
+   *
+   * The page body is drawn as one `<span class="vtx-cell">` per character
+   * into `.vtx-grid`, and everything interactive — the service row, the
+   * double-size banner, every menu entry, every input zone — is a separate
+   * block in `.vtx-layer`, each with its own cell sub-grid placed on the same
+   * grid with `grid-area`. Neither half is the screen on its own: the body
+   * has no menu on it, and the layer has no page under it.
+   *
+   * So this composites them, exactly as the browser does, and returns the
+   * result. It is the only reading under which "the screen shows" means what
+   * it says — the earlier one, the kit's plain-text mirror, holds the page
+   * body alone and drops its blank rows, so it could see neither a menu entry
+   * nor which row anything was on.
+   *
+   * Double-size characters (the index's banner) occupy two columns and two
+   * rows each and are anchored in the bottom-left of that box; they are
+   * written at their anchor, which is where the eye reads them.
+   */
+  async grid(): Promise<string[]> {
+    return this.page.evaluate(
+      ({ cols, rows }) => {
+        const display = document.querySelector('.app__screen .vtx-display');
+        if (!display) return [];
+
+        const screen = Array.from({ length: rows }, () =>
+          Array<string>(cols).fill(' '),
+        );
+        const put = (r: number, c: number, char: string) => {
+          if (!Number.isInteger(r) || !Number.isInteger(c)) return;
+          if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+          if (char.trim()) screen[r][c] = char;
+        };
+
+        const base = display.querySelector(':scope > .vtx-grid');
+        if (base) {
+          [...base.children].forEach((cell, i) => {
+            put(Math.floor(i / cols), i % cols, cell.textContent ?? '');
+          });
+        }
+
+        // Where a block sits on the grid: the nearest ancestor the kit gave a
+        // `grid-area` to. A menu puts it on the `<li>`, two levels above the
+        // cells themselves.
+        const originOf = (el: Element): [number, number] | null => {
+          for (
+            let n: Element | null = el;
+            n && n !== display;
+            n = n.parentElement
+          ) {
+            const style = getComputedStyle(n);
+            const r = Number.parseInt(style.gridRowStart, 10);
+            const c = Number.parseInt(style.gridColumnStart, 10);
+            if (Number.isInteger(r) && Number.isInteger(c))
+              return [r - 1, c - 1];
+          }
+          return null;
+        };
+
+        for (const cells of display.querySelectorAll('.vtx-layer .vtx-cells')) {
+          const origin = originOf(cells);
+          if (!origin) continue;
+          const [r0, c0] = origin;
+          const template = (cells as HTMLElement).style.gridTemplateColumns;
+          const width =
+            Number(/repeat\((\d+)/.exec(template)?.[1]) ||
+            cells.children.length;
+          [...cells.children].forEach((cell, k) => {
+            put(
+              r0 + Math.floor(k / width),
+              c0 + (k % width),
+              cell.textContent ?? '',
+            );
+          });
+        }
+
+        return screen.map((row) => row.join('').replace(/\s+$/, ''));
+      },
+      { cols: GRID.cols, rows: GRID.rows },
+    );
+  }
+
+  /**
+   * Everything the screen's components announce: the banner, the service row
+   * and every menu entry carry a `.vtx-sr-only` label beside their cells.
+   *
+   * Read alongside {@link grid} because of the banner: a double-size letter
+   * is painted two columns wide, so `3615 PRECOG` reaches the cells as
+   * `3 6 1 5   P R E C O G` and no scenario should have to quote it that way.
+   * The label is the same string the cells were drawn from.
+   */
+  async labels(): Promise<string[]> {
+    return this.page
+      .locator('.app__screen .vtx-layer .vtx-sr-only')
+      .allTextContents();
+  }
+
+  /**
+   * The whole screen as one line.
+   *
+   * Rows are joined with a blank and every run of whitespace is collapsed, so
+   * a sentence the 40-column grid wrapped across three rows reads back as the
+   * sentence it is. That is the only reading under which a scenario can quote
+   * what the page says without also quoting where the grid happened to break
+   * it.
+   */
   async text(): Promise<string> {
-    return (await this.rows().allTextContents()).join('\n');
+    const [grid, labels] = await Promise.all([this.grid(), this.labels()]);
+    return flatten([...grid, ...labels].join(' '));
+  }
+
+  /** One row of the composited screen, 0-based from the top. */
+  async rowText(index: number): Promise<string> {
+    return flatten((await this.grid())[index] ?? '');
   }
 
   /**
    * Wait until the screen says this.
    *
-   * `toContainText` on the row collection passes when *any* row contains the
-   * text and retries until it does, so a scenario waits on rendered text and
-   * never on a duration.
+   * `expect.poll` retries the read until the text is there or the test times
+   * out — a web-first assertion on rendered text, with no sleep and no fixed
+   * interval of its own.
    */
-  async expectText(text: string | RegExp): Promise<void> {
-    await expect(this.mirror).toContainText(text);
+  async expectText(text: string): Promise<void> {
+    await expect
+      .poll(() => this.text(), { message: `screen should show ${text}` })
+      .toContain(flatten(text));
   }
 
   /** Wait until the screen no longer says this. */
-  async expectNoText(text: string | RegExp): Promise<void> {
-    await expect(this.mirror).not.toContainText(text);
+  async expectNoText(text: string): Promise<void> {
+    await expect
+      .poll(() => this.text(), { message: `screen should not show ${text}` })
+      .not.toContain(flatten(text));
+  }
+
+  /** Wait until one row of the screen says this. */
+  async expectRowText(index: number, text: string): Promise<void> {
+    await expect
+      .poll(() => this.rowText(index), {
+        message: `row ${index} should read ${text}`,
+      })
+      .toContain(flatten(text));
+  }
+
+  /** Wait until one row of the screen no longer says this. */
+  async expectNoRowText(index: number, text: string): Promise<void> {
+    await expect
+      .poll(() => this.rowText(index), {
+        message: `row ${index} should not mention ${text}`,
+      })
+      .not.toContain(flatten(text));
+  }
+
+  /**
+   * What the page would have to be clipped to fit: how wide each row of page
+   * text is, and whether any component was placed off the grid.
+   *
+   * The composited {@link grid} cannot answer this — it is forty by
+   * twenty-five by construction, because that is the box the characters are
+   * written into and anything past it is simply dropped. So the measurement
+   * is taken before the clip: the kit's mirror holds one `<p>` per row of
+   * page text at its full length, and every block in the layer declares the
+   * box it asked for.
+   */
+  async overflow(): Promise<string[]> {
+    return this.page.evaluate(
+      ({ cols, rows }) => {
+        const complaints: string[] = [];
+        const screen = document.querySelector('.app__screen');
+        if (!screen) return ['the screen is not on the page'];
+
+        const base = screen.querySelector('.vtx-display > .vtx-grid');
+        const cells = base?.children.length ?? 0;
+        if (cells !== cols * rows) {
+          complaints.push(`the grid is ${cells} cells, not ${cols}x${rows}`);
+        }
+
+        const mirror = screen.querySelector(':scope > .vtx-sr-only');
+        for (const row of mirror?.querySelectorAll('p') ?? []) {
+          const text = row.textContent ?? '';
+          if (text.length > cols) {
+            complaints.push(`a page row is ${text.length} columns: ${text}`);
+          }
+        }
+
+        for (const block of screen.querySelectorAll(
+          '.vtx-layer [style*="grid-area"]',
+        )) {
+          const style = getComputedStyle(block);
+          const top = Number.parseInt(style.gridRowStart, 10);
+          const left = Number.parseInt(style.gridColumnStart, 10);
+          const height = Number.parseInt(style.gridRowEnd, 10) || 1;
+          const width = Number.parseInt(style.gridColumnEnd, 10) || 1;
+          if (!Number.isInteger(top) || !Number.isInteger(left)) continue;
+          const name =
+            block.getAttribute('aria-label') ??
+            block.querySelector('.vtx-sr-only')?.textContent ??
+            block.tagName.toLowerCase();
+          if (top < 1 || top + height - 1 > rows) {
+            complaints.push(`"${name}" is on rows ${top}-${top + height - 1}`);
+          }
+          if (left < 1 || left + width - 1 > cols) {
+            complaints.push(
+              `"${name}" is on columns ${left}-${left + width - 1}`,
+            );
+          }
+        }
+
+        return complaints;
+      },
+      { cols: GRID.cols, rows: GRID.rows },
+    );
+  }
+
+  /** `<html lang>` — what assistive technology picks its voice from. */
+  async documentLanguage(): Promise<string> {
+    return this.page.evaluate(() => document.documentElement.lang);
+  }
+
+  /** The address bar's query, as the reader's browser currently holds it. */
+  async addressParams(): Promise<URLSearchParams> {
+    return new URLSearchParams(
+      await this.page.evaluate(() => window.location.search),
+    );
+  }
+
+  /**
+   * What `localStorage` holds for the language before the *first* boot.
+   *
+   * An init script rather than a `page.evaluate`, because `src/i18n/locale.ts`
+   * reads storage at module load: writing it after the app has booted would
+   * be writing it too late.
+   *
+   * It applies once per tab, not once per navigation, and that distinction is
+   * the whole point. "No language is stored" is a statement about the state
+   * the reader arrives in; re-applying it on the reload would wipe the choice
+   * the reader just made with the switcher, and the scenario that checks the
+   * choice survives a reload would be checking that it does not.
+   */
+  async rememberLanguage(value: string | null): Promise<void> {
+    await this.page.addInitScript(
+      ([key, stored, once]) => {
+        try {
+          if (sessionStorage.getItem(once)) return;
+          sessionStorage.setItem(once, '1');
+          if (stored === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, stored);
+        } catch {
+          // Private mode: the scenario is about the catalog, not about storage.
+        }
+      },
+      [LOCALE_KEY, value, SEEDED_KEY] as const,
+    );
+  }
+
+  /**
+   * What the reader's browser claims to prefer, as `navigator.languages`.
+   *
+   * Playwright's own `locale` option is a context option and cannot change
+   * part-way through a scenario, but the precedence rules under test are
+   * exactly about a browser whose preference disagrees with the URL. Defining
+   * the property in an init script is the one hook that runs early enough and
+   * can be set per scenario.
+   */
+  async preferLanguages(tags: readonly string[]): Promise<void> {
+    await this.page.addInitScript((languages) => {
+      Object.defineProperty(navigator, 'languages', {
+        configurable: true,
+        get: () => languages,
+      });
+      Object.defineProperty(navigator, 'language', {
+        configurable: true,
+        get: () => languages[0] ?? '',
+      });
+    }, tags);
   }
 }

@@ -14,7 +14,7 @@ Feature: Switching on 3615 PRECOG
   Scenario: The home terminal answers in French
     Then the screen shows "SOMMAIRE ACCUEIL"
     And the screen shows "ABONNE: DURAND"
-    And the ENVOI key is offered
+    And the "ENVOI" key is offered
 
   # The language is a Scenario Outline rather than two scenarios: the service
   # ships two catalogs and the claim is the same claim in both.
@@ -34,7 +34,7 @@ Feature: Switching on 3615 PRECOG
   @desktop
   Scenario: The physical keyboard drives the same verbs as row 24
     Given the terminal is switched on at the "service"
-    When the subscriber presses GUIDE on the keyboard
+    When the subscriber presses "GUIDE" on the keyboard
     Then the screen shows "GUIDE DU SERVICE"
 
   # The phone's only route to a Minitel verb is the transparent tap target
@@ -42,5 +42,5 @@ Feature: Switching on 3615 PRECOG
   @mobile
   Scenario: Row 24 is reachable by thumb
     Given the terminal is switched on at the "service"
-    When the subscriber presses ENVOI
+    When the subscriber presses "ENVOI"
     Then the screen shows "BULLETIN DES PREVISIONS"

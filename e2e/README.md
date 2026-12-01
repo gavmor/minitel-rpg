@@ -25,13 +25,16 @@ starts a browser; the pre-commit hook is for checks that answer in seconds.
 
 ```
 e2e/
-  fixtures.ts        the custom `test`, and Given/When/Then bound to it
-  pages/Terminal.ts  <Terminal>  — boot URL, screen text, status row
-  pages/Page.ts      <Page>      — menus and their entries
-  pages/Zone.ts      <Zone>      — input zones
-  pages/Keys.ts      the eight Minitel keys, by tap and by keyboard
-  steps/*.steps.ts   sentences over the page objects; no selectors
-  features/*.feature the scenarios
+  fixtures.ts         the custom `test`, and Given/When/Then bound to it
+  parameters.ts       {entry} {zone} {ref} {state} — the bare, untranslated ones
+  pages/Terminal.ts   <Terminal>  — boot URL, the composited screen, row 0
+  pages/Page.ts       <Page>      — menus and their entries
+  pages/Zone.ts       <Zone>      — input zones, and their tap geometry
+  pages/Keys.ts       the Minitel keys and the terminal's own three controls
+  pages/routes.ts     how a reader reaches each named page
+  pages/vocabulary.ts what each language-neutral name is called in each catalog
+  steps/*.steps.ts    sentences over the page objects; no selectors
+  features/*.feature  the scenarios
 ```
 
 The page objects follow the diegetic component tree the app is built from
@@ -42,25 +45,49 @@ keys have anything to address.
 
 ## Reading the screen
 
-The 40×25 grid is drawn one `<div class="vtx-cell">` per character and marked
-`aria-hidden`; what the accessibility tree sees — and therefore what
-Playwright should assert on — is the kit's plain-text mirror, one `<p>` per
-row inside `.app__screen > .vtx-sr-only`. `Terminal.rows()`, `row(n)`,
-`text()` and `expectText()` all go through it.
+The screen is drawn in **two halves**, and neither is the screen on its own:
+
+- `.vtx-grid` holds the page body — one `<span class="vtx-cell">` per
+  character, exactly 40 × 25 of them, all `aria-hidden`.
+- `.vtx-layer` holds everything interactive — the service row, the index's
+  double-size banner, every menu entry, every input zone — as separate blocks,
+  each with its own cell sub-grid placed on the same grid with `grid-area`.
+
+`Terminal.grid()` composites the two the way the browser does and returns
+twenty-five rows of forty columns. `text()`, `rowText(n)`, `expectText()` and
+the row readings all go through it, so "the screen shows" means what it says:
+a menu entry is on the screen, and row 1 is the header whether or not the rows
+above it are blank.
+
+Two readings exist beside it, each for one job:
+
+- `labels()` — the `.vtx-sr-only` label every block in the layer carries. Read
+  alongside the grid only because of the banner: a double-size letter is
+  painted two columns wide, so `3615 PRECOG` reaches the cells as
+  `3 6 1 5   P R E C O G`, and no scenario should have to quote it that way.
+- `overflow()` — what would have to be clipped to fit. The composited grid
+  cannot answer that (it is 40 × 25 by construction), so the measurement is
+  taken before the clip: every row of the kit's plain-text mirror at its full
+  length, and every block's declared `grid-area` against the bounds.
+
+The kit's mirror (`.app__screen > .vtx-sr-only`) holds one `<p>` per
+**non-empty** page row, which is why nothing reads row positions through it.
 
 Expected strings are what the Minitel actually prints: folded to unaccented
 upper case, so `Bureau de prévision des délits` reaches the glass as
-`BUREAU DE PREVISION DES DELITS`.
+`BUREAU DE PREVISION DES DELITS`. Rows are joined with a blank and runs of
+whitespace collapsed before matching, so a sentence the grid wrapped across
+three rows is quoted as the sentence it is.
 
-Everything else is addressed by role and accessible name, which the kit
+Everything interactive is addressed by role and accessible name, which the kit
 already provides:
 
-| thing | handle |
-| --- | --- |
-| menu | `getByRole('list', { name })` — the name is translated |
-| menu entry | `getByRole('button', { name })`, named `"<n> <label>"` |
-| input zone | `getByRole('textbox', { name })` — the kit puts the label on the input |
-| status message | `getByRole('status')` — the transient row-0 message |
+| thing          | handle                                                                 |
+| -------------- | ---------------------------------------------------------------------- |
+| menu           | `getByRole('list', { name })` — the name is translated                 |
+| menu entry     | `getByRole('button', { name })`, named `"<n> <label>"`                 |
+| input zone     | `getByRole('textbox', { name })` — the kit puts the label on the input |
+| status message | `getByRole('status')` — the transient row-0 message                    |
 
 Two `data-` hooks exist in the app because no accessible handle is
 unambiguous: `data-keycap` on the row-24 keycaps and `data-keypill` on inline
@@ -68,7 +95,121 @@ key pills (`src/ui/terminal/KeycapBar.tsx`). The accessible name of a keycap
 is `"ENVOI: ouvrir"` and of a pill just `"ENVOI"`, so a name match finds both
 when the Home Terminal's dialer is on screen. The `app__status` class on row 0
 is there for the same reason: the kit gives `role="status"` to the message
-span but nothing to the service-name/balance span beside it.
+span but nothing to the service-name/balance span beside it. No further hook
+was needed for this card.
+
+## The step vocabulary
+
+Sixty-odd phrases, over four files. The whole of it:
+
+### Switching on
+
+| step                                                                      | notes                                                                   |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `Given the terminal is switched on`                                       | defaults: `fr`, `seed=1`, `baud=off`                                    |
+| `Given the terminal is switched on in "<catalogue>"`                      | `fr` / `en`                                                             |
+| `Given the terminal is switched on at the "<layer>"`                      | `home terminal` \| `inbox` \| `briefing` \| `live` \| `service`         |
+| `Given the terminal is switched on in "<catalogue>" at the "<layer>"`     |                                                                         |
+| `Given the terminal is switched on in "<catalogue>" showing the "<page>"` | walks a route — see below                                               |
+| `Given the terminal is switched on showing the "<page>"`                  |                                                                         |
+| `Given the line starts with <n> minute(s)`                                | a balance already partly spent                                          |
+| `Given no language is stored` / `the stored language is "<tag>"`          | written once per tab, before the first boot                             |
+| `Given the browser prefers "<tags>"`                                      | an `Accept-Language` list                                               |
+| `When the terminal is switched on with the query "<query>"`               | a literal address; for the scenarios whose subject _is_ the address bar |
+| `When the subscriber reloads the terminal`                                |                                                                         |
+
+`showing the "<page>"` takes any of: `home terminal`, `mailbox`, `junk mail`,
+`raffle`, `index`, `bulletin`, `dossier`, `access log`, `message form`,
+`correction form`, `cancellation form`, `intervention form`, `guide`,
+`shortcuts`, `kiosque`, `3611 annu`, `3615 taxi`, `3615 fleurs`, `3615 stage`,
+`end of issue`.
+
+### Acting
+
+| step                                                                                 | notes                                                                   |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `When the subscriber presses "<LEGEND>"`                                             | the thumb's route: the tap target over the row-24 keycap                |
+| `When the subscriber presses "<LEGEND>" on the keyboard`                             | the desk's route: the bound function key                                |
+| `When the subscriber presses the "<key>" key`                                        | a physical key by its own name — `Home`, `PageDown`, `g`, `l`, `i`, `?` |
+| `When the subscriber presses the "<LEGEND>" pill`                                    | an inline `[ENVOI]` beside a dialer                                     |
+| `When the subscriber chooses "<label>"`                                              | a menu entry by what the screen says                                    |
+| `When the subscriber chooses the <ENTRY> entry`                                      | a menu entry by what it does                                            |
+| `When the subscriber chooses entry <n>`                                              | by its printed number                                                   |
+| `When the subscriber types "<text>" into the "<label>" zone`                         | by the zone's accessible name                                           |
+| `When the subscriber types "<text>" into the <ZONE> zone`                            | by what the zone is for                                                 |
+| `When the subscriber sends "<text>" from the <ZONE> zone`                            | types, then the keyboard's own Enter — the phone's ENVOI                |
+| `When the subscriber taps the "<label>" zone`                                        |                                                                         |
+| `When the subscriber dials "<code>"`                                                 | into whichever dialer is on screen, then ENVOI                          |
+| `When the subscriber opens the dossier <REF>`                                        | the charged read                                                        |
+| `When the subscriber files a correction against <REF> reading "<reason>"`            |                                                                         |
+| `When the subscriber annuls <REF>`                                                   |                                                                         |
+| `When the subscriber requests an intervention on <REF> naming "<name>" at "<place>"` |                                                                         |
+
+`<LEGEND>` is a Minitel key — `SOMMAIRE`, `GUIDE`, `SUITE`, `RETOUR`,
+`REPETITION`, `ENVOI`, `CORRECTION` / `CORR.`, `ANNULATION` / `ANNUL.` — or
+one of the terminal's own three, `?`, `L`, `I`. The abbreviated spellings are
+the same verbs: row 24 shortens them where five keycaps share forty columns,
+and a scenario may name either.
+
+### Asserting
+
+| step                                                                               | reads                                               |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `Then the screen shows "<text>"` / `does not show`                                 | the whole composited screen                         |
+| `Then the page header reads "<text>"`                                              | row 1                                               |
+| `Then the footer hint mentions "<text>"` / `does not mention`                      | row 24                                              |
+| `Then the status row shows "<text>"`                                               | row 0 — channel, message and balance all live there |
+| `Then the terminal reports "<text>"`                                               | the transient message alone (`role="status"`)       |
+| `Then the balance is <n> minute(s)`                                                | row 0, matched over `N MN` and `N MIN`              |
+| `Then the "<LEGEND>" key is offered` / `is not offered`                            | a row-24 tap target                                 |
+| `Then the "<LEGEND>" pill is offered`                                              |                                                     |
+| `Then the "<label>" zone is ready for input` / `holds the focus`                   |                                                     |
+| `Then the "<label>" zone is drawn on row <n>`                                      |                                                     |
+| `Then the "<label>" zone is at or above the form field ceiling`                    | row 8, above a soft keyboard                        |
+| `Then the "<label>" zone has a tap target of at least <n> pixels`                  | the rendered box                                    |
+| `Then the screen fits the 40 by 25 grid`                                           | every page row's width, every block's placement     |
+| `Then every row is unaccented upper-case ASCII`                                    | the composited screen                               |
+| `Then the document language is "<tag>"`                                            | `<html lang>`                                       |
+| `Then the address bar has no "<name>" parameter` / `has "<name>" set to "<value>"` |                                                     |
+| `Then the index menu lists:` + a one-column table of `<ENTRY>` keys                | the whole menu, in order                            |
+| `Then the dossier <REF> is listed as <STATE>`                                      | `PENDING` \| `PREVENTED` \| `OCCURRED`              |
+
+### Naming a thing twice
+
+A menu entry and an input zone can each be named two ways, and both are
+deliberate:
+
+- **by what the screen says** — `chooses "BULLETIN DES PREVISIONS"`, `into the
+  "Destinataire" zone`. The scenario asserts the wording, which is what a
+  single-language scenario should do.
+- **by what it is for** — `chooses the BULLETIN entry`, `into the
+  SWEEPSTAKES_NAME zone`. These are bare and upper-case, identical in every
+  catalog, and `pages/vocabulary.ts` translates them — so a `Scenario Outline`
+  over both catalogs varies only the data under test.
+
+`vocabulary.ts` is a table in the harness, not an import from `src/i18n/`: a
+test that asked the implementation what it calls something would pass whatever
+the implementation renamed it to.
+
+The bare forms are custom Cucumber parameter types (`e2e/parameters.ts`), not
+`{word}`. `{word}` is `[^\s]+`, so it matched `"Destinataire"` — quotes and
+all — and generation stopped on "Multiple definitions matched scenario step".
+
+## Routes
+
+`showing the "<page>"` **plays** the route a reader would take rather than
+seeding it through `?entry=`, and that is load-bearing. Opening a dossier
+costs two minutes and writes a line into the public access log; arriving at
+the access log through the bulletin leaves RETOUR pointing at the bulletin,
+while arriving through the index leaves it pointing at the index. A seeded
+`?entry=LOG` would put the reader on the right page with the wrong balance,
+the wrong history and an empty log, and every scenario that asserts on any of
+the three would be asserting against a state no reader can be in.
+
+Each page names the one page it is reached from (`VIA` in `pages/routes.ts`),
+so a route is written once and the chain is assembled from it. Every leg ends
+on a landmark assertion, so a route that silently lands elsewhere fails there,
+naming the page, instead of three steps later in the scenario that trusted it.
 
 ## Determinism
 
@@ -78,15 +219,15 @@ rendered text, which retries until it matches or the test times out.
 The game is seeded through the URL, and `pages/Terminal.ts` is the only place
 that builds the query. The switches are read by `src/ui/seed.ts`:
 
-| parameter | effect |
-| --- | --- |
-| `?seed=N` | pins the rng (`mulberry32(N)`) **and** the clock (fixed epoch, +1 min per read) |
-| `?baud=off` | no 1200-baud reveal, so a page is complete on the first frame |
-| `?lang=fr\|en` | which catalog the service speaks |
-| `?mode=inbox\|briefing\|live` | which layer the session opens on |
-| `?units=N` | `StartSeed.units` — a balance already partly spent |
-| `?entry=NODE` | `StartSeed.entry` — open on a structure node other than the default |
-| `?case=ID` | `StartSeed.selectedCaseId` — open on a case |
+| parameter                     | effect                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `?seed=N`                     | pins the rng (`mulberry32(N)`) **and** the clock (fixed epoch, +1 min per read) |
+| `?baud=off`                   | no 1200-baud reveal, so a page is complete on the first frame                   |
+| `?lang=fr\|en`                | which catalog the service speaks                                                |
+| `?mode=inbox\|briefing\|live` | which layer the session opens on                                                |
+| `?units=N`                    | `StartSeed.units` — a balance already partly spent                              |
+| `?entry=NODE`                 | `StartSeed.entry` — open on a structure node other than the default             |
+| `?case=ID`                    | `StartSeed.selectedCaseId` — open on a case                                     |
 
 `Terminal.switchOn()` defaults to `seed=1` and `baud=off`, so a scenario gets
 a repeatable terminal without asking.
@@ -106,10 +247,10 @@ Two projects read the same features and filter by tag at **generation** time
 (`defineBddProject`'s `tags`, a Cucumber tag expression — not `grep`, so a
 filtered-out scenario is never generated and never shows up as a skip):
 
-| project | device | runs |
-| --- | --- | --- |
-| `desktop` | Desktop Chrome | everything `not @mobile` |
-| `phone` | Pixel 7 — 412×915, `isMobile`, `hasTouch` | everything `not @desktop` |
+| project   | device                                    | runs                      |
+| --------- | ----------------------------------------- | ------------------------- |
+| `desktop` | Desktop Chrome                            | everything `not @mobile`  |
+| `phone`   | Pixel 7 — 412×915, `isMobile`, `hasTouch` | everything `not @desktop` |
 
 So an untagged scenario runs on both, which is the default and should stay the
 common case. Tag a scenario only where the behaviour genuinely differs:
@@ -148,22 +289,14 @@ Each shard runs its own `bddgen`, so shards need not share a filesystem.
 
 1. Write the `.feature` under `e2e/features/`.
 2. Run `pnpm run e2e`. Generation fails on a step with no definition and
-   prints the snippet to paste (`missingSteps` defaults to `fail-on-gen`).
+   prints the snippet to paste (`missingSteps: 'fail-on-gen'`).
 3. Put the new verb in the page object it belongs to, and keep the step
    definition a one-line sentence over it. A step that reaches for a selector
    is a page object waiting to be written.
 
-## Handoff: the scenarios in `features/`
-
-The full user stories (`features/*.feature`, written against cards
-`t_82b8b042` / `t_c9b10391`) are **not** wired up yet: their steps do not
-exist, and `missingSteps: 'fail-on-gen'` would stop generation dead. Pointing
-this harness at them is one line in `playwright.config.ts`:
-
-```ts
-features: ['features/**/*.feature', 'e2e/features/**/*.feature'],
-```
-
-Do it in the same change that lands the step definitions they need.
+A scenario about a verb the page **withholds** is a keyboard scenario:
+a verb with no keycap has no tap target, so the thumb's reading of the same
+claim is `Then the "CORR." key is not offered`, not a press. Several
+scenarios carry both, one tagged `@desktop` and one `@mobile`.
 
 [playwright-bdd]: https://vitalets.github.io/playwright-bdd/

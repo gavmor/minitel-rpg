@@ -70,7 +70,7 @@ Feature: Every verb reachable by keyboard and by thumb
     Given the terminal is switched on in "fr" at the "service"
     When the subscriber presses the "?" key
     Then the page header reads "RACCOURCIS CLAVIER"
-    And the screen shows "TOUCHES MINITEL"
+    And the screen shows "TOUCHES DU MINITEL"
     And the screen shows "HOME/F6"
     And the screen shows "G/F4"
     And the screen shows "PGDN/F8"

@@ -644,6 +644,11 @@ export function createCatalogSchema(
     'keycap.next': { mode: 'verbatim', maxCols: 10 },
     'keycap.back': { mode: 'verbatim', maxCols: 10 },
     'keycap.delete': { mode: 'verbatim', maxCols: 10 },
+    // The `?` page's own three keycaps share row 24 with each other, so they
+    // are tighter than the Minitel verbs' glosses above.
+    'keycap.close': { mode: 'verbatim', maxCols: 9 },
+    'keycap.language': { mode: 'verbatim', maxCols: 9 },
+    'keycap.display': { mode: 'verbatim', maxCols: 9 },
     'panel.title.vallois': { mode: 'verbatim', maxCols: 34 },
     'panel.title.publicNetwork': { mode: 'verbatim', maxCols: 34 },
     'badge.vallois': { mode: 'verbatim', maxCols: 12 },
@@ -878,7 +883,6 @@ export function createCatalogSchema(
 
     /** The `?` info page listing all keyboard shortcuts, drawn on the 40x25 grid. */
     'info.title': HEADER_TITLE,
-    'info.closeHint': HINT,
     'info.section.minitel': TEXT_ROW,
     'info.section.terminal': TEXT_ROW,
     'info.action.info': { mode: 'verbatim', maxCols: WIDTH.INFO_DESC },

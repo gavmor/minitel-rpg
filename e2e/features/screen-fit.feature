@@ -197,6 +197,11 @@ Feature: Every page fits the 40 by 25 grid, in both languages
       | en        | Your name | 5 MIN   |
 
   # --- the grid holds while the language changes under it -------------------
+  #
+  # Pages whose first input zone takes the focus on arrival are left out on
+  # purpose: `L` typed into a focused zone is text, not the switcher — which
+  # input.feature pins deliberately — so a service page would receive the
+  # letter rather than change language.
 
   Scenario Outline: Switching language in place leaves the page still fitting the grid
     Given the terminal is switched on in "fr" showing the "<page>"
@@ -205,12 +210,12 @@ Feature: Every page fits the 40 by 25 grid, in both languages
     And every row is unaccented upper-case ASCII
 
     Examples:
-      | page       |
-      | index      |
-      | bulletin   |
-      | dossier    |
-      | access log |
-      | guide      |
-      | kiosque    |
-      | 3615 taxi  |
-      | shortcuts  |
+      | page         |
+      | index        |
+      | bulletin     |
+      | dossier      |
+      | access log   |
+      | guide        |
+      | kiosque      |
+      | end of issue |
+      | shortcuts    |

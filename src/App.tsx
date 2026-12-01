@@ -17,7 +17,7 @@ import {
   serviceByPageId,
   type WorldActionServiceId,
 } from './game';
-import { type TextRef, t } from './i18n';
+import { locale, setLocale, type TextRef, t } from './i18n';
 import { createDisplaySetting } from './ui/display';
 import { MINITEL_KEY } from './ui/keys';
 import { markOnboardingDone } from './ui/mode';
@@ -27,12 +27,13 @@ import {
   buildPage,
   inboxItemMenuEntries,
   inboxMenuEntries,
+  infoKeycaps,
   kiosqueEntries,
   revealKeyOf,
   screenModel,
   sommaireEntries,
 } from './ui/pages';
-import { useTerminalShortcuts } from './ui/shortcuts';
+import { nextLocale, useTerminalShortcuts } from './ui/shortcuts';
 import { createUiState } from './ui/state';
 import {
   charged,
@@ -46,6 +47,7 @@ import {
   Host,
   hostForScreen,
   Issue,
+  type KeycapSpec,
   Page,
   Rubrique,
   rubriqueForPage,
@@ -372,6 +374,26 @@ export function App({ game, baud }: AppProps = {}) {
 
   const toggleInfo = () => setInfoOpen((open) => !open);
 
+  /**
+   * The three terminal settings, hung off the keycaps the `?` page prints.
+   *
+   * Without these the page is a dead end for a touch-only reader: every one
+   * of them is a `tinykeys` binding on `window` (`src/ui/shortcuts.ts`), so
+   * a thumb could open the page and then neither change a setting nor close
+   * it again. The legends come from `infoKeycaps()`, which is also what
+   * paints row 24, so the two cannot drift apart.
+   */
+  const infoKeys: KeycapSpec[] = infoKeycaps().map((item) => ({
+    key: item.key,
+    label: item.label,
+    onTrigger:
+      item.key === 'L'
+        ? () => setLocale(nextLocale(locale.value))
+        : item.key === 'I'
+          ? () => display.setSkipReveal(!display.skipReveal.value)
+          : toggleInfo,
+  }));
+
   useTerminalShortcuts({
     onKey,
     display,
@@ -412,7 +434,7 @@ export function App({ game, baud }: AppProps = {}) {
         baud={infoOpen ? false : rate}
         message={ui.message.value}
         ariaLabel={t('aria.screen')}
-        keys={activeOverlay?.keys ?? []}
+        keys={infoOpen ? infoKeys : (activeOverlay?.keys ?? [])}
       >
         {activeOverlay?.body}
       </Page>
