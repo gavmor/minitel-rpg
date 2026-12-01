@@ -2,8 +2,8 @@
   "title.service": "3615 PRECOG",
   "title.home": "Home terminal",
 
-  "header.title.index": "3615 PRECOG",
-  "header.title.home": "Home terminal",
+  "header.title.index": "Index",
+  "header.title.home": "Index",
   "header.title.bulletin": "Prediction bulletin",
   "header.title.journal": "Access log",
   "header.title.mailbox": "Mailbox",
@@ -214,7 +214,7 @@
   "footer.hint.guide": "RETOUR=previous page  SOMMAIRE=index",
 
   "status.service": "3615 PRECOG",
-  "status.channel.home": "Terminal",
+  "status.channel.home": "Teletel",
   "status.channel.kiosque": "Kiosque",
   "status.channel.annu": "3611 Annu",
   "status.channel.taxi": "3615 Taxi",

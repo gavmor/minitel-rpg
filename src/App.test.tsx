@@ -751,7 +751,10 @@ given('a new subscriber at their home terminal', () => {
   it('shows generic OS chrome: the dialer and three menu items, no Bureau', () => {
     // Mailbox, Free Guide, Skip; no Vallois, 0 min credit.
     expect($subject.text()).toContain('ACCUEIL');
-    expect($subject.text()).toContain('POSTE ABONNE');
+    expect($subject.text()).toContain('SOMMAIRE');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+      'POSTE ABONNE',
+    );
     expect($subject.text()).not.toContain('VALLOIS');
     expect($subject.text()).not.toContain('BUREAU DE PREVISION');
     expect(screen.getAllByRole('button')).toHaveLength(3);
