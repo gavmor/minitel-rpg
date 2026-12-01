@@ -78,6 +78,54 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
     expect(g.bulletin.value.map((c) => c.id)).toEqual(['PC-4410']);
   });
 
+  it('Layer 0 (INBOX_CHECK) dialer: refuses services at 0 min, opens advertised services at 5 min, and connects to BRIEFING 1 on 3615 PRECOG', () => {
+    const g = createGame({ mode: { kind: 'INBOX_CHECK' } });
+    expect(g.units.value).toBe(0);
+
+    // At 0 min, dialing any paid service is refused with UNITS
+    expect(g.dialService('3615 FLEURS')).toEqual({
+      ok: false,
+      reason: 'UNITS',
+      cost: 0,
+    });
+    expect(g.dialService('3615 PRECOG')).toEqual({
+      ok: false,
+      reason: 'UNITS',
+      cost: 0,
+    });
+
+    // Redeem the 5 free min coupon
+    expect(g.enterSweepstakes('MOREAU')).toEqual({
+      ok: true,
+      cost: 0,
+      value: 'MOREAU',
+    });
+    expect(g.units.value).toBe(5);
+
+    // With 5 min credit, dialing 3615 FLEURS opens SERVICE_FLEURS (no false affordance)
+    expect(g.dialService('3615 FLEURS')).toEqual({
+      ok: true,
+      cost: 0,
+      value: 'SERVICE_FLEURS',
+    });
+    expect(g.page.value).toEqual({ id: 'SERVICE_FLEURS' });
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+
+    // SOMMAIRE returns to Home Terminal
+    g.press('SOMMAIRE');
+    expect(g.page.value).toEqual({ id: 'SOMMAIRE' });
+    expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });
+
+    // Dialing 3615 PRECOG connects to BRIEFING Stage 1
+    expect(g.dialService('3615 PRECOG')).toEqual({
+      ok: true,
+      cost: 0,
+      value: 'SOMMAIRE',
+    });
+    expect(g.mode.value).toEqual({ kind: 'BRIEFING', stage: 1 });
+    expect(g.page.value).toEqual({ id: 'SOMMAIRE' });
+  });
+
   it('Layer 1 (BRIEFING 1->2->3): gates verbs, retries safely, and hands off cleanly to LIVE Issue 1 without forced naming', () => {
     const g = createGame({
       mode: { kind: 'BRIEFING', stage: 1 },

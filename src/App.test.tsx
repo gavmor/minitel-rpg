@@ -594,7 +594,7 @@ describe('3-layer onboarding playthrough in the DOM', () => {
     // optionally inspect/clear a junk ad, then redeem 5 free min coupon
     t.choose(/boite aux lettres/i);
     expect(screen.queryByRole('button', { name: /precog/i })).toBeNull();
-    t.choose(/cafetiere/i);
+    t.choose(/serenite/i);
     t.key('next');
     expect(t.text()).toContain('2/2');
     t.key('cancel'); // clears JUNK-1

@@ -238,7 +238,7 @@ export function createGame(options: GameOptions = {}): Game {
     if (m.kind === 'INBOX_CHECK') {
       return {
         id:
-          units.value >= SWEEPSTAKES_BONUS_MINUTES
+          sweepstakesEntered.value || units.value >= SWEEPSTAKES_BONUS_MINUTES
             ? 'prose.mode.inboxReady'
             : 'prose.mode.inboxCheck',
       };
@@ -530,7 +530,9 @@ export function createGame(options: GameOptions = {}): Game {
     if (mode.value.kind !== 'INBOX_CHECK') {
       return { ok: true, cost: 0, value: undefined };
     }
-    if (units.value < SWEEPSTAKES_BONUS_MINUTES) return refuse('UNITS');
+    if (!sweepstakesEntered.value && units.value < SWEEPSTAKES_BONUS_MINUTES) {
+      return refuse('UNITS');
+    }
     setMode({ kind: 'BRIEFING', stage: 1 });
     return { ok: true, cost: 0, value: undefined };
   }
@@ -539,14 +541,20 @@ export function createGame(options: GameOptions = {}): Game {
     if (!code.trim()) return refuse('EMPTY');
     const spec = resolveDialCode(code);
     if (mode.value.kind === 'INBOX_CHECK') {
-      if (!spec?.tollFree && units.value < SWEEPSTAKES_BONUS_MINUTES) {
-        return refuse('UNITS');
-      }
-      if (spec?.id === 'PRECOG') {
+      if (spec?.id === 'PRECOG' && sweepstakesEntered.value) {
         setMode({ kind: 'BRIEFING', stage: 1 });
         return { ok: true, cost: 0, value: spec.pageId };
       }
-      return refuse('NO_SUCH_CASE');
+      if (!spec?.tollFree && units.value < SWEEPSTAKES_BONUS_MINUTES) {
+        return refuse('UNITS');
+      }
+      if (!spec) return refuse('NO_SUCH_CASE');
+      if (spec.id === 'PRECOG') {
+        setMode({ kind: 'BRIEFING', stage: 1 });
+        return { ok: true, cost: 0, value: spec.pageId };
+      }
+      pushPage({ id: spec.pageId });
+      return { ok: true, cost: 0, value: spec.pageId };
     }
     if (!spec) return refuse('NO_SUCH_CASE');
     pushPage({ id: spec.pageId });

@@ -19,6 +19,7 @@ import {
   header,
   hint,
   keyboardHint,
+  keycapHint,
   lines,
   menuLabel,
   type ScreenModel,
@@ -65,7 +66,10 @@ export function kiosquePage(m: ScreenModel, b: FoldingPageBuilder): Page {
     { fg: 'green' },
     19,
   );
-  hint(b, { id: 'footer.hint.kiosque' });
+  keycapHint(b, [
+    { key: 'ENVOI', label: t('keycap.open'), bg: 'cyan' },
+    { key: 'ANNUL.', label: t('keycap.back'), bg: 'white' },
+  ]);
   return b.build();
 }
 

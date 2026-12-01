@@ -158,7 +158,6 @@ export function overlay(m: ScreenModel, ui: UiState, h: Handlers) {
             value={ui.kiosqueCode.value}
             onChange={(v) => (ui.kiosqueCode.value = v)}
             {...TOUCH.CORRECTION_FIELD}
-            autoFocus
           />
           <Menu
             aria-label={t('aria.menu.kiosque')}

@@ -6,7 +6,7 @@ import { COLS, type Page } from 'videotex-ui';
 
 import { COSTS, type PrecogCase } from '../../game';
 import { locale, type TextRef, t, text } from '../../i18n';
-import { dispatchLine } from '../chrome';
+import { dispatchLine, type KeycapItem } from '../chrome';
 import {
   column,
   type FoldingPageBuilder,
@@ -35,6 +35,7 @@ import {
   hint,
   issueTag,
   keyboardHint,
+  keycapHint,
   lines,
   menuLabel,
   type ScreenModel,
@@ -85,7 +86,7 @@ export function bulletin(m: ScreenModel, b: FoldingPageBuilder): Page {
     b.moveTo(5, COL.TEXT).print(
       verbatim(t('row.bulletin.empty'), loc, WIDTH.TEXT),
     );
-    hint(b, { id: 'footer.hint.bulletinEmpty' });
+    keycapHint(b, [{ key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' }]);
     return b.build();
   }
   b.moveTo(3, COL.MENU_LABEL).print(
@@ -117,24 +118,20 @@ export function bulletin(m: ScreenModel, b: FoldingPageBuilder): Page {
       { fg: c.amendments.length > 0 ? 'magenta' : 'green' },
     );
   });
-  const readAmount: TextRef = {
-    id: 'unit.minutes',
-    values: { count: COSTS.READ_CASE },
-  };
   if (m.mode.kind !== 'LIVE' && !m.capabilities.log) {
-    hint(b, {
-      id: 'footer.hint.bulletinTutorial',
-      values: { amount: readAmount },
-    });
+    keycapHint(b, [
+      { key: 'ENVOI', label: t('keycap.open'), bg: 'cyan' },
+      { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+      { key: '?', label: t('keycap.keys'), bg: 'yellow' },
+    ]);
   } else {
-    hint(
-      b,
-      {
-        id: 'footer.hint.bulletin',
-        values: { amount: readAmount },
-      },
-      m.mode.kind === 'BRIEFING' && m.mode.stage === 3 ? 'yellow' : 'cyan',
-    );
+    const suiteBg =
+      m.mode.kind === 'BRIEFING' && m.mode.stage === 3 ? 'yellow' : 'cyan';
+    keycapHint(b, [
+      { key: 'ENVOI', label: t('keycap.open'), bg: 'cyan' },
+      { key: 'SUITE', label: t('keycap.next'), bg: suiteBg },
+      { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+    ]);
   }
   return b.build();
 }
@@ -207,14 +204,21 @@ export function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
     verbatim(t('row.journal.subtitle'), loc, WIDTH.TEXT),
     { fg: 'cyan' },
   );
-  const logHint: TextRef = m.capabilities.mailbox
-    ? { id: 'footer.hint.journal' }
-    : { id: 'footer.hint.journalTutorial' };
+  const logKeycaps: KeycapItem[] = m.capabilities.mailbox
+    ? [
+        { key: 'SUITE', label: t('keycap.next'), bg: 'cyan' },
+        { key: 'RETOUR', label: t('keycap.back'), bg: 'white' },
+        { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+      ]
+    : [
+        { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+        { key: 'RETOUR', label: t('keycap.back'), bg: 'cyan' },
+      ];
   if (m.log.length === 0) {
     b.moveTo(5, COL.TEXT).print(
       verbatim(t('row.journal.empty'), loc, WIDTH.TEXT),
     );
-    hint(b, logHint);
+    keycapHint(b, logKeycaps);
     return b.build();
   }
   const shown = m.log.slice(-LOG_CAPACITY);
@@ -238,7 +242,7 @@ export function logPage(m: ScreenModel, b: FoldingPageBuilder): Page {
       verbatim(text(entry.text), loc, WIDTH.INDENTED),
     );
   });
-  hint(b, logHint);
+  keycapHint(b, logKeycaps);
   return b.build();
 }
 
@@ -563,6 +567,9 @@ export function guide(m: ScreenModel, b: FoldingPageBuilder): Page {
   lines(b, 19, COL.TEXT, prose(t('prose.guide.notice'), loc, WIDTH.TEXT), {
     fg: 'magenta',
   });
-  hint(b, { id: 'footer.hint.guide' });
+  keycapHint(b, [
+    { key: 'RETOUR', label: t('keycap.back'), bg: 'cyan' },
+    { key: 'SOMMAIRE', label: t('keycap.index'), bg: 'white' },
+  ]);
   return b.build();
 }
