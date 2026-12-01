@@ -1,15 +1,22 @@
 # Scale-ladder RFCs for the pattern-language DSL
 
-Six candidate scale ladders, each argued by an independent author on its own terms. None is accepted. See also `../scale-ladders.html` (the first-draft report).
+Six candidate scale ladders were drafted to compare architectural spines. Three are active for the upcoming refactor; three have been moved to `archive/`. See also `../scale-ladders.html` (the first-draft report).
 
-| RFC | Ladder | Rungs (largest first, unless noted) |
+## Active RFCs
+
+| RFC | Ladder | Rungs (largest first, unless noted) | Adoption plan |
+|---|---|---|---|
+| [001](rfc-001-containment.md) | Containment | Campaign, Structure, Region, Page, Choice (Content is a floor below the ladder) | Adopt as higher-order Preact components (`<Campaign>`, `<Structure>`, `<Region>`, `<PageFrame>`, `<Choice>`) |
+| [002](rfc-002-clock.md) | Clock | Draw, Beat, Act, Issue, Regime, Campaign (smallest first) | Adopt as higher-order Preact components (`<DrawClock>`, `<ActCommit>`, `<IssueLoop>`, `<Regime>`) |
+| [005](rfc-005-apparatus.md) | Apparatus | World, Institution, Service, Network, Terminal | Represent explicitly in the service/institution model (`Institution`, `keepsAccessLog`, channel/host boundaries) |
+
+## Archived RFCs (`archive/`)
+
+| RFC | Ladder | Status & reason |
 |---|---|---|
-| 001 | Containment | Campaign, Structure, Region, Page, Choice (Content is a floor below the ladder) |
-| 002 | Clock | Draw, Beat, Act, Issue, Regime, Campaign (smallest first) |
-| 003 | Layer cake | Vocabulary, Declaration, Store, Render, Composition (dependency order; the Gate is a second root) |
-| 004 | State lifetime | Gesture, Cursor, Issue, Shift, Standing (shortest-lived first; audience is a separate typed axis) |
-| 005 | Apparatus | World, Institution, Service, Network, Terminal |
-| 006 | Enforcement | Type, Catalog, Structure, Frame, Journey, Playthrough |
+| [003](archive/rfc-003-layers.md) | Layer cake | Archived — redundant with existing framework separation; replace with a few Biome `noRestrictedImports` rules |
+| [004](archive/rfc-004-state.md) | State lifetime | Archived — potentially useful later, but unclear which layer of the stack should own it |
+| [006](archive/rfc-006-enforcement.md) | Enforcement | Archived — rejected; crams oblique tooling/test concerns into game-scale vocabulary |
 
 ## Citation status
 
