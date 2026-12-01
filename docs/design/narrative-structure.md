@@ -53,6 +53,8 @@ First-run boots Layer 0 (`INBOX_CHECK`): a junk-mail inbox on a 0-minute line, a
 
 The entry node of the first structure is still parameterised, but only so tests and development can seed a start (for example a mid-case state, or a `?start=` deep link). It does not change what a new player sees.
 
+As built (`src/game/structure/`): the seed is `layer0({ entry })`, and `withEntry(spec, node)` does the same to any registered structure. Both are pure functions returning a new spec, and both refuse a node the structure does not declare. `LAYER0` — the registered spec, and the one anything reading the registry gets — is `layer0()` with no options, entry `SOMMAIRE`, which is exactly where `createGame()` boots. Nothing in `src/ui/mode.ts` changed, so first-run still opens Layer 0.
+
 ## Open decisions
 1. ~~Layer 0 first, or in medias res first?~~ Decided: Layer 0 first.
 2. Show prediction risk as a coarse signal, or keep it hidden?

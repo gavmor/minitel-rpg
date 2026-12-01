@@ -173,11 +173,39 @@ describe('structure graph helpers', () => {
 });
 
 describe('structure registry', () => {
-  it('is empty until the real specs land, and says so safely', () => {
-    expect(STRUCTURES).toEqual([]);
+  it('holds one spec per operating mode, in progression order', () => {
+    expect(STRUCTURES.map((s) => s.id)).toEqual([
+      'layer0-inbox-check',
+      'briefing-1',
+      'briefing-2',
+      'briefing-3',
+      'live',
+    ]);
+    expect(STRUCTURES.map((s) => modeKey(s.mode))).toEqual([
+      'INBOX_CHECK',
+      'BRIEFING:1',
+      'BRIEFING:2',
+      'BRIEFING:3',
+      'LIVE',
+    ]);
+  });
+
+  it('looks a structure up by id, by mode and by pattern', () => {
+    expect(structureById('live')?.pattern).toBe('loop-and-grow');
     expect(structureById('fixture-hub')).toBeUndefined();
-    expect(structureForMode({ kind: 'LIVE' })).toBeUndefined();
-    expect(structuresByPattern('loop-and-grow')).toEqual([]);
+    expect(structureForMode({ kind: 'LIVE' })?.id).toBe('live');
+    expect(structureForMode({ kind: 'BRIEFING', stage: 2 })?.id).toBe(
+      'briefing-2',
+    );
+    expect(structuresByPattern('loop-and-grow').map((s) => s.id)).toEqual([
+      'live',
+    ]);
+    expect(structuresByPattern('gauntlet').map((s) => s.id)).toEqual([
+      'briefing-1',
+      'briefing-2',
+      'briefing-3',
+    ]);
+    expect(structuresByPattern('time-cave')).toEqual([]);
   });
 
   it('keys every operating mode, stage by stage', () => {

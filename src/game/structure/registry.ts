@@ -5,13 +5,21 @@
  * a frozen array of declarative specs, plus lookups over it. Adding a
  * structure is adding one entry here.
  *
- * {@link STRUCTURES} is empty on purpose at this commit. The types, the
- * registry and the graph helpers land first; the specs that describe Layer 0,
- * the three BRIEFING stages and LIVE are authored against them next. Nothing
- * in the running game reads this registry yet, so an empty one changes no
- * behaviour.
+ * {@link STRUCTURES} holds one spec per operating mode, in the order the game
+ * passes through them: Layer 0, the three briefing stages, then LIVE. That
+ * order is the whole-game gauntlet `docs/design/narrative-structure.md`
+ * describes — "a gauntlet of structures" — so reading the array top to bottom
+ * is reading the progression.
+ *
+ * Nothing in the running game reads this registry yet: the store still
+ * derives capabilities from `capabilitiesForMode()` and still navigates with
+ * `navigate()`. Registering the specs therefore changes no behaviour; it
+ * gives the conformance checks something to be wrong about.
  */
 import type { ServiceMode } from '../types.js';
+import { BRIEFING_1, BRIEFING_2, BRIEFING_3 } from './briefing.js';
+import { LAYER0 } from './layer0.js';
+import { LIVE } from './live.js';
 import type { StructureId, StructureSpec } from './types.js';
 
 /**
@@ -32,8 +40,14 @@ export function modeKey(mode: ServiceMode): ModeKey {
     : mode.kind;
 }
 
-/** Every registered structure, one per operating mode. */
-export const STRUCTURES: readonly StructureSpec[] = [];
+/** Every registered structure, one per operating mode, in progression order. */
+export const STRUCTURES: readonly StructureSpec[] = [
+  LAYER0,
+  BRIEFING_1,
+  BRIEFING_2,
+  BRIEFING_3,
+  LIVE,
+];
 
 /** The structure with this id, or `undefined`. */
 export function structureById(id: StructureId): StructureSpec | undefined {
