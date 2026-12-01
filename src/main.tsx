@@ -4,10 +4,8 @@ import 'videotex-ui/styles.css';
 import './app.css';
 import { App } from './App';
 import { createGame } from './game';
-import { initialModeFromLocation } from './ui/mode';
+import { gameOptionsFromLocation } from './ui/seed';
 
-const browserGame = createGame({
-  mode: initialModeFromLocation(window.location.search),
-});
+const browserGame = createGame(gameOptionsFromLocation(window.location.search));
 
 render(<App game={browserGame} />, document.getElementById('app')!);

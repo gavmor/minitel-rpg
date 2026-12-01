@@ -75,6 +75,11 @@ export function KeycapBar({
           key={`${spec.key}-${left}`}
           type="button"
           className="app-keycap-btn"
+          // Stable, translation-proof handle for the end-to-end suite. The
+          // accessible name is `"<LEGEND>: <gloss>"` and the gloss is
+          // translated, but an inline `<KeyPill>` can carry the same legend
+          // with no gloss at all, so a name match alone is ambiguous.
+          data-keycap={spec.key}
           style={gridArea(row, left, 1, width)}
           aria-label={spec.label ? `${spec.key}: ${spec.label}` : spec.key}
           onClick={spec.onTrigger}
@@ -107,6 +112,10 @@ export function KeyPill({
     <button
       type="button"
       className="app-keycap-btn"
+      // See the note on KeycapBar's own buttons: `data-keypill` separates an
+      // inline pill from the row-24 keycap bar, which can print the same
+      // legend at the same moment.
+      data-keypill={label}
       style={gridArea(row, col, 1, width)}
       aria-label={label}
       onClick={onTrigger}

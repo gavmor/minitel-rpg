@@ -1,0 +1,128 @@
+/**
+ * End-to-end configuration: Playwright runner, Gherkin features via
+ * playwright-bdd.
+ *
+ * Nothing here parses Gherkin, runs scenarios or formats a report — all three
+ * belong to playwright-bdd and Playwright, and the point of this file is to
+ * configure them rather than to reimplement any of it. `defineBddProject()`
+ * generates one `*.spec.js` per feature into `.features-gen/<project>/` and
+ * hands back the `{ name, testDir }` a Playwright project wants.
+ *
+ * ## Two projects, one feature set
+ *
+ * `desktop` and `phone` read the same `e2e/features`, and each filters by tag
+ * at *generation* time:
+ *
+ *   - untagged scenario  -> generated for both projects
+ *   - `@desktop`         -> desktop only (a phone has no physical keyboard)
+ *   - `@mobile`          -> phone only (touch, soft keyboard, 412x915)
+ *
+ * Tag filtering is `defineBddConfig`'s own `tags` option, which is a Cucumber
+ * tag expression; it is not `grep`, so a filtered-out scenario is never
+ * generated and never shows up as a skip.
+ *
+ * ## Determinism
+ *
+ * The page is seeded through the URL rather than through a hook injected at
+ * runtime: `?seed=` pins the rng and the clock, `?baud=off` turns off the
+ * 1200-baud reveal so a page is complete on the first frame, `?lang=` picks
+ * the catalog, and `?mode=` picks the opening layer. See `src/ui/seed.ts` and
+ * `e2e/pages/Terminal.ts`, which is the only place that builds the query.
+ *
+ * `timezoneId` is pinned because the access log's stamps are formatted from
+ * the local clock (`formatStamp` in `src/game/clock.ts`), so a CI box in UTC
+ * and a laptop in Paris would otherwise disagree about what the screen says.
+ *
+ * ## Sharding
+ *
+ * Not configured here, deliberately: Playwright's own `--shard=i/n` works on
+ * generated BDD specs like any other spec, so a CI job that wants three
+ * shards runs `pnpm run e2e -- --shard=1/3` and so on. Each shard regenerates
+ * its own `.features-gen`, so the shards do not have to share a filesystem.
+ *
+ * ## The server
+ *
+ * `vite preview` serves the *built* app, and it serves it under the same
+ * `/minitel-rpg/` base the published site uses, so the e2e run exercises the
+ * asset paths that actually ship. `webServer.command` therefore builds first:
+ * `pnpm run build` is `tsc --noEmit && vite build`, which is a few seconds and
+ * is the difference between testing this tree and testing whatever `dist/`
+ * happened to hold.
+ */
+import { defineConfig, devices } from '@playwright/test';
+import { defineBddProject } from 'playwright-bdd';
+
+/** Must match `base` in vite.config.ts; the published site serves from it. */
+export const BASE_PATH = '/minitel-rpg/';
+
+/** vite preview's default. Fixed so `baseURL` and `webServer.url` agree. */
+export const PORT = 4173;
+
+export const BASE_URL = `http://127.0.0.1:${PORT}${BASE_PATH}`;
+
+/**
+ * The one feature/step set; both projects read it and filter by tag.
+ *
+ * `fixtures.ts` is listed under `steps` on purpose: playwright-bdd reads the
+ * step files to work out which custom `test` the generated specs must import,
+ * and the fixtures file is where that `test` is defined. Leave it out and
+ * generation fails with "Can't guess test instance".
+ *
+ * `missingSteps: 'skip-scenario'` because this repository writes its Gherkin
+ * ahead of the glue: the user stories under `e2e/features/` are a spec of the
+ * whole game, and the step definitions land behind them. The default,
+ * `fail-on-gen`, would stop generation dead on the first unimplemented step
+ * and take the implemented scenarios down with it. With `skip-scenario` an
+ * unimplemented scenario is generated as `fixme` — it shows up in the report
+ * as pending, by name, instead of vanishing, and `bddgen` still prints the
+ * snippet for every missing step.
+ *
+ * Flip it back to `fail-on-gen` once every feature has its steps; from then
+ * on, a scenario that quietly stops being covered should break the build.
+ */
+const bdd = {
+  featuresRoot: 'e2e',
+  features: 'e2e/features/**/*.feature',
+  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.steps.ts'],
+  missingSteps: 'skip-scenario' as const,
+};
+
+export default defineConfig({
+  // A stray `@only` must not quietly shrink a CI run to one scenario.
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: process.env.CI
+    ? [['github'], ['html', { open: 'never' }]]
+    : [['list']],
+  use: {
+    baseURL: BASE_URL,
+    timezoneId: 'Europe/Paris',
+    trace: 'on-first-retry',
+  },
+  projects: [
+    {
+      ...defineBddProject({
+        name: 'desktop',
+        ...bdd,
+        tags: 'not @mobile',
+      }),
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Pixel 7: 412x915, deviceScaleFactor 2.625, isMobile and hasTouch both
+      // true — the geometry harness/probe.mjs measures the phone defects at.
+      ...defineBddProject({
+        name: 'phone',
+        ...bdd,
+        tags: 'not @desktop',
+      }),
+      use: { ...devices['Pixel 7'] },
+    },
+  ],
+  webServer: {
+    command: `pnpm run build && pnpm exec vite preview --port ${PORT} --strictPort`,
+    url: BASE_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

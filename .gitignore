@@ -4,3 +4,7 @@ dist/
 harness/out/
 *.local
 .DS_Store
+.features-gen/
+playwright-report/
+test-results/
+blob-report/

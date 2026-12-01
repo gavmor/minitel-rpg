@@ -31,6 +31,12 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Playwright-BDD generates `.features-gen/**/*.spec.js` from the Gherkin
+    // in `e2e/features`. Those are Playwright tests, not Vitest ones, and the
+    // default `include` would otherwise pick up `*.spec.js` and fail on an
+    // import of `@playwright/test`. `e2e/` itself holds no `*.test.*` file,
+    // so excluding the generated output is enough.
+    exclude: ['**/node_modules/**', '**/dist/**', '.features-gen/**'],
     // Process CSS instead of stubbing it away: the touch-target sizes and the
     // 16 px that keeps iOS from zooming on a focused zone are CSS, so the
     // tests read them back with getComputedStyle. Only our own component

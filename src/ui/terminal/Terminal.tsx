@@ -236,7 +236,14 @@ export function Page({
       className="app__screen"
       aria-label={ariaLabel}
     >
-      <StatusRow {...status} />
+      {/*
+        `app__status` is a stable hook for the service line (row 0). The kit
+        renders the name and balance into one screen-reader span and the
+        transient message into another carrying `role="status"`; only the
+        second has a role, so the first needs a class to be addressable from
+        an end-to-end test. See e2e/pages/Terminal.ts.
+      */}
+      <StatusRow className="app__status" {...status} />
       {children}
       <KeycapBar keys={keys} />
     </Screen>
