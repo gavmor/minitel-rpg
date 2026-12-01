@@ -45,10 +45,12 @@ The patterns become typed data with conformance checks, the same way the 40-colu
   - all: every node reachable, no dead ends outside declared terminals.
 - The structure layer is pure data and pure functions: no UI imports, no i18n formatter. Narrative text stays as `TextRef`.
 
-## Opening in medias res
-The tutorial already exists as `BRIEFING` stages 1 to 3, but first-run boots Layer 0 (`INBOX_CHECK`), a junk-mail inbox on a 0-minute line, before any case. Starting in medias res means the entry node of the first structure is parameterised and the default entry drops the player mid-case with some connection time already spent and earlier log entries present. Whether Layer 0 stays as the opening, moves behind it, or becomes reachable from Kiosque later is an open decision for Gavin.
+## Opening: Layer 0 stays first (decided by Gavin)
+First-run boots Layer 0 (`INBOX_CHECK`): a junk-mail inbox on a 0-minute line, a mundane interaction, before any case. This is deliberate and stays the default. It is the book's own principle applied to the player: an ordinary bourgeois start so that what follows can be violent and strange. The in-medias-res idea is not dropped, it moves: the break from Layer 0 into the first case (the desk handoff, `BRIEFING` stage 1) is where the game drops the player into the middle of a file. Do not put a case in front of Layer 0.
+
+The entry node of the first structure is still parameterised, but only so tests and development can seed a start (for example a mid-case state, or a `?start=` deep link). It does not change what a new player sees.
 
 ## Open decisions
-1. Layer 0 first, or in medias res first?
+1. ~~Layer 0 first, or in medias res first?~~ Decided: Layer 0 first.
 2. Show prediction risk as a coarse signal, or keep it hidden?
 3. Game-state persistence across sessions: yes or no?
