@@ -6,6 +6,7 @@
  * choice-based games" become typed structures whose claims the conformance
  * checks can falsify.
  */
+export * from './conformance.js';
 export * from './graph.js';
 export * from './registry.js';
 export * from './types.js';

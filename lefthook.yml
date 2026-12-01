@@ -31,6 +31,13 @@
 # tree: 2.4-2.6 s when the glob matches (tsc 1.6 s, check:i18n 0.7 s, verify
 # 0.2 s), 18 ms when it does not.
 #
+# `structure-conformance` is the same idiom applied to a second manifest. The
+# patterns in `docs/design/narrative-structure.md` are claims about the shape
+# of the game's movement, and `src/game/structure/conformance.ts` is what makes
+# them falsifiable; the job runs only that directory's suite, gated on only
+# that directory, so breaking a structure names the structure, the node and
+# the rule in under a second rather than inside the whole-suite run below.
+#
 # Escape hatch for a genuine emergency: `LEFTHOOK=0 git commit` or
 # `git commit --no-verify`. Both leave a trace in the shell history of whoever
 # used them, which is the point.
@@ -64,6 +71,12 @@ pre-commit:
       glob: *catalog-inputs
       run: pnpm run check:i18n
       fail_text: "A message no longer fits the 40x25 screen; the report names the locale, key, row and column."
+
+    - name: structure-conformance
+      glob:
+        - "src/game/structure/**"
+      run: pnpm exec vitest run src/game/structure --maxWorkers=2
+      fail_text: "A structure no longer conforms to the pattern it claims; the report names the structure, node and rule."
 
     - name: build
       glob:

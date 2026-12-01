@@ -13,6 +13,7 @@ import {
   onKey,
   PATTERN_KINDS,
   reachableFrom,
+  reachableWithout,
   regionsOf,
   STRUCTURES,
   type StructureSpec,
@@ -140,6 +141,18 @@ describe('structure graph helpers', () => {
     expect(d.get('CASE')).toBe(2);
     expect(d.get('RESOLUTION')).toBe(3);
     expect(d.has('NOWHERE')).toBe(false);
+  });
+
+  it('reports what survives deleting a node', () => {
+    expect(reachableWithout(hub, 'SOMMAIRE', ['CASE'])).toEqual([
+      'SOMMAIRE',
+      'BULLETIN',
+      'MAILBOX',
+    ]);
+    expect(reachableWithout(hub, 'SOMMAIRE', ['SOMMAIRE'])).toEqual([]);
+    expect(reachableWithout(hub, 'SOMMAIRE', [])).toEqual(
+      reachableFrom(hub, 'SOMMAIRE'),
+    );
   });
 
   it('reports regions and sinks', () => {

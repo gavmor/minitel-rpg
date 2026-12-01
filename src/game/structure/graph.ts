@@ -103,6 +103,35 @@ export function distanceFrom(
   return seen;
 }
 
+/**
+ * Nodes reachable from `from` when `excluded` nodes are deleted from the
+ * graph. Empty when `from` is itself excluded.
+ *
+ * This is how "is there a trunk?" is asked: a node whose deletion strands
+ * another node is a node everything downstream depends on, which is exactly
+ * what a floating-modules structure must not have.
+ */
+export function reachableWithout(
+  structure: Structure,
+  from: NodeId,
+  excluded: readonly NodeId[],
+  state?: StructureState,
+): NodeId[] {
+  const skip = new Set(excluded);
+  if (skip.has(from)) return [];
+  const seen = new Set<NodeId>([from]);
+  const queue: NodeId[] = [from];
+  while (queue.length > 0) {
+    const current = queue.shift() as NodeId;
+    for (const edge of edgesFrom(structure, current, state)) {
+      if (skip.has(edge.to) || seen.has(edge.to)) continue;
+      seen.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  return [...seen];
+}
+
 /** Ids of the regions this node belongs to (a node may be in none, or several). */
 export function regionsOf(structure: Structure, node: NodeId): RegionId[] {
   return (structure.regions ?? [])
