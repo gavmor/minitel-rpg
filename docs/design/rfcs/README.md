@@ -1,6 +1,6 @@
 # Scale-ladder RFCs for the pattern-language DSL
 
-Six candidate scale ladders were drafted to compare architectural spines. Three are active for the upcoming refactor; three have been moved to `archive/`. See also `../scale-ladders.html` (the first-draft report).
+Six candidate scale ladders were drafted to compare architectural spines. Four remain active (`001`, `002`, `004`, `005`); two have been moved to `archive/` (`003`, `006`). See also `../scale-ladders.html` (the first-draft report).
 
 ## Active RFCs
 
@@ -8,6 +8,7 @@ Six candidate scale ladders were drafted to compare architectural spines. Three 
 |---|---|---|---|
 | [001](rfc-001-containment.md) | Containment | Campaign, Structure, Region, Page, Choice (Content is a floor below the ladder) | Adopt as higher-order Preact components (`<Campaign>`, `<Structure>`, `<Region>`, `<PageFrame>`, `<Choice>`) |
 | [002](rfc-002-clock.md) | Clock | Draw, Beat, Act, Issue, Regime, Campaign (smallest first) | Adopt as higher-order Preact components (`<DrawClock>`, `<ActCommit>`, `<IssueLoop>`, `<Regime>`) |
+| [004](rfc-004-state.md) | State lifetime | Gesture, Cursor, Issue, Shift, Standing (shortest-lived first; audience is a separate typed axis) | Active / exploratory — classify state lifetimes & visibility (`terminal`, `subscriber`, `published`, `sealed`) once stack ownership is settled |
 | [005](rfc-005-apparatus.md) | Apparatus | World, Institution, Service, Network, Terminal | Represent explicitly in the service/institution model (`Institution`, `keepsAccessLog`, channel/host boundaries) |
 
 ## Archived RFCs (`archive/`)
@@ -15,7 +16,6 @@ Six candidate scale ladders were drafted to compare architectural spines. Three 
 | RFC | Ladder | Status & reason |
 |---|---|---|
 | [003](archive/rfc-003-layers.md) | Layer cake | Archived — redundant with existing framework separation; replace with a few Biome `noRestrictedImports` rules |
-| [004](archive/rfc-004-state.md) | State lifetime | Archived — potentially useful later, but unclear which layer of the stack should own it |
 | [006](archive/rfc-006-enforcement.md) | Enforcement | Archived — rejected; crams oblique tooling/test concerns into game-scale vocabulary |
 
 ## Citation status
