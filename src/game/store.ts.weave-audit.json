@@ -1,0 +1,86 @@
+{
+  "confidence": "conflict",
+  "entities": [
+    {
+      "name": "COSTS",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "UNITS_PER_ISSUE",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "STARTING_UNITS",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "SWEEPSTAKES_BONUS_MINUTES",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "GameOptions",
+      "resolution": "ours_only",
+      "type": "interface"
+    },
+    {
+      "name": "CaseViewBlock",
+      "resolution": "unchanged",
+      "type": "export"
+    },
+    {
+      "name": "CaseViewPage",
+      "resolution": "unchanged",
+      "type": "export"
+    },
+    {
+      "name": "LOG_MESSAGE",
+      "resolution": "unchanged",
+      "type": "variable"
+    },
+    {
+      "name": "Game",
+      "resolution": "ours_only",
+      "type": "interface"
+    },
+    {
+      "name": "createGame",
+      "resolution": "conflict_statement_scoped",
+      "type": "function"
+    },
+    {
+      "name": "SeededLogEntry",
+      "resolution": "added_ours",
+      "type": "interface"
+    },
+    {
+      "name": "StartSeed",
+      "resolution": "added_ours",
+      "type": "interface"
+    },
+    {
+      "name": "CASE_PAGES",
+      "resolution": "added_ours",
+      "type": "variable"
+    }
+  ],
+  "file": "src/game/store.ts",
+  "stats": {
+    "entities_added_ours": 3,
+    "entities_added_theirs": 0,
+    "entities_both_changed_merged": 0,
+    "entities_conflicted": 1,
+    "entities_deleted": 0,
+    "entities_ours_only": 2,
+    "entities_theirs_only": 0,
+    "entities_unchanged": 7,
+    "references_rewritten": 0,
+    "resolved_via_diffy": 0,
+    "resolved_via_inner_merge": 0,
+    "semantic_warnings": 0,
+    "used_fallback": false
+  }
+}

@@ -306,10 +306,8 @@ export function createCatalogSchema(
   const schema: Readonly<Record<MessageId, MessageConstraint>> = {
     // --- the double-size title, row 4 of the index ---------------------------
 
-    /** The only thing the `Title` component draws, and the only id in its slot.
-     * Separate from `header.title.index` even though both read «3615 PRÉCOG»:
-     * one is a double-size banner — nineteen characters, see
-     * {@link WIDTH.TITLE_BANNER} — the other a 28-column header field. */
+    /** Double-size banner titles drawn by `<Title>` — nineteen characters, see
+     * {@link WIDTH.TITLE_BANNER} (distinct from the 28-column header field). */
     'title.service': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
     'title.home': { mode: 'verbatim', maxCols: WIDTH.TITLE_BANNER },
 
@@ -804,6 +802,7 @@ export function createCatalogSchema(
     'footer.hint.mailbox': HINT,
     'footer.hint.kiosque': HINT,
     'footer.hint.formSend': HINT,
+    'footer.hint.annu': HINT,
     'footer.hint.formConfirm': HINT,
     'footer.hint.formTransmit': HINT,
     'footer.hint.resolution': HINT,

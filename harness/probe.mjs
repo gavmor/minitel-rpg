@@ -10,8 +10,9 @@
  *
  * Needs playwright-core and the ms-playwright Chromium 1248 binary.
  */
-import http from 'node:http';
+
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -30,9 +31,27 @@ const MIME = {
 
 /** The three viewports QA played through, with its nominal keyboard heights. */
 const VIEWPORTS = [
-  { name: '375x812 iphone portrait', width: 375, height: 812, dpr: 3, keyboard: 365 },
-  { name: '412x915 pixel portrait', width: 412, height: 915, dpr: 2.625, keyboard: 320 },
-  { name: '812x375 iphone landscape', width: 812, height: 375, dpr: 3, keyboard: 225 },
+  {
+    name: '375x812 iphone portrait',
+    width: 375,
+    height: 812,
+    dpr: 3,
+    keyboard: 365,
+  },
+  {
+    name: '412x915 pixel portrait',
+    width: 412,
+    height: 915,
+    dpr: 2.625,
+    keyboard: 320,
+  },
+  {
+    name: '812x375 iphone landscape',
+    width: 812,
+    height: 375,
+    dpr: 3,
+    keyboard: 225,
+  },
 ];
 
 /** Layout viewports short enough to expose the fit arithmetic (D4). */
@@ -46,7 +65,13 @@ const SHORT = [
   })),
   // What `interactive-widget=resizes-content` would hand the landscape
   // layout once a 225 px keyboard opens on an 812x375 phone.
-  { name: '812x150 landscape + keyboard', width: 812, height: 150, dpr: 3, keyboard: 0 },
+  {
+    name: '812x150 landscape + keyboard',
+    width: 812,
+    height: 150,
+    dpr: 3,
+    keyboard: 0,
+  },
 ];
 
 const server = http.createServer((req, res) => {
@@ -63,7 +88,7 @@ const server = http.createServer((req, res) => {
   res.end(fs.readFileSync(file));
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const URL_ = `http://127.0.0.1:${server.address().port}${BASE}?baud=off`;
+const URL_ = `http://127.0.0.1:${server.address().port}${BASE}?mode=live&baud=off`;
 
 /** Everything measured in one pass, in the page. `KB` is the keyboard top. */
 const MEASURE = (keyboardTop) => `(() => {
@@ -73,9 +98,7 @@ const MEASURE = (keyboardTop) => `(() => {
   const screenEl = document.querySelector('.vtx-screen');
   const cells = [...screenEl.querySelectorAll('.vtx-cell')];
   const rowTops = [...new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top)))].sort((a, b) => a - b);
-  const keys = [...document.querySelectorAll('.app__keys .vtx-key')];
-  const setting = document.querySelector('.app__setting');
-  const controls = document.querySelector('.app__controls');
+  const keys = [...document.querySelectorAll('.app-keycap-btn')];
   const inputs = [...document.querySelectorAll('.vtx-field-input')];
   const KB = ${keyboardTop};
   const hidden = (b) => KB > 0 && b.bottom > KB;
@@ -86,13 +109,10 @@ const MEASURE = (keyboardTop) => `(() => {
     screen: box(screenEl),
     gridRows: rowTops.length,
     lastRowBottom: +(Math.max(...cells.map((c) => c.getBoundingClientRect().bottom))).toFixed(1),
-    controls: controls ? box(controls) : null,
     keyBlock: keys.length ? { top: +Math.min(...keys.map((k) => k.getBoundingClientRect().top)).toFixed(1),
                               bottom: +Math.max(...keys.map((k) => k.getBoundingClientRect().bottom)).toFixed(1) } : null,
     minKeyHeight: keys.length ? +Math.min(...keys.map((k) => k.getBoundingClientRect().height)).toFixed(1) : null,
-    settingHeight: setting ? +setting.getBoundingClientRect().height.toFixed(1) : null,
-    keysHiddenByKeyboard: keys.filter((k) => hidden(k.getBoundingClientRect())).map((k) => k.dataset.key),
-    settingHiddenByKeyboard: setting ? hidden(setting.getBoundingClientRect()) : null,
+    keysHiddenByKeyboard: keys.filter((k) => hidden(k.getBoundingClientRect())).map((k) => k.getAttribute('aria-label')),
     zones: inputs.map((i) => ({
       label: i.getAttribute('aria-label'),
       ...box(i),
@@ -162,21 +182,27 @@ const MEASURE = (keyboardTop) => `(() => {
 async function toCorrectionForm(page) {
   await page.tap('ol[aria-label="Sommaire"] li:nth-child(1) button');
   await page.waitForTimeout(150);
-  await page.tap('ol[aria-label="Bulletin des previsions"] li:nth-child(1) button');
+  await page.tap(
+    'ol[aria-label="Bulletin des previsions"] li:nth-child(1) button',
+  );
   await page.waitForTimeout(150);
-  await page.tap('.vtx-key[data-key="correction"]');
+  await page.tap('.app-keycap-btn[aria-label^="CORR."]');
   await page.waitForTimeout(200);
 }
 
 /** Walk to the intervention form, which is the two-zone case. */
 async function toInterventionForm(page) {
-  await page.tap('.vtx-key[data-key="index"]');
+  await page.tap('.app-keycap-btn[aria-label^="SOMMAIRE"]');
   await page.waitForTimeout(150);
   await page.tap('ol[aria-label="Sommaire"] li:nth-child(1) button');
   await page.waitForTimeout(150);
-  await page.tap('ol[aria-label="Bulletin des previsions"] li:nth-child(1) button');
+  await page.tap(
+    'ol[aria-label="Bulletin des previsions"] li:nth-child(1) button',
+  );
   await page.waitForTimeout(150);
-  await page.tap('ol[aria-label="Actions sur le dossier"] li:nth-child(1) button');
+  await page.tap(
+    'ol[aria-label="Actions sur le dossier"] li:nth-child(1) button',
+  );
   await page.waitForTimeout(200);
 }
 
@@ -206,7 +232,7 @@ for (const vp of which) {
   await page.tap('ol[aria-label="Sommaire"] li:nth-child(4) button');
   await page.waitForTimeout(200);
   at.messageForm = await page.evaluate(MEASURE(keyboardTop));
-  await page.tap('.vtx-key[data-key="cancel"]');
+  await page.tap('.app-keycap-btn[aria-label^="ANNUL."]');
   await page.waitForTimeout(200);
 
   await toCorrectionForm(page);

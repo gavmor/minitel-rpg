@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import fr from './fr.json';
 import {
-  DEFAULT_LOCALE,
   catalogs,
+  DEFAULT_LOCALE,
   formatDate,
   formatNumber,
   intl,
@@ -185,11 +185,11 @@ describe('what reaches the render boundary', () => {
   const ASCII = /^[\x20-\x7E]*$/;
 
   it('is UTF-8 out of the catalogs: accents, guillemets, curly apostrophes', () => {
-    expect(t('header.title.index')).toBe('3615 PRÉCOG');
+    expect(t('title.service')).toBe('3615 PRÉCOG');
     expect(t('menu.item.index.journal')).toContain('\u2019'); // curly apostrophe
     expect(t('prose.annulation.confirm')).toContain('\u2019');
     expect(t('control.language.aria', { code: 'fr' })).toContain('\u2019');
-    expect(ASCII.test(t('header.title.index'))).toBe(false);
+    expect(ASCII.test(t('title.service'))).toBe(false);
   });
 
   it('is UTF-8 out of Intl too: French grouping is not a plain space', () => {

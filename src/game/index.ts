@@ -13,6 +13,7 @@
  *   game.bulletin.value;   // reactive
  */
 
+export * from './apparatus.js';
 export * from './clock.js';
 export * from './content.js';
 export * from './navigation.js';

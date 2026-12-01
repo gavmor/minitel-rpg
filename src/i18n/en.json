@@ -2,8 +2,8 @@
   "title.service": "3615 PRECOG",
   "title.home": "Home terminal",
 
-  "header.title.index": "3615 PRECOG",
-  "header.title.home": "Home terminal",
+  "header.title.index": "Index",
+  "header.title.home": "Index",
   "header.title.bulletin": "Prediction bulletin",
   "header.title.journal": "Access log",
   "header.title.mailbox": "Mailbox",
@@ -206,6 +206,7 @@
   "footer.hint.mailbox": "SOMMAIRE=index  RETOUR=access log",
   "footer.hint.kiosque": "ENVOI=dial  ANNULATION=back",
   "footer.hint.formSend": "ENVOI=file   ANNULATION=give up",
+  "footer.hint.annu": "ENVOI=search   ANNULATION=back",
   "footer.hint.formConfirm": "ENVOI=confirm  ANNULATION=give up",
   "footer.hint.formTransmit": "ENVOI=transmit  ANNULATION=give up",
   "footer.hint.resolution": "ENVOI=bulletin of the next issue",
@@ -214,7 +215,7 @@
   "footer.hint.guide": "RETOUR=previous page  SOMMAIRE=index",
 
   "status.service": "3615 PRECOG",
-  "status.channel.home": "Terminal",
+  "status.channel.home": "Teletel",
   "status.channel.kiosque": "Kiosque",
   "status.channel.annu": "3611 Annu",
   "status.channel.taxi": "3615 Taxi",

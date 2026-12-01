@@ -79,7 +79,9 @@ export const COSTS = {
 
 /** Allowance granted at the start of each issue. Unspent units carry over. */
 export const UNITS_PER_ISSUE = 30;
+
 export const STARTING_UNITS = 30;
+
 /** Free minutes granted by redeeming the Layer 0 Kiosque raffle coupon. */
 export const SWEEPSTAKES_BONUS_MINUTES = 5;
 
@@ -272,8 +274,6 @@ export function createGame(options: GameOptions = {}): Game {
   const startingUnits = options.startingUnits ?? STARTING_UNITS;
   const initialMode: ServiceMode = options.mode ?? { kind: 'LIVE' };
   const start = options.start ?? {};
-  const subscriberName = signal(options.playerName ?? 'DURAND');
-  const mode = signal<ServiceMode>(initialMode);
 
   /**
    * Where this session opens. The structure of the starting mode, seeded or
@@ -286,21 +286,129 @@ export function createGame(options: GameOptions = {}): Game {
     seedEntry(structureForMode(initialMode), { entry: start.entry }),
   );
 
-  const units = signal(
-    start.units ?? (initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits),
-  );
-  const issue = signal(1);
-  const cases = signal<PrecogCase[]>(
-    initialMode.kind === 'BRIEFING'
-      ? briefingCases(initialMode.stage, 1)
-      : initialMode.kind === 'INBOX_CHECK'
-        ? []
-        : (options.cases ?? seedCases()),
-  );
-  const inboxItems = signal<InboxItem[]>(
-    initialMode.kind === 'INBOX_CHECK' ? seedJunkMail() : [],
-  );
-  const sweepstakesEntered = signal(false);
+  let seq = 0;
+  let nextCaseNumber = 4420;
+  const nextSeq = () => (seq += 1);
+  const stamp = () => formatStamp(clock());
+
+  // --- RFC-004 State Lifetime scopes -----------------------------------------
+  // Standing: subscriber identity & raffle status (survives across shifts).
+  const standing = {
+    subscriberName: signal(options.playerName ?? 'DURAND'),
+    sweepstakesEntered: signal(false),
+  };
+
+  /**
+   * The issue a session opens on. Named rather than inlined because the
+   * seeded access log below is stamped with it before `shift` exists, and the
+   * two have to agree.
+   */
+  const startingIssue = 1;
+
+  /**
+   * The log a seeded start says the player walked in on. Built through the
+   * same shape `log()` writes, so a seeded entry is indistinguishable from
+   * one the player caused — which is the point: it is supposed to read as
+   * history, not as scaffolding.
+   */
+  const seededLog: AccessLogEntry[] = (start.accessLog ?? []).map((entry) => {
+    const actor = entry.actor ?? standing.subscriberName.value;
+    return {
+      seq: nextSeq(),
+      issue: startingIssue,
+      caseId: entry.caseId ?? null,
+      kind: entry.kind,
+      actor,
+      timestamp: stamp(),
+      text: { id: LOG_MESSAGE[entry.kind], values: { actor } },
+    };
+  });
+
+  // Shift: active regime, credit balance, and records for the current shift.
+  const shift = {
+    mode: signal<ServiceMode>(initialMode),
+    units: signal(
+      start.units ?? (initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits),
+    ),
+    issue: signal(startingIssue),
+    cases: signal<PrecogCase[]>(
+      initialMode.kind === 'BRIEFING'
+        ? briefingCases(initialMode.stage, 1)
+        : initialMode.kind === 'INBOX_CHECK'
+          ? []
+          : (options.cases ?? seedCases()),
+    ),
+    inboxItems: signal<InboxItem[]>(
+      initialMode.kind === 'INBOX_CHECK' ? seedJunkMail() : [],
+    ),
+    accessLog: signal<AccessLogEntry[]>([
+      ...(initialMode.kind === 'BRIEFING'
+        ? briefingSeedLog(initialMode.stage, startingIssue, stamp(), nextSeq)
+        : []),
+      ...seededLog,
+    ]),
+    mailbox: signal<Message[]>([]),
+    corrections: signal<Correction[]>([]),
+    annulments: signal<Annulment[]>([]),
+    interventions: signal<InterventionRequest[]>([]),
+    worldActions: signal<WorldAction[]>([]),
+    lastResolution: signal<ResolutionReport | null>(null),
+    resetRecords() {
+      shift.mailbox.value = [];
+      shift.corrections.value = [];
+      shift.annulments.value = [];
+      shift.interventions.value = [];
+      shift.worldActions.value = [];
+      shift.lastResolution.value = null;
+    },
+  };
+
+  // Issue: transient lookup state scoped to the active issue.
+  const issueScope = {
+    lastDirectoryQuery: signal<string | null>(null),
+    lastDirectoryResults: signal<DirectoryEntry[]>([]),
+    reset() {
+      issueScope.lastDirectoryQuery.value = null;
+      issueScope.lastDirectoryResults.value = [];
+    },
+  };
+
+  // Cursor: page, history stack, selection, and repaint counter.
+  const cursor = {
+    page: signal<PageRef>(
+      // A page about a case needs to say which one; a seeded start is the only
+      // way to open on one, since reaching it in play is what `readCase()` is.
+      start.selectedCaseId !== undefined && CASE_PAGES.includes(startPage.id)
+        ? { ...startPage, caseId: start.selectedCaseId }
+        : startPage,
+    ),
+    history: signal<PageRef[]>([]),
+    selectedCaseId: signal<string | null>(start.selectedCaseId ?? null),
+    repaints: signal(0),
+    reset() {
+      cursor.selectedCaseId.value = null;
+      cursor.history.value = [];
+      cursor.page.value = { id: 'SOMMAIRE' };
+    },
+  };
+
+  const { subscriberName, sweepstakesEntered } = standing;
+  const {
+    mode,
+    units,
+    issue,
+    cases,
+    inboxItems,
+    accessLog,
+    mailbox,
+    corrections,
+    annulments,
+    interventions,
+    worldActions,
+    lastResolution,
+  } = shift;
+  const { lastDirectoryQuery, lastDirectoryResults } = issueScope;
+  const { page, history, selectedCaseId, repaints } = cursor;
 
   if (
     start.selectedCaseId !== undefined &&
@@ -311,55 +419,7 @@ export function createGame(options: GameOptions = {}): Game {
     );
   }
 
-  let seq = 0;
-  let nextCaseNumber = 4420;
-  const nextSeq = () => (seq += 1);
-  const stamp = () => formatStamp(clock());
-
-  /**
-   * The log a seeded start says the player walked in on. Built through the
-   * same shape `log()` writes, so a seeded entry is indistinguishable from
-   * one the player caused — which is the point: it is supposed to read as
-   * history, not as scaffolding.
-   */
-  const seededLog: AccessLogEntry[] = (start.accessLog ?? []).map((entry) => {
-    const actor = entry.actor ?? subscriberName.value;
-    return {
-      seq: nextSeq(),
-      issue: issue.value,
-      caseId: entry.caseId ?? null,
-      kind: entry.kind,
-      actor,
-      timestamp: stamp(),
-      text: { id: LOG_MESSAGE[entry.kind], values: { actor } },
-    };
-  });
-
-  const accessLog = signal<AccessLogEntry[]>([
-    ...(initialMode.kind === 'BRIEFING'
-      ? briefingSeedLog(initialMode.stage, 1, stamp(), nextSeq)
-      : []),
-    ...seededLog,
-  ]);
-  const mailbox = signal<Message[]>([]);
-  const corrections = signal<Correction[]>([]);
-  const annulments = signal<Annulment[]>([]);
-  const interventions = signal<InterventionRequest[]>([]);
-  const worldActions = signal<WorldAction[]>([]);
-  const lastDirectoryQuery = signal<string | null>(null);
-  const lastDirectoryResults = signal<DirectoryEntry[]>([]);
   const directory = seedDirectory();
-  const page = signal<PageRef>(
-    // A page about a case needs to say which one; a seeded start is the only
-    // way to open on one, since reaching it in play is what `readCase()` is.
-    start.selectedCaseId !== undefined && CASE_PAGES.includes(startPage.id)
-      ? { ...startPage, caseId: start.selectedCaseId }
-      : startPage,
-  );
-  const history = signal<PageRef[]>([]);
-  const selectedCaseId = signal<string | null>(start.selectedCaseId ?? null);
-  const repaints = signal(0);
-  const lastResolution = signal<ResolutionReport | null>(null);
 
   /**
    * The structure describing the mode the terminal is in. Total — every mode
@@ -826,17 +886,9 @@ export function createGame(options: GameOptions = {}): Game {
       mode.value = next;
       issue.value = 1;
       units.value = next.kind === 'INBOX_CHECK' ? 0 : startingUnits;
-      mailbox.value = [];
-      corrections.value = [];
-      annulments.value = [];
-      interventions.value = [];
-      worldActions.value = [];
-      lastDirectoryQuery.value = null;
-      lastDirectoryResults.value = [];
-      lastResolution.value = null;
-      selectedCaseId.value = null;
-      history.value = [];
-      page.value = { id: 'SOMMAIRE' };
+      shift.resetRecords();
+      issueScope.reset();
+      cursor.reset();
 
       if (next.kind === 'INBOX_CHECK') {
         cases.value = [];
@@ -946,10 +998,8 @@ export function createGame(options: GameOptions = {}): Game {
         units.value = startingUnits;
         cases.value = options.cases ?? seedCases();
         accessLog.value = [];
-        mailbox.value = [];
-        corrections.value = [];
-        annulments.value = [];
-        interventions.value = [];
+        shift.resetRecords();
+        issueScope.reset();
         lastResolution.value = report;
         selectedCaseId.value = null;
         pushPage({ id: 'RESOLUTION' });
@@ -1151,3 +1201,4 @@ export function createGame(options: GameOptions = {}): Game {
     press,
   };
 }
+// weave: run 'weave explain src/game/store.ts' for per-hunk detail, 'weave check' to verify your resolution

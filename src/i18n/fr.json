@@ -2,8 +2,8 @@
   "title.service": "3615 PRÉCOG",
   "title.home": "Poste abonné",
 
-  "header.title.index": "3615 PRÉCOG",
-  "header.title.home": "Poste abonné",
+  "header.title.index": "Sommaire",
+  "header.title.home": "Sommaire",
   "header.title.bulletin": "Bulletin des prévisions",
   "header.title.journal": "Journal d’accès",
   "header.title.mailbox": "Boîte aux lettres",
@@ -206,6 +206,7 @@
   "footer.hint.mailbox": "SOMMAIRE=index  RETOUR=journal d’accès",
   "footer.hint.kiosque": "ENVOI=appeler  ANNULATION=retour",
   "footer.hint.formSend": "ENVOI=déposer   ANNULATION=renoncer",
+  "footer.hint.annu": "ENVOI=chercher  ANNULATION=retour",
   "footer.hint.formConfirm": "ENVOI=confirmer  ANNULATION=renoncer",
   "footer.hint.formTransmit": "ENVOI=transmettre  ANNULATION=renoncer",
   "footer.hint.resolution": "ENVOI=bulletin du numéro suivant",
@@ -214,7 +215,7 @@
   "footer.hint.guide": "RETOUR=page précédente  SOMMAIRE=index",
 
   "status.service": "3615 PRÉCOG",
-  "status.channel.home": "Terminal",
+  "status.channel.home": "Télétel",
   "status.channel.kiosque": "Kiosque",
   "status.channel.annu": "3611 Annu",
   "status.channel.taxi": "3615 Taxi",

@@ -137,7 +137,7 @@ describe('the service row', () => {
     expect(
       serviceRow(null, 0, channelForScreen({ kind: 'INBOX_CHECK' }, 'SOMMAIRE'))
         .left,
-    ).toBe('TERMINAL');
+    ).toBe('TELETEL');
     expect(
       serviceRow(null, 20, channelForScreen({ kind: 'LIVE' }, 'KIOSQUE')).left,
     ).toBe('KIOSQUE');

@@ -333,7 +333,7 @@ describe('onboarding modes (40x25 geometry in fr and en)', () => {
       // Layer 0: INBOX_CHECK (SOMMAIRE, MAILBOX, INBOX_ITEM, SWEEPSTAKES)
       const s0 = assert40x25(`${loc}:inbox:sommaire`);
       expect(s0).toContain(loc === 'fr' ? 'ACCUEIL' : 'INBOX');
-      expect(s0).toContain(loc === 'fr' ? 'POSTE ABONNE' : 'HOME TERMINAL');
+      expect(s0).toContain(loc === 'fr' ? 'SOMMAIRE' : 'INDEX');
       expect(s0).not.toContain('VALLOIS');
       expect(s0).not.toContain('BUREAU DE PREVISION');
       expect(s0).not.toContain('OFFENCE PREDICTION');
