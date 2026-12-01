@@ -4,6 +4,9 @@ Source vocabulary: "Standard patterns in choice-based games" (Heterogenous Tasks
 
 Status: design. Nothing here is implemented. The patterns are a vocabulary, not discrete categories; most works blend several, and so does this one.
 
+## Why model them at all
+Flaubert's advice, applied to the work itself: be orderly and ordinary in the structure so the story can be violent and original. The standard patterns are the orderly part, a known, tested vocabulary for how choices connect. Modelling them literally (typed structures with conformance checks) keeps the plumbing boring and verifiable, which leaves the content free to be strange and transgressive. Corollary for the code: the structure layer carries topology only (nodes, edges, guards, regions). It never carries story. Narrative text and its oddness live in `TextRef` catalogs and case content, where nothing in the structure checks them for taste.
+
 ## Vocabulary (`PatternKind`)
 - `time-cave`: heavy branching, little re-merging, many endings.
 - `gauntlet`: one anointed thread; side branches end in failure, backtracking or quick rejoining. Deadly or friendly.
