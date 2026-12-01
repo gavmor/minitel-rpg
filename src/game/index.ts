@@ -21,6 +21,7 @@ export * from './resolution.js';
 export * from './rng.js';
 export * from './services.js';
 export * from './store.js';
+export * from './structure/index.js';
 export * from './types.js';
 
 import { createGame } from './store.js';
