@@ -1,10 +1,8 @@
 /**
  * 3615 PRECOG — the Minitel terminal.
  *
- * Composed around the adopted scale ladders:
- * - RFC-001 (Containment): `<Campaign>` -> `<Structure>` -> `<Region>` -> `<PageFrame>`
- * - RFC-002 (Clock):       `<Regime>` -> `<IssueLoop>` -> `<DrawClock>`
- * - RFC-004 (Lifetime):    Device (`ui.message`, `display`) vs. Gesture (`<FormFrame>` local draft)
+ * Composed around the diegetic Minitel / Bureau ladder:
+ *   `<Terminal>` -> `<Host>` -> `<Issue>` (PRECOG) -> `<Rubrique>` -> `<Page>` -> `<Zone>` / `<KeycapBar>`
  */
 import { computed, useSignal } from '@preact/signals';
 import { useMemo, useRef, useState } from 'preact/hooks';
@@ -20,17 +18,10 @@ import {
   type WorldActionServiceId,
 } from './game';
 import { type TextRef, t } from './i18n';
-import { DrawClock, IssueLoop, Regime } from './ui/clock/Clock';
-import {
-  Campaign,
-  Region,
-  regionForPage,
-  Structure,
-} from './ui/containment/Containment';
 import { createDisplaySetting } from './ui/display';
 import { MINITEL_KEY } from './ui/keys';
 import { markOnboardingDone } from './ui/mode';
-import { overlay } from './ui/Overlays';
+import { pageOverlay } from './ui/Overlays';
 import {
   buildInfoPage,
   buildPage,
@@ -44,15 +35,22 @@ import {
 import { useTerminalShortcuts } from './ui/shortcuts';
 import { createUiState } from './ui/state';
 import {
-  channelForScreen,
   charged,
   consulted,
   DONE,
   INERT,
   issueClosed,
   REFUSAL,
-  serviceRow,
 } from './ui/status';
+import {
+  Host,
+  hostForScreen,
+  Issue,
+  Page,
+  Rubrique,
+  rubriqueForPage,
+  Terminal,
+} from './ui/terminal';
 
 export { baudFromLocation } from './ui/display';
 
@@ -382,51 +380,66 @@ export function App({ game, baud }: AppProps = {}) {
     onCloseInfo: () => setInfoOpen(false),
   });
 
-  const status = serviceRow(
-    ui.message.value,
-    m.units,
-    channelForScreen(m.mode, m.page.id),
+  const activeOverlay = infoOpen
+    ? null
+    : pageOverlay(
+        m,
+        dialerCode.value,
+        (v) => {
+          dialerCode.value = v;
+        },
+        {
+          onKey,
+          onToggleInfo: toggleInfo,
+          onDraftChange: (values) => {
+            formDraft.current = values;
+          },
+          onSommaire,
+          onBulletin,
+          onCaseAction,
+          onMailbox,
+          onInboxItemAction,
+          onKiosque,
+        },
+      );
+
+  const rubriquePage = (
+    <Rubrique id={rubriqueForPage(m.page.id)}>
+      <Page
+        pageId={m.page.id}
+        page={infoOpen ? infoPage.value : page.value}
+        revealKey={infoOpen ? 'INFO' : revealKey.value}
+        baud={infoOpen ? false : rate}
+        message={ui.message.value}
+        ariaLabel={t('aria.screen')}
+        keys={activeOverlay?.keys ?? []}
+      >
+        {activeOverlay?.body}
+      </Page>
+    </Rubrique>
   );
 
   return (
-    <Campaign mode={m.mode} onCompleteOnboarding={markOnboardingDone}>
-      <Regime mode={m.mode}>
-        <IssueLoop issue={m.issue} units={m.units}>
-          <Structure mode={m.mode} capabilities={m.capabilities}>
-            <Region name={regionForPage(m.page.id)}>
-              <DrawClock
-                page={infoOpen ? infoPage.value : page.value}
-                revealKey={infoOpen ? 'INFO' : revealKey.value}
-                baud={infoOpen ? false : rate}
-                ariaLabel={t('aria.screen')}
-                status={status}
-              >
-                {!infoOpen &&
-                  overlay(
-                    m,
-                    dialerCode.value,
-                    (v) => {
-                      dialerCode.value = v;
-                    },
-                    {
-                      onKey,
-                      onToggleInfo: toggleInfo,
-                      onDraftChange: (values) => {
-                        formDraft.current = values;
-                      },
-                      onSommaire,
-                      onBulletin,
-                      onCaseAction,
-                      onMailbox,
-                      onInboxItemAction,
-                      onKiosque,
-                    },
-                  )}
-              </DrawClock>
-            </Region>
-          </Structure>
-        </IssueLoop>
-      </Regime>
-    </Campaign>
+    <Terminal
+      baud={rate}
+      skipReveal={display.skipReveal.value}
+      onToggleInfo={toggleInfo}
+      onCompleteOnboarding={markOnboardingDone}
+    >
+      <Host
+        id={hostForScreen(m.mode, m.page.id)}
+        mode={m.mode}
+        capabilities={m.capabilities}
+        units={m.units}
+      >
+        {m.mode.kind === 'INBOX_CHECK' ? (
+          rubriquePage
+        ) : (
+          <Issue number={m.issue} units={m.units}>
+            {rubriquePage}
+          </Issue>
+        )}
+      </Host>
+    </Terminal>
   );
 }

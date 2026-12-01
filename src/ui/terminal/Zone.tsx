@@ -1,9 +1,9 @@
 /**
- * Generic reusable form frame (RFC-001 <PageFrame> form slot + RFC-004 Gesture lifetime).
+ * Videotex input zone (`zone de saisie`) with automatic Gesture-lifetime cleanup.
  *
  * Replaces one-off draft signals in `src/ui/state.ts` with a generic,
- * page-scoped draft buffer: mounting a form creates its draft signals, and
- * unmounting or cancelling resets them automatically.
+ * page-scoped draft buffer: mounting a `<Zone>` creates its local `useSignal`
+ * draft, and changing `formKey` or unmounting resets it automatically.
  */
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -11,7 +11,7 @@ import { useEffect } from 'preact/hooks';
 import { Field } from '../Field';
 import { COL, ROW } from '../layout';
 
-export interface FormFieldSpec {
+export interface ZoneFieldSpec {
   readonly key: string;
   readonly label: string;
   readonly size: number;
@@ -22,20 +22,20 @@ export interface FormFieldSpec {
   readonly autoFocus?: boolean;
 }
 
-export interface FormFrameProps {
+export interface ZoneProps {
   /** Stable form identity; changing it resets the Gesture draft buffer. */
   formKey: string;
-  fields: readonly FormFieldSpec[];
-  /** Exposes current draft values to the enclosing `<ActCommit>` / `ENVOI` handler. */
+  fields: readonly ZoneFieldSpec[];
+  /** Exposes current draft values to the enclosing `ENVOI` commit handler. */
   onDraftChange: (values: Record<string, string>) => void;
 }
 
 /**
- * Generic 1-to-N field form overlay with automatic Gesture-lifetime cleanup.
- * Every field is constrained to `row <= ROW.FORM_FIELD_LIMIT` (row 8) so mobile
- * soft keyboards never cover active input zones.
+ * Generic 1-to-N Videotex input zone. Every field is clamped to
+ * `row <= ROW.FORM_FIELD_LIMIT` (row 8) so mobile soft keyboards never cover
+ * active input rows.
  */
-export function FormFrame({ formKey, fields, onDraftChange }: FormFrameProps) {
+export function Zone({ formKey, fields, onDraftChange }: ZoneProps) {
   const draft = useSignal<Record<string, string>>({});
 
   useEffect(() => {

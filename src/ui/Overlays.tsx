@@ -1,6 +1,6 @@
 /**
- * Interactive overlays laid over each videotex page via RFC-001 Containment
- * (`<PageFrame>`, `<FormFrame>`, `<KeycapBar>`, `<ChoicePill>`).
+ * Interactive overlays laid over each Videotex page via the diegetic terminal
+ * components (`<Zone>`, `<KeyPill>`, `<KeycapBar>`, `<Dialer>`, `<Menu>`).
  *
  * Two voices here, and the split is deliberate. A `Menu` item is drawn as grid
  * cells inside the `Screen`, so its label is the Bureau's folded ASCII and it
@@ -8,16 +8,10 @@
  * `label` are read by a person or a screen reader, never printed, so they come
  * straight from `t()` with their accents on.
  */
+import type { ComponentChildren } from 'preact';
 import { type FunctionKeyName, Menu, Title } from 'videotex-ui';
 
 import { locale, t } from '../i18n';
-import {
-  ChoicePill,
-  type InteractiveChoice,
-  type PageArchetype,
-  PageFrame,
-} from './containment/Containment';
-import { type FormFieldSpec, FormFrame } from './containment/FormFrame';
 import { Dialer } from './Dialer';
 import { verbatim } from './format';
 import { COL, ROW, TITLE_WIDTH } from './layout';
@@ -32,6 +26,7 @@ import {
   sommaireItems,
   TOUCH,
 } from './pages';
+import { type KeycapSpec, KeyPill, Zone, type ZoneFieldSpec } from './terminal';
 
 export interface Handlers {
   onKey: (name: FunctionKeyName) => void;
@@ -45,8 +40,8 @@ export interface Handlers {
   onKiosque: (index: number) => void;
 }
 
-/** Form field specs for every generic 1-to-2 field form (RFC-004 Gesture scope). */
-function formFieldsFor(m: ScreenModel): readonly FormFieldSpec[] | null {
+/** Videotex input zone specs for every generic 1-to-2 field form (Gesture scope). */
+function zoneFieldsFor(m: ScreenModel): readonly ZoneFieldSpec[] | null {
   switch (m.page.id) {
     case 'SWEEPSTAKES':
       return [
@@ -143,8 +138,8 @@ function formFieldsFor(m: ScreenModel): readonly FormFieldSpec[] | null {
   }
 }
 
-/** Interactive row-24 `<Choice>` buttons matching the active screen's Minitel verbs. */
-function pageChoices(m: ScreenModel, h: Handlers): InteractiveChoice[] {
+/** Interactive row-24 keycap buttons matching the active page's Minitel verbs. */
+function pageKeys(m: ScreenModel, h: Handlers): KeycapSpec[] {
   const key = (name: FunctionKeyName) => () => h.onKey(name);
   switch (m.page.id) {
     case 'SOMMAIRE':
@@ -192,7 +187,7 @@ function pageChoices(m: ScreenModel, h: Handlers): InteractiveChoice[] {
 
     case 'CASE': {
       const c = m.currentCase;
-      const list: InteractiveChoice[] = [
+      const list: KeycapSpec[] = [
         { key: 'SUITE', label: t('keycap.next'), onTrigger: key('next') },
         { key: 'RETOUR', label: t('keycap.back'), onTrigger: key('back') },
       ];
@@ -247,7 +242,7 @@ function pageChoices(m: ScreenModel, h: Handlers): InteractiveChoice[] {
 
     case 'INBOX_ITEM': {
       const item = m.inboxItems.find((x) => x.id === m.page.inboxItemId);
-      const list: InteractiveChoice[] = [];
+      const list: KeycapSpec[] = [];
       if (item && item.pages.length > 1) {
         list.push({
           key: 'SUITE',
@@ -289,48 +284,29 @@ function pageChoices(m: ScreenModel, h: Handlers): InteractiveChoice[] {
   }
 }
 
-function pageArchetype(m: ScreenModel): PageArchetype {
-  switch (m.page.id) {
-    case 'SOMMAIRE':
-    case 'BULLETIN':
-    case 'MAILBOX':
-    case 'KIOSQUE':
-      return 'menu';
-    case 'CASE':
-      return 'dossier';
-    case 'INBOX_ITEM':
-      return 'paged';
-    case 'LOG':
-    case 'GUIDE':
-    case 'RESOLUTION':
-      return 'notice';
-    default:
-      return 'form';
-  }
+export interface PageOverlay {
+  readonly body: ComponentChildren;
+  readonly keys: readonly KeycapSpec[];
 }
 
 /**
- * The interactive parts of each page, wrapped in RFC-001 `<PageFrame>`.
+ * The interactive body (`<Zone>`, `<Dialer>`, `<Menu>`) and Row 24 `<KeycapBar>`
+ * specs for the active Videotex page.
  */
-export function overlay(
+export function pageOverlay(
   m: ScreenModel,
   dialerCode: string,
   onDialerChange: (code: string) => void,
   h: Handlers,
-) {
-  const choices = pageChoices(m, h);
-  const archetype = pageArchetype(m);
+): PageOverlay {
+  const keys = pageKeys(m, h);
   const formKey = `${m.page.id}:${m.page.caseId ?? ''}:${m.mode.kind}`;
-  const fields = formFieldsFor(m);
+  const fields = zoneFieldsFor(m);
 
-  let body = null;
+  let body: ComponentChildren = null;
   if (fields) {
     body = (
-      <FormFrame
-        formKey={formKey}
-        fields={fields}
-        onDraftChange={h.onDraftChange}
-      />
+      <Zone formKey={formKey} fields={fields} onDraftChange={h.onDraftChange} />
     );
   } else {
     switch (m.page.id) {
@@ -354,7 +330,7 @@ export function overlay(
                   value={dialerCode}
                   onChange={onDialerChange}
                 />
-                <ChoicePill
+                <KeyPill
                   row={8}
                   col={COL.TEXT + 18}
                   width={7}
@@ -463,7 +439,7 @@ export function overlay(
               onChange={onDialerChange}
               {...TOUCH.CORRECTION_FIELD}
             />
-            <ChoicePill
+            <KeyPill
               row={ROW.CORRECTION_FIELD}
               col={COL.TEXT + 18}
               width={7}
@@ -486,9 +462,5 @@ export function overlay(
     }
   }
 
-  return (
-    <PageFrame pageId={m.page.id} archetype={archetype} choices={choices}>
-      {body}
-    </PageFrame>
-  );
+  return { body, keys };
 }

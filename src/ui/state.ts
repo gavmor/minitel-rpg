@@ -1,7 +1,7 @@
 /**
- * Terminal-level status notice signal (RFC-004 Device scope).
+ * Terminal-level status notice signal (Device scope).
  *
- * Form draft buffers no longer live here: each form mounts a `<FormFrame>`
+ * Form draft buffers no longer live here: each form mounts a `<Zone>`
  * (or `<Dialer>`) that owns its own local Gesture-lifetime draft signal and
  * resets automatically on unmount or `ANNULATION`.
  */
