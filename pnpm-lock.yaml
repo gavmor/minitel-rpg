@@ -39,6 +39,9 @@ importers:
       '@formatjs/icu-messageformat-parser':
         specifier: ^3.5.23
         version: 3.5.23
+      '@michaelhelvey/vitest-bdd':
+        specifier: 2.0.4
+        version: 2.0.4(vite@8.4.0(@types/node@26.6.11))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)))
       '@preact/preset-vite':
         specifier: ^2.10.2
         version: 2.10.6(@babel/core@7.29.16)(preact@10.29.8)(vite@8.4.0(@types/node@26.6.11))
@@ -360,6 +363,13 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@michaelhelvey/vitest-bdd@2.0.4':
+    resolution: {integrity: sha512-gfawes0qImjm7MlST45H7IK/hRKsT/KooJdQQhbar7mVh6o12587QuJZABNN3o8JeUkAOJZxPGHBRgtg8neWdQ==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      vite: '>=5'
+      vitest: '>3'
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -1468,6 +1478,13 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@michaelhelvey/vitest-bdd@2.0.4(vite@8.4.0(@types/node@26.6.11))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)))':
+    dependencies:
+      magic-string: 0.30.21
+      typescript: 5.9.3
+      vite: 8.4.0(@types/node@26.6.11)
+      vitest: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11))
 
   '@oxc-project/types@0.160.0': {}
 

@@ -5,7 +5,13 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
-    "types": ["vite/client", "vitest/globals", "node"],
+    "types": [
+      "vite/client",
+      "vitest/globals",
+      "node",
+      "@michaelhelvey/vitest-bdd/globals"
+    ],
+    "plugins": [{ "name": "@michaelhelvey/vitest-bdd/ts-plugin" }],
 
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
