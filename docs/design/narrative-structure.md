@@ -46,7 +46,7 @@ The patterns become typed data with conformance checks, the same way the 40-colu
 - The structure layer is pure data and pure functions: no UI imports, no i18n formatter. Narrative text stays as `TextRef`.
 
 ## Opening: Layer 0 stays first (decided by Gavin)
-First-run boots Layer 0 (`INBOX_CHECK`): a junk-mail inbox on a 0-minute line, a mundane interaction, before any case. This is deliberate and stays the default. It is the book's own principle applied to the player: an ordinary bourgeois start so that what follows can be violent and strange. The in-medias-res idea is not dropped, it moves: the break from Layer 0 into the first case (the desk handoff, `BRIEFING` stage 1) is where the game drops the player into the middle of a file. Do not put a case in front of Layer 0.
+First-run boots Layer 0 (`INBOX_CHECK`): a junk-mail inbox on a 0-minute line, a mundane interaction, before any case. This is deliberate and stays the default: Gavin's reason is that the first interaction should be a mundane one for the user. The in-medias-res idea is not dropped, it moves: the break from Layer 0 into the first case (the desk handoff, `BRIEFING` stage 1) is where the game drops the player into the middle of a file. Do not put a case in front of Layer 0.
 
 The entry node of the first structure is still parameterised, but only so tests and development can seed a start (for example a mid-case state, or a `?start=` deep link). It does not change what a new player sees.
 
