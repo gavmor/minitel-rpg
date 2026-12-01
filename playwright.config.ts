@@ -120,7 +120,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm run build && pnpm exec vite preview --port ${PORT} --strictPort`,
+    command: `pnpm run build && pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
