@@ -54,19 +54,31 @@ import {
 /** Where every briefing stage starts: `setMode()` resets the page to SOMMAIRE. */
 export const BRIEFING_DEFAULT_ENTRY: NodeId = 'SOMMAIRE';
 
-/** A guard pair over "the stage's verb has been used at least once". */
-function filedAtLeastOnce(
-  facet: StateFacet,
-  count: (s: StructureState) => number | undefined,
-): { passes: Guard; retries: Guard } {
-  return {
-    passes: guard([facet], (s) => (count(s) ?? 0) > 0),
-    retries: guard([facet], (s) => (count(s) ?? 0) === 0),
-  };
+/**
+ * "The stage's verb has been used at least once", and its complement.
+ *
+ * Two functions rather than one returning a pair, because a pair would have
+ * to be spread into the stage table, and an object spread is a side effect as
+ * far as a bundler is concerned — it keeps the call alive in the production
+ * bundle even after the table it fed has been shaken out.
+ */
+/*#__NO_SIDE_EFFECTS__*/
+function filed(facet: StateFacet, count: StageCount): Guard {
+  return guard([facet], (s) => (count(s) ?? 0) > 0);
 }
 
-const affords = (cost: number): Guard =>
-  guard(['units'], (s) => (s.units ?? 0) >= cost);
+/*#__NO_SIDE_EFFECTS__*/
+function unfiled(facet: StateFacet, count: StageCount): Guard {
+  return guard([facet], (s) => (count(s) ?? 0) === 0);
+}
+
+/** How many of the stage's verb have been filed, read off the snapshot. */
+type StageCount = (s: StructureState) => number | undefined;
+
+/*#__NO_SIDE_EFFECTS__*/
+function affords(cost: number): Guard {
+  return guard(['units'], (s) => (s.units ?? 0) >= cost);
+}
 
 /** A case is selected, so the CORRECTION / ANNULATION keys have a subject. */
 const hasSelection: Guard = guard(
@@ -88,8 +100,9 @@ interface StageShape {
   correction: boolean;
   /** Stage 3 can annul. */
   annulation: boolean;
-  passes: Guard;
-  retries: Guard;
+  /** The facet, and the count on it, that decides pass from retry. */
+  facet: StateFacet;
+  count: StageCount;
 }
 
 const SHAPES: Record<1 | 2 | 3, StageShape> = {
@@ -100,7 +113,8 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     log: false,
     correction: false,
     annulation: false,
-    ...filedAtLeastOnce('interventions', (s) => s.interventionCount),
+    facet: 'interventions',
+    count: (s) => s.interventionCount,
   },
   2: {
     lesson: 'CORRECTION',
@@ -109,7 +123,8 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     log: false,
     correction: true,
     annulation: false,
-    ...filedAtLeastOnce('corrections', (s) => s.correctionCount),
+    facet: 'corrections',
+    count: (s) => s.correctionCount,
   },
   3: {
     lesson: 'ANNULATION',
@@ -120,7 +135,8 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     log: true,
     correction: true,
     annulation: true,
-    ...filedAtLeastOnce('annulments', (s) => s.annulmentCount),
+    facet: 'annulments',
+    count: (s) => s.annulmentCount,
   },
 };
 
@@ -215,14 +231,14 @@ function stageEdges(shape: StageShape): StructureEdge[] {
       from: 'SOMMAIRE',
       to: shape.exit,
       trigger: onChoice('CLOSE'),
-      guard: shape.passes,
+      guard: filed(shape.facet, shape.count),
       effect: { action: 'resolveIssue', cost: 0 },
     },
     {
       from: 'SOMMAIRE',
       to: 'RESOLUTION',
       trigger: onChoice('CLOSE'),
-      guard: shape.retries,
+      guard: unfiled(shape.facet, shape.count),
       effect: { action: 'resolveIssue', cost: 0 },
     },
 
@@ -381,6 +397,7 @@ export function briefing(
   return seedEntry(stageSpec(stage), options);
 }
 
-export const BRIEFING_1: StructureSpec = briefing(1);
-export const BRIEFING_2: StructureSpec = briefing(2);
-export const BRIEFING_3: StructureSpec = briefing(3);
+/** The three shifts as the game runs them. `@__PURE__`: see `layer0.ts`. */
+export const BRIEFING_1: StructureSpec = /* @__PURE__ */ briefing(1);
+export const BRIEFING_2: StructureSpec = /* @__PURE__ */ briefing(2);
+export const BRIEFING_3: StructureSpec = /* @__PURE__ */ briefing(3);

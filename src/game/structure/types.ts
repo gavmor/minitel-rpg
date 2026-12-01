@@ -83,11 +83,13 @@ export type NodeTarget =
   | { kind: 'mode'; mode: ServiceMode };
 
 /** Node target for a page of the service. */
+/*#__NO_SIDE_EFFECTS__*/
 export function atPage(page: PageRef): NodeTarget {
   return { kind: 'page', page };
 }
 
 /** Node target for an operating mode of the terminal. */
+/*#__NO_SIDE_EFFECTS__*/
 export function atMode(mode: ServiceMode): NodeTarget {
   return { kind: 'mode', mode };
 }
@@ -190,6 +192,7 @@ export interface Guard {
 }
 
 /** Build a guard, binding its declared reads to its predicate. */
+/*#__NO_SIDE_EFFECTS__*/
 export function guard(
   reads: readonly StateFacet[],
   test: GuardPredicate,
@@ -209,11 +212,13 @@ export type EdgeTrigger =
   | { kind: 'choice'; choice: string };
 
 /** Trigger for a Minitel key press. */
+/*#__NO_SIDE_EFFECTS__*/
 export function onKey(key: MinitelKey): EdgeTrigger {
   return { kind: 'key', key };
 }
 
 /** Trigger for a named choice (a committed form, a menu item). */
+/*#__NO_SIDE_EFFECTS__*/
 export function onChoice(choice: string): EdgeTrigger {
   return { kind: 'choice', choice };
 }

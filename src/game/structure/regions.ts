@@ -27,11 +27,13 @@ export const SPOKE_PREFIX = 'spoke:';
 export const MODULE_PREFIX = 'module:';
 
 /** Region id for a spoke, e.g. `spoke('bulletin')` -> `'spoke:bulletin'`. */
+/*#__NO_SIDE_EFFECTS__*/
 export function spoke(name: string): RegionId {
   return `${SPOKE_PREFIX}${name}`;
 }
 
 /** Region id for a floating module, e.g. `'module:correction'`. */
+/*#__NO_SIDE_EFFECTS__*/
 export function floatingModule(name: string): RegionId {
   return `${MODULE_PREFIX}${name}`;
 }

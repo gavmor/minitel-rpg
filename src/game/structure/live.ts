@@ -62,8 +62,10 @@ export const LIVE_ID = 'live';
 /** Where LIVE starts today: `createGame()` opens on the index. */
 export const LIVE_DEFAULT_ENTRY: NodeId = 'SOMMAIRE';
 
-const affords = (cost: number): Guard =>
-  guard(['units'], (s) => (s.units ?? 0) >= cost);
+/*#__NO_SIDE_EFFECTS__*/
+function affords(cost: number): Guard {
+  return guard(['units'], (s) => (s.units ?? 0) >= cost);
+}
 
 /** The selected dossier is still open, so a filing against it is accepted. */
 const selectedIsPending: Guard = guard(['cases', 'selectedCase'], (s) =>
@@ -93,11 +95,13 @@ const canRead: Guard = guard(
  * second case after the first had been annulled. The structure declares what
  * it can see; the store keeps the rest.
  */
-const canFile = (cost: number): Guard =>
-  guard(
+/*#__NO_SIDE_EFFECTS__*/
+function canFile(cost: number): Guard {
+  return guard(
     ['cases', 'selectedCase', 'units'],
     (s) => (s.units ?? 0) >= cost && selectedIsPending.test(s),
   );
+}
 
 const liveSpec: StructureSpec = {
   id: LIVE_ID,
@@ -410,5 +414,5 @@ export function live(options: EntryOptions = {}): StructureSpec {
   return seedEntry(liveSpec, options);
 }
 
-/** LIVE as the game runs it today. */
-export const LIVE: StructureSpec = live();
+/** LIVE as the game runs it today. `@__PURE__`: see `layer0.ts`. */
+export const LIVE: StructureSpec = /* @__PURE__ */ live();

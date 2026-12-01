@@ -332,5 +332,13 @@ export function layer0(options: EntryOptions = {}): StructureSpec {
   return seedEntry(layer0Spec, options);
 }
 
-/** Layer 0 as the game boots it today. */
-export const LAYER0: StructureSpec = layer0();
+/**
+ * Layer 0 as the game boots it today.
+ *
+ * `@__PURE__` so a bundler may drop the whole structure layer: nothing in the
+ * running game reads the registry yet, and a factory call in a `const`
+ * initialiser is otherwise opaque to tree shaking. Without it this spec, its
+ * four siblings and the registry ride along in every production bundle at no
+ * benefit to the page.
+ */
+export const LAYER0: StructureSpec = /* @__PURE__ */ layer0();
