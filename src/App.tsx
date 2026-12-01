@@ -1,16 +1,14 @@
 /**
  * 3615 PRECOG — the Minitel terminal.
  *
- * The page text is composed in src/ui/pages.ts with videotex-ui's PageBuilder;
- * everything interactive is a kit component laid over the page at the rows that
- * module declares. State comes from the game core's signals, which Preact
- * components subscribe to directly (@preact/signals), and the only verbs are
- * the eight Minitel function keys — on-screen buttons and the kit's physical
- * keyboard shortcuts both arrive through `FunctionKeys.onKey`.
+ * Composed around the adopted scale ladders:
+ * - RFC-001 (Containment): `<Campaign>` -> `<Structure>` -> `<Region>` -> `<PageFrame>`
+ * - RFC-002 (Clock):       `<Regime>` -> `<IssueLoop>` -> `<DrawClock>`
+ * - RFC-004 (Lifetime):    Device (`ui.message`, `display`) vs. Gesture (`<FormFrame>` local draft)
  */
-import { computed } from '@preact/signals';
-import { useMemo, useState } from 'preact/hooks';
-import { type FunctionKeyName, Screen, StatusRow } from 'videotex-ui';
+import { computed, useSignal } from '@preact/signals';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import type { FunctionKeyName } from 'videotex-ui';
 
 import {
   type ActionResult,
@@ -22,6 +20,13 @@ import {
   type WorldActionServiceId,
 } from './game';
 import { type TextRef, t } from './i18n';
+import { DrawClock, IssueLoop, Regime } from './ui/clock/Clock';
+import {
+  Campaign,
+  Region,
+  regionForPage,
+  Structure,
+} from './ui/containment/Containment';
 import { createDisplaySetting } from './ui/display';
 import { MINITEL_KEY } from './ui/keys';
 import { markOnboardingDone } from './ui/mode';
@@ -49,11 +54,6 @@ import {
   serviceRow,
 } from './ui/status';
 
-/**
- * A Minitel draws at 1200 baud, which is the point of the thing. The speed is
- * a persisted setting (src/ui/display.ts); `?baud=4800` or `?baud=off`
- * overrides it for one visit without touching the setting or the code.
- */
 export { baudFromLocation } from './ui/display';
 
 export interface AppProps {
@@ -67,6 +67,9 @@ export function App({ game, baud }: AppProps = {}) {
   const g = game ?? defaultGame;
   const ui = useMemo(() => createUiState(), [g]);
   const [infoOpen, setInfoOpen] = useState(false);
+  const dialerCode = useSignal('');
+  const formDraft = useRef<Record<string, string>>({});
+
   const display = useMemo(
     () =>
       createDisplaySetting(
@@ -87,6 +90,10 @@ export function App({ game, baud }: AppProps = {}) {
   const say = (message: TextRef | null) => {
     ui.message.value = message;
   };
+  const resetLocalDrafts = () => {
+    dialerCode.value = '';
+    formDraft.current = {};
+  };
 
   function report<T>(result: ActionResult<T>, done: TextRef): boolean {
     if (!result.ok) {
@@ -97,13 +104,14 @@ export function App({ game, baud }: AppProps = {}) {
     return true;
   }
 
-  /** ENVOI on a form page: run the matching action, then leave the form. */
+  /** ENVOI on a form page: run the matching billed Act, then leave the form. */
   function commit(ref: PageRef): void {
     const caseId = ref.caseId;
+    const d = formDraft.current;
     switch (ref.id) {
       case 'MESSAGE': {
         const ok = report(
-          g.sendMessage(ui.messageTo.value, ui.messageBody.value),
+          g.sendMessage(d.to ?? '', d.body ?? ''),
           DONE.MESSAGE,
         );
         if (ok) leaveForm();
@@ -112,7 +120,7 @@ export function App({ game, baud }: AppProps = {}) {
       case 'CORRECTION': {
         if (!caseId) return;
         const ok = report(
-          g.fileCorrection(caseId, ui.correctionBody.value),
+          g.fileCorrection(caseId, d.body ?? ''),
           DONE.CORRECTION,
         );
         if (ok) leaveForm();
@@ -126,11 +134,7 @@ export function App({ game, baud }: AppProps = {}) {
       case 'INTERVENTION': {
         if (!caseId) return;
         const ok = report(
-          g.requestIntervention(
-            caseId,
-            ui.interventionName.value,
-            ui.interventionCode.value,
-          ),
+          g.requestIntervention(caseId, d.name ?? '', d.code ?? ''),
           DONE.INTERVENTION,
         );
         if (ok) leaveForm();
@@ -143,27 +147,27 @@ export function App({ game, baud }: AppProps = {}) {
         return;
       }
       case 'SWEEPSTAKES': {
-        const res = g.enterSweepstakes(ui.sweepstakesName.value);
+        const res = g.enterSweepstakes(d.name ?? '');
         if (!res.ok) {
           say(REFUSAL[res.reason]);
           return;
         }
-        ui.resetForms();
+        resetLocalDrafts();
         say(DONE.SWEEPSTAKES);
         return;
       }
       case 'KIOSQUE': {
-        const res = g.dialService(ui.kiosqueCode.value);
+        const res = g.dialService(dialerCode.value);
         if (!res.ok) {
           say(REFUSAL[res.reason]);
           return;
         }
-        ui.resetForms();
+        resetLocalDrafts();
         say(null);
         return;
       }
       case 'SERVICE_ANNU': {
-        report(g.lookupDirectory(ui.annuQuery.value), DONE.ANNU);
+        report(g.lookupDirectory(d.query ?? ''), DONE.ANNU);
         return;
       }
       case 'SERVICE_TAXI':
@@ -172,7 +176,7 @@ export function App({ game, baud }: AppProps = {}) {
         const spec = serviceByPageId(ref.id);
         const worldSpec = spec?.worldAction;
         if (!spec || !worldSpec || !spec.i18n.done) return;
-        const raw = ui.serviceTarget.value.trim();
+        const raw = (d.target ?? '').trim();
         const isPlace =
           worldSpec.targetKind === 'PLACE' ||
           (worldSpec.targetKind === 'PLACE_OR_NAME' &&
@@ -182,7 +186,7 @@ export function App({ game, baud }: AppProps = {}) {
             spec.id as WorldActionServiceId,
             isPlace ? '' : raw,
             isPlace ? raw : '',
-            ui.serviceWhen.value,
+            d.when ?? '',
           ),
           { id: spec.i18n.done },
         );
@@ -195,28 +199,33 @@ export function App({ game, baud }: AppProps = {}) {
   }
 
   function leaveForm(): void {
-    ui.resetForms();
+    resetLocalDrafts();
     g.back();
   }
 
   function onKey(name: FunctionKeyName): void {
-    // On the Home Terminal, typing a 3611/3615 code into `<Dialer />` and
-    // pressing ENVOI dials that service directly; leaving it blank falls
-    // through to the default ENVOI navigation.
+    // Home Terminal ENVOI: dial if `<Dialer />` has a code; after winning the
+    // raffle, blank ENVOI answers the mandatory 3615 PRECOG summons (issue #3).
     if (
       name === 'send' &&
       g.mode.value.kind === 'INBOX_CHECK' &&
-      g.page.value.id === 'SOMMAIRE' &&
-      ui.kiosqueCode.value.trim().length > 0
+      g.page.value.id === 'SOMMAIRE'
     ) {
-      const res = g.dialService(ui.kiosqueCode.value);
-      if (!res.ok) {
-        say(REFUSAL[res.reason]);
+      if (dialerCode.value.trim().length > 0) {
+        const res = g.dialService(dialerCode.value);
+        if (!res.ok) {
+          say(REFUSAL[res.reason]);
+          return;
+        }
+        resetLocalDrafts();
+        say(null);
         return;
       }
-      ui.resetForms();
-      say(null);
-      return;
+      if (g.sweepstakesEntered.value) {
+        const res = g.connectPrecog();
+        say(res.ok ? null : REFUSAL[res.reason]);
+        return;
+      }
     }
     const before = g.units.value;
     const outcome = g.press(MINITEL_KEY[name]);
@@ -225,15 +234,13 @@ export function App({ game, baud }: AppProps = {}) {
         commit(outcome.page);
         return;
       case 'back':
-        ui.resetForms();
+        resetLocalDrafts();
         say(null);
         return;
       case 'repeat':
         say(INERT.REPEATED);
         return;
       case 'none':
-        // press() also answers 'none' when an action was refused for lack of
-        // units, which is the only refusal a key can run into.
         say(g.units.value < COSTS.READ_CASE ? REFUSAL.UNITS : INERT.NO_EFFECT);
         return;
       case 'page': {
@@ -276,7 +283,7 @@ export function App({ game, baud }: AppProps = {}) {
         say(null);
         return;
       case 'MESSAGE':
-        ui.resetForms();
+        resetLocalDrafts();
         g.goto({ id: 'MESSAGE' });
         say(null);
         return;
@@ -290,7 +297,7 @@ export function App({ game, baud }: AppProps = {}) {
         onKey('guide');
         return;
       case 'KIOSQUE':
-        ui.resetForms();
+        resetLocalDrafts();
         g.goto({ id: 'KIOSQUE' });
         say(null);
         return;
@@ -306,15 +313,13 @@ export function App({ game, baud }: AppProps = {}) {
     const chosen = m.bulletin[index];
     if (!chosen) return;
     g.select(chosen.id);
-    // The bulletin's ENVOI is the read: it charges and writes to the journal.
     onKey('send');
   }
 
-  /** No function key opens the intervention form; the case menu does. */
   function onCaseAction(index: number): void {
     const c = m.currentCase;
     if (!c || index !== 0) return;
-    ui.resetForms();
+    resetLocalDrafts();
     g.goto({ id: 'INTERVENTION', caseId: c.id });
     say(null);
   }
@@ -326,14 +331,14 @@ export function App({ game, baud }: AppProps = {}) {
       if (entry.kind === 'ITEM') {
         g.goto({ id: 'INBOX_ITEM', inboxItemId: entry.itemId, index: 0 });
       } else {
-        ui.resetForms();
+        resetLocalDrafts();
         g.goto({ id: 'SWEEPSTAKES' });
       }
       say(null);
       return;
     }
     if (index !== 0) return;
-    ui.resetForms();
+    resetLocalDrafts();
     g.goto({ id: 'MESSAGE' });
     say(null);
   }
@@ -362,45 +367,66 @@ export function App({ game, baud }: AppProps = {}) {
   function onKiosque(index: number): void {
     const entry = kiosqueEntries()[index];
     if (!entry) return;
-    ui.resetForms();
+    resetLocalDrafts();
     g.goto({ id: entry.target });
     say(null);
   }
+
+  const toggleInfo = () => setInfoOpen((open) => !open);
 
   useTerminalShortcuts({
     onKey,
     display,
     infoOpen,
-    onToggleInfo: () => setInfoOpen((open) => !open),
+    onToggleInfo: toggleInfo,
     onCloseInfo: () => setInfoOpen(false),
   });
 
+  const status = serviceRow(
+    ui.message.value,
+    m.units,
+    channelForScreen(m.mode, m.page.id),
+  );
+
   return (
-    <Screen
-      page={infoOpen ? infoPage.value : page.value}
-      revealKey={infoOpen ? 'INFO' : revealKey.value}
-      baud={infoOpen ? false : rate}
-      crt
-      palette="color"
-      className="app__screen"
-      aria-label={t('aria.screen')}
-    >
-      <StatusRow
-        {...serviceRow(
-          ui.message.value,
-          m.units,
-          channelForScreen(m.mode, m.page.id),
-        )}
-      />
-      {!infoOpen &&
-        overlay(m, ui, {
-          onSommaire,
-          onBulletin,
-          onCaseAction,
-          onMailbox,
-          onInboxItemAction,
-          onKiosque,
-        })}
-    </Screen>
+    <Campaign mode={m.mode} onCompleteOnboarding={markOnboardingDone}>
+      <Regime mode={m.mode}>
+        <IssueLoop issue={m.issue} units={m.units}>
+          <Structure mode={m.mode} capabilities={m.capabilities}>
+            <Region name={regionForPage(m.page.id)}>
+              <DrawClock
+                page={infoOpen ? infoPage.value : page.value}
+                revealKey={infoOpen ? 'INFO' : revealKey.value}
+                baud={infoOpen ? false : rate}
+                ariaLabel={t('aria.screen')}
+                status={status}
+              >
+                {!infoOpen &&
+                  overlay(
+                    m,
+                    dialerCode.value,
+                    (v) => {
+                      dialerCode.value = v;
+                    },
+                    {
+                      onKey,
+                      onToggleInfo: toggleInfo,
+                      onDraftChange: (values) => {
+                        formDraft.current = values;
+                      },
+                      onSommaire,
+                      onBulletin,
+                      onCaseAction,
+                      onMailbox,
+                      onInboxItemAction,
+                      onKiosque,
+                    },
+                  )}
+              </DrawClock>
+            </Region>
+          </Structure>
+        </IssueLoop>
+      </Regime>
+    </Campaign>
   );
 }

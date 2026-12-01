@@ -1,0 +1,29 @@
+/* Interactive grid-snapped keycap pill buttons (RFC-001 <Choice>). */
+.app-keycap-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+  /* Expand touch target upward without shifting visual grid placement. */
+  touch-action: manipulation;
+}
+
+.app-keycap-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  bottom: -12px;
+}
+
+.app-keycap-btn:focus-visible {
+  outline: 1px solid #ffff00;
+  outline-offset: 1px;
+}

@@ -19,8 +19,9 @@
  *
  * Needs playwright-core and the ms-playwright Chromium 1248 binary.
  */
-import http from 'node:http';
+
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -40,10 +41,34 @@ const MIME = {
 /** Desktop and phone, including the landscape case the layout splits on. */
 const VIEWPORTS = [
   { name: '1440x900 desktop', width: 1440, height: 900, dpr: 1, touch: false },
-  { name: '1024x768 desktop small', width: 1024, height: 768, dpr: 1, touch: false },
-  { name: '375x812 iphone portrait', width: 375, height: 812, dpr: 3, touch: true },
-  { name: '412x915 pixel portrait', width: 412, height: 915, dpr: 2.625, touch: true },
-  { name: '812x375 iphone landscape', width: 812, height: 375, dpr: 3, touch: true },
+  {
+    name: '1024x768 desktop small',
+    width: 1024,
+    height: 768,
+    dpr: 1,
+    touch: false,
+  },
+  {
+    name: '375x812 iphone portrait',
+    width: 375,
+    height: 812,
+    dpr: 3,
+    touch: true,
+  },
+  {
+    name: '412x915 pixel portrait',
+    width: 412,
+    height: 915,
+    dpr: 2.625,
+    touch: true,
+  },
+  {
+    name: '812x375 iphone landscape',
+    width: 812,
+    height: 375,
+    dpr: 3,
+    touch: true,
+  },
 ];
 
 const server = http.createServer((req, res) => {
@@ -61,39 +86,20 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
-const URL_ = `${ORIGIN}${BASE}?baud=off`;
+const URL_ = `${ORIGIN}${BASE}?mode=live&baud=off`;
 
-/** The locale button is the setting without an aria-pressed state. */
-const SWITCH = '.app__controls .app__setting:not([aria-pressed])';
+/** The interactive `?` keycap pill on row 24 opens the keyboard/locale info sheet. */
+const INFO_PILL = '.app-keycap-btn[aria-label^="?"]';
 
-/** The control itself: its box, its lettering, and whether either is cut. */
+/** The row-24 `?` keycap pill: its box, hit-test, and viewport fit. */
 const CONTROL = `(() => {
-  const el = document.querySelector('${SWITCH}');
+  const el = document.querySelector('${INFO_PILL}');
   if (!el) return null;
   const b = el.getBoundingClientRect();
-  const spans = [...el.querySelectorAll('span')];
-  const clipped = (n) => n.scrollWidth > n.clientWidth + 0.5;
-  const cs = getComputedStyle(el);
   return {
-    label: spans[0]?.textContent ?? null,
-    value: spans[1]?.textContent ?? null,
     accessibleName: el.getAttribute('aria-label'),
     box: { x: +b.x.toFixed(1), y: +b.y.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) },
-    minHeight: cs.minHeight,
-    touchAction: cs.touchAction,
-    fontSize: cs.fontSize,
-    /** Lettering cut by the button or by either of its two spans. */
-    clippedButton: clipped(el),
-    clippedSpans: spans.map(clipped),
-    /** The two spans on one line, with real space between them. */
-    spanTops: spans.map((s) => +s.getBoundingClientRect().top.toFixed(1)),
-    gapPx: spans.length === 2
-      ? +(spans[1].getBoundingClientRect().left - spans[0].getBoundingClientRect().right).toFixed(1)
-      : null,
-    /** A real hit test at the centre: nothing is covering it. */
-    hitsItself: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === el
-      || el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
-    /** Reachable without scrolling? */
+    hitsItself: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === el,
     insideViewport: b.top >= 0 && b.bottom <= innerHeight,
   };
 })()`;
@@ -164,14 +170,17 @@ for (const vp of VIEWPORTS) {
   await page.waitForTimeout(250);
 
   const at = {};
-  at.boot = { control: await page.evaluate(CONTROL), frame: await page.evaluate(FRAME) };
+  at.boot = {
+    control: await page.evaluate(CONTROL),
+    frame: await page.evaluate(FRAME),
+  };
 
   // A value that only survives if the page is never reloaded.
   await page.evaluate("window.__alive = 'mark-' + performance.now()");
   const mark = await page.evaluate('window.__alive');
 
-  // --- a real press, with the input that viewport has --------------------
-  await press(page, vp, SWITCH);
+  // --- toggle language via the `L` shortcut without reloading ------------
+  await page.keyboard.press('l');
   await page.waitForTimeout(200);
   at.afterPress = {
     control: await page.evaluate(CONTROL),
@@ -181,37 +190,33 @@ for (const vp of VIEWPORTS) {
     search: await page.evaluate('location.search'),
   };
 
-  // --- the keyboard, and what it must not also do ------------------------
-  // On the bulletin, ENVOI is the read: it charges two units. Enter on the
-  // focused button must switch the language and leave the balance alone.
+  // --- toggling language on the bulletin leaves the balance alone --------
   await press(page, vp, 'ol[aria-label="Sommaire"] li:nth-child(1) button');
   await page.waitForTimeout(250);
   const before = await page.evaluate(FRAME);
-  const tabStops = await tabTo(page, SWITCH);
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('l');
   await page.waitForTimeout(250);
   const after = await page.evaluate(FRAME);
   at.keyboard = {
-    tabStops,
-    focusedBeforeEnter: tabStops !== null,
     localeBefore: before.htmlLang,
     localeAfter: after.htmlLang,
-    switchedByEnter: before.htmlLang !== after.htmlLang,
+    switched: before.htmlLang !== after.htmlLang,
     serviceRowBefore: before.serviceRow,
     serviceRowAfter: after.serviceRow,
     pageUnchanged: before.text.join('\\n') === after.text.join('\\n'),
-    control: await page.evaluate(CONTROL),
   };
 
   // --- ?lang= still wins at first load, and a toggle clears it -----------
-  await page.goto(`${ORIGIN}${BASE}?lang=en&baud=off`, { waitUntil: 'load' });
+  await page.goto(`${ORIGIN}${BASE}?lang=en&mode=live&baud=off`, {
+    waitUntil: 'load',
+  });
   await page.waitForTimeout(250);
   const booted = await page.evaluate(CONTROL);
-  await press(page, vp, SWITCH);
+  await page.keyboard.press('l');
   await page.waitForTimeout(200);
   at.langParam = {
     bootedAs: await page.evaluate('document.documentElement.lang'),
-    bootedControl: { label: booted.label, value: booted.value },
+    bootedControl: booted,
     afterToggleLang: await page.evaluate('document.documentElement.lang'),
     search: await page.evaluate('location.search'),
     stored: await page.evaluate("localStorage.getItem('precog.locale')"),

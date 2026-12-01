@@ -19,6 +19,45 @@
       "preset": "recommended"
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/game/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "preact": "src/game must stay framework-agnostic (no Preact).",
+                  "@preact/signals": "Use @preact/signals-core inside src/game.",
+                  "@formatjs/intl": "src/game stores TextRef values, never formats strings.",
+                  "videotex-ui": "src/game must not import rendering primitives."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/game/structure/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@preact/signals-core": "src/game/structure is pure data/functions (no signals)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single"

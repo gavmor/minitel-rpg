@@ -7,6 +7,11 @@
  * parallel switches across `store.ts`, `status.ts`, `kiosque.ts`, and `App.tsx`.
  */
 import type { MessageId } from '../i18n/ids';
+import {
+  type ApparatusReach,
+  INSTITUTIONS,
+  type Institution,
+} from './apparatus.js';
 import type { PageId, WorldEffect } from './types.js';
 
 export type ServiceId = 'PRECOG' | 'ANNU' | 'TAXI' | 'FLEURS' | 'STAGE';
@@ -32,6 +37,10 @@ export interface ServiceSpec {
   cost: number;
   /** True when the service may be reached even at 0 min line credit. */
   tollFree?: boolean;
+  /** Fictional institution standing behind this host (RFC-005). */
+  institution: Institution;
+  /** Mediation reach of actions taken through this host (RFC-005). */
+  reach: ApparatusReach;
   kind: 'BUREAU' | 'DIRECTORY' | 'WORLD_ACTION';
   worldAction?: WorldActionSpec;
   i18n: {
@@ -55,6 +64,12 @@ export const SERVICES: readonly ServiceSpec[] = [
     aliases: ['3611'],
     pageId: 'SERVICE_ANNU',
     cost: 1,
+    institution: INSTITUTIONS.DIRECTORY,
+    reach: {
+      home: 'SERVICE',
+      via: INSTITUTIONS.DIRECTORY,
+      reaches: 'INSTITUTION',
+    },
     kind: 'DIRECTORY',
     i18n: {
       channel: 'status.channel.annu',
@@ -69,6 +84,12 @@ export const SERVICES: readonly ServiceSpec[] = [
     code: 'TAXI',
     pageId: 'SERVICE_TAXI',
     cost: 5,
+    institution: INSTITUTIONS.TAXI_FIRM,
+    reach: {
+      home: 'SERVICE',
+      via: INSTITUTIONS.TAXI_FIRM,
+      reaches: 'WORLD',
+    },
     kind: 'WORLD_ACTION',
     worldAction: {
       targetKind: 'PLACE_OR_NAME',
@@ -89,6 +110,12 @@ export const SERVICES: readonly ServiceSpec[] = [
     code: 'FLEURS',
     pageId: 'SERVICE_FLEURS',
     cost: 5,
+    institution: INSTITUTIONS.FLORIST,
+    reach: {
+      home: 'SERVICE',
+      via: INSTITUTIONS.FLORIST,
+      reaches: 'WORLD',
+    },
     kind: 'WORLD_ACTION',
     worldAction: {
       targetKind: 'PLACE',
@@ -109,6 +136,12 @@ export const SERVICES: readonly ServiceSpec[] = [
     code: 'STAGE',
     pageId: 'SERVICE_STAGE',
     cost: 4,
+    institution: INSTITUTIONS.TRAINING_CENTER,
+    reach: {
+      home: 'SERVICE',
+      via: INSTITUTIONS.TRAINING_CENTER,
+      reaches: 'WORLD',
+    },
     kind: 'WORLD_ACTION',
     worldAction: {
       targetKind: 'NAME',
@@ -129,6 +162,12 @@ export const SERVICES: readonly ServiceSpec[] = [
     code: 'PRECOG',
     pageId: 'SOMMAIRE',
     cost: 0,
+    institution: INSTITUTIONS.BUREAU,
+    reach: {
+      home: 'SERVICE',
+      via: INSTITUTIONS.BUREAU,
+      reaches: 'INSTITUTION',
+    },
     kind: 'BUREAU',
     i18n: {
       channel: 'status.service',

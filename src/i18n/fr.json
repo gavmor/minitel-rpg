@@ -206,6 +206,7 @@
   "footer.hint.mailbox": "SOMMAIRE=index  RETOUR=journal d’accès",
   "footer.hint.kiosque": "ENVOI=appeler  ANNULATION=retour",
   "footer.hint.formSend": "ENVOI=déposer   ANNULATION=renoncer",
+  "footer.hint.annu": "ENVOI=chercher  ANNULATION=retour",
   "footer.hint.formConfirm": "ENVOI=confirmer  ANNULATION=renoncer",
   "footer.hint.formTransmit": "ENVOI=transmettre  ANNULATION=renoncer",
   "footer.hint.resolution": "ENVOI=bulletin du numéro suivant",

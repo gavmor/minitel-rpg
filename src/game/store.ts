@@ -192,45 +192,96 @@ export function createGame(options: GameOptions = {}): Game {
 
   const startingUnits = options.startingUnits ?? STARTING_UNITS;
   const initialMode: ServiceMode = options.mode ?? { kind: 'LIVE' };
-  const subscriberName = signal(options.playerName ?? 'DURAND');
-  const mode = signal<ServiceMode>(initialMode);
-  const units = signal(initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits);
-  const issue = signal(1);
-  const cases = signal<PrecogCase[]>(
-    initialMode.kind === 'BRIEFING'
-      ? briefingCases(initialMode.stage, 1)
-      : initialMode.kind === 'INBOX_CHECK'
-        ? []
-        : (options.cases ?? seedCases()),
-  );
-  const inboxItems = signal<InboxItem[]>(
-    initialMode.kind === 'INBOX_CHECK' ? seedJunkMail() : [],
-  );
-  const sweepstakesEntered = signal(false);
 
   let seq = 0;
   let nextCaseNumber = 4420;
   const nextSeq = () => (seq += 1);
   const stamp = () => formatStamp(clock());
 
-  const accessLog = signal<AccessLogEntry[]>(
-    initialMode.kind === 'BRIEFING'
-      ? briefingSeedLog(initialMode.stage, 1, stamp(), nextSeq)
-      : [],
-  );
-  const mailbox = signal<Message[]>([]);
-  const corrections = signal<Correction[]>([]);
-  const annulments = signal<Annulment[]>([]);
-  const interventions = signal<InterventionRequest[]>([]);
-  const worldActions = signal<WorldAction[]>([]);
-  const lastDirectoryQuery = signal<string | null>(null);
-  const lastDirectoryResults = signal<DirectoryEntry[]>([]);
+  // --- RFC-004 State Lifetime scopes -----------------------------------------
+  // Standing: subscriber identity & raffle status (survives across shifts).
+  const standing = {
+    subscriberName: signal(options.playerName ?? 'DURAND'),
+    sweepstakesEntered: signal(false),
+  };
+
+  // Shift: active regime, credit balance, and records for the current shift.
+  const shift = {
+    mode: signal<ServiceMode>(initialMode),
+    units: signal(initialMode.kind === 'INBOX_CHECK' ? 0 : startingUnits),
+    issue: signal(1),
+    cases: signal<PrecogCase[]>(
+      initialMode.kind === 'BRIEFING'
+        ? briefingCases(initialMode.stage, 1)
+        : initialMode.kind === 'INBOX_CHECK'
+          ? []
+          : (options.cases ?? seedCases()),
+    ),
+    inboxItems: signal<InboxItem[]>(
+      initialMode.kind === 'INBOX_CHECK' ? seedJunkMail() : [],
+    ),
+    accessLog: signal<AccessLogEntry[]>(
+      initialMode.kind === 'BRIEFING'
+        ? briefingSeedLog(initialMode.stage, 1, stamp(), nextSeq)
+        : [],
+    ),
+    mailbox: signal<Message[]>([]),
+    corrections: signal<Correction[]>([]),
+    annulments: signal<Annulment[]>([]),
+    interventions: signal<InterventionRequest[]>([]),
+    worldActions: signal<WorldAction[]>([]),
+    lastResolution: signal<ResolutionReport | null>(null),
+    resetRecords() {
+      shift.mailbox.value = [];
+      shift.corrections.value = [];
+      shift.annulments.value = [];
+      shift.interventions.value = [];
+      shift.worldActions.value = [];
+      shift.lastResolution.value = null;
+    },
+  };
+
+  // Issue: transient lookup state scoped to the active issue.
+  const issueScope = {
+    lastDirectoryQuery: signal<string | null>(null),
+    lastDirectoryResults: signal<DirectoryEntry[]>([]),
+    reset() {
+      issueScope.lastDirectoryQuery.value = null;
+      issueScope.lastDirectoryResults.value = [];
+    },
+  };
+
+  // Cursor: page, history stack, selection, and repaint counter.
+  const cursor = {
+    page: signal<PageRef>({ id: 'SOMMAIRE' }),
+    history: signal<PageRef[]>([]),
+    selectedCaseId: signal<string | null>(null),
+    repaints: signal(0),
+    reset() {
+      cursor.selectedCaseId.value = null;
+      cursor.history.value = [];
+      cursor.page.value = { id: 'SOMMAIRE' };
+    },
+  };
+
+  const { subscriberName, sweepstakesEntered } = standing;
+  const {
+    mode,
+    units,
+    issue,
+    cases,
+    inboxItems,
+    accessLog,
+    mailbox,
+    corrections,
+    annulments,
+    interventions,
+    worldActions,
+    lastResolution,
+  } = shift;
+  const { lastDirectoryQuery, lastDirectoryResults } = issueScope;
+  const { page, history, selectedCaseId, repaints } = cursor;
   const directory = seedDirectory();
-  const page = signal<PageRef>({ id: 'SOMMAIRE' });
-  const history = signal<PageRef[]>([]);
-  const selectedCaseId = signal<string | null>(null);
-  const repaints = signal(0);
-  const lastResolution = signal<ResolutionReport | null>(null);
 
   const capabilities = computed(() => capabilitiesForMode(mode.value));
   const modeNotice = computed<TextRef | null>(() => {
@@ -642,17 +693,9 @@ export function createGame(options: GameOptions = {}): Game {
       mode.value = next;
       issue.value = 1;
       units.value = next.kind === 'INBOX_CHECK' ? 0 : startingUnits;
-      mailbox.value = [];
-      corrections.value = [];
-      annulments.value = [];
-      interventions.value = [];
-      worldActions.value = [];
-      lastDirectoryQuery.value = null;
-      lastDirectoryResults.value = [];
-      lastResolution.value = null;
-      selectedCaseId.value = null;
-      history.value = [];
-      page.value = { id: 'SOMMAIRE' };
+      shift.resetRecords();
+      issueScope.reset();
+      cursor.reset();
 
       if (next.kind === 'INBOX_CHECK') {
         cases.value = [];
@@ -762,10 +805,8 @@ export function createGame(options: GameOptions = {}): Game {
         units.value = startingUnits;
         cases.value = options.cases ?? seedCases();
         accessLog.value = [];
-        mailbox.value = [];
-        corrections.value = [];
-        annulments.value = [];
-        interventions.value = [];
+        shift.resetRecords();
+        issueScope.reset();
         lastResolution.value = report;
         selectedCaseId.value = null;
         pushPage({ id: 'RESOLUTION' });

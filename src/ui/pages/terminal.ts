@@ -194,33 +194,33 @@ export function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
     issueTag(m),
   );
   // Rows 3-4 carry the double-size Title component.
-  b.moveTo(6, COL.TEXT).print(
-    verbatim(
-      t(isHome ? 'row.index.homeSubtitle' : 'row.index.subtitle'),
-      loc,
-      WIDTH.TEXT,
-    ),
-    { fg: 'cyan' },
-  );
+  if (!isHome) {
+    b.moveTo(6, COL.TEXT).print(
+      verbatim(t('row.index.subtitle'), loc, WIDTH.TEXT),
+      { fg: 'cyan' },
+    );
+  }
   // The balance is printed flush right and the name is cut at whatever is
   // left, so a longer word for "subscriber" — or a four-figure balance —
   // eats into the name rather than colliding with the figure beside it.
+  const balanceRow = isHome ? 5 : 7;
   const balance = verbatim(
     text({ id: 'row.index.balance', values: { amount: minutes(m.units) } }),
     loc,
     WIDTH.TEXT,
   );
-  b.moveTo(7, COL.TEXT).print(
+  b.moveTo(balanceRow, COL.TEXT).print(
     verbatim(
       text({ id: 'row.index.subscriber', values: { name: m.playerName } }),
       loc,
       WIDTH.TEXT - balance.length - 1,
     ),
   );
-  b.moveTo(7, COLS - balance.length).print(balance, { fg: 'yellow' });
+  b.moveTo(balanceRow, COLS - balance.length).print(balance, { fg: 'yellow' });
   if (isHome) {
-    // Row 9 carries the dialer prompt; row 10 carries `<Dialer />` + `[ENVOI]`.
-    dialerChrome(b, 9, 10, COL.TEXT, t('form.label.kiosque.code'), WIDTH.TEXT);
+    // Row 7 carries the dialer prompt; row 8 carries `<Dialer />` + `[ENVOI]`
+    // (staying within `ROW.FORM_FIELD_LIMIT = 8` for mobile keyboards).
+    dialerChrome(b, 7, 8, COL.TEXT, t('form.label.kiosque.code'), WIDTH.TEXT);
   }
   // Rows 9-15 (or 12-15 on Home Terminal) carry the Menu component.
   const tallyRow = m.mode.kind === 'BRIEFING' ? 15 : 16;
@@ -265,13 +265,22 @@ export function sommaire(m: ScreenModel, b: FoldingPageBuilder): Page {
       fg: 'magenta',
     });
   }
+  if (isHome) {
+    keycapHint(b, [
+      {
+        key: 'ENVOI',
+        label: m.sweepstakesEntered ? '3615 PRECOG' : t('keycap.open'),
+        bg: m.sweepstakesEntered ? 'yellow' : 'cyan',
+      },
+      { key: '?', label: t('keycap.keys'), bg: 'white' },
+    ]);
+    return b.build();
+  }
   hint(
     b,
-    m.mode.kind === 'INBOX_CHECK'
-      ? { id: 'footer.hint.indexInbox' }
-      : m.mode.kind === 'BRIEFING'
-        ? { id: 'footer.hint.indexTutorial' }
-        : { id: 'footer.hint.index' },
+    m.mode.kind === 'BRIEFING'
+      ? { id: 'footer.hint.indexTutorial' }
+      : { id: 'footer.hint.index' },
   );
   return b.build();
 }

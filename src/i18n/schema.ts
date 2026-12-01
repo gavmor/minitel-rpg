@@ -802,6 +802,7 @@ export function createCatalogSchema(
     'footer.hint.mailbox': HINT,
     'footer.hint.kiosque': HINT,
     'footer.hint.formSend': HINT,
+    'footer.hint.annu': HINT,
     'footer.hint.formConfirm': HINT,
     'footer.hint.formTransmit': HINT,
     'footer.hint.resolution': HINT,

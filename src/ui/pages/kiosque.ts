@@ -103,7 +103,7 @@ export function serviceAnnuPage(m: ScreenModel, b: FoldingPageBuilder): Page {
       });
     }
   }
-  hint(b, { id: 'footer.hint.formSend' });
+  hint(b, { id: 'footer.hint.annu' });
   return b.build();
 }
 

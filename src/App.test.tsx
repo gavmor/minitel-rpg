@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/preact';
 import { ROWS } from 'videotex-ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -757,7 +763,11 @@ given('a new subscriber at their home terminal', () => {
     );
     expect($subject.text()).not.toContain('VALLOIS');
     expect($subject.text()).not.toContain('BUREAU DE PREVISION');
-    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(
+      within(screen.getByRole('list', { name: 'Sommaire' })).getAllByRole(
+        'button',
+      ),
+    ).toHaveLength(3);
   });
 
   when('they dial 3615 PRECOG with no credit', () => {
@@ -775,7 +785,11 @@ given('a new subscriber at their home terminal', () => {
 
     it('goes LIVE on issue 1', () => {
       expect($subject.game.mode.value).toEqual({ kind: 'LIVE' });
-      expect(screen.getAllByRole('button')).toHaveLength(7);
+      expect(
+        within(screen.getByRole('list', { name: 'Sommaire' })).getAllByRole(
+          'button',
+        ),
+      ).toHaveLength(7);
       expect($subject.text()).toContain('N.1');
     });
   });
@@ -821,7 +835,11 @@ given('a new subscriber at their home terminal', () => {
             expect($subject.text()).toContain('POSTE 1/3');
             expect($subject.text()).toContain('MOREAU');
             expect($subject.text()).toContain('VALLOIS');
-            expect(screen.getAllByRole('button')).toHaveLength(4);
+            expect(
+              within(
+                screen.getByRole('list', { name: 'Sommaire' }),
+              ).getAllByRole('button'),
+            ).toHaveLength(4);
           });
 
           when('they stop PC-4410 with an intervention and close', () => {
@@ -872,7 +890,11 @@ given('a new subscriber at their home terminal', () => {
 
                   it('shows briefing 3/3 with the access log unlocked', () => {
                     expect($subject.text()).toContain('POSTE 3/3');
-                    expect(screen.getAllByRole('button')).toHaveLength(5);
+                    expect(
+                      within(
+                        screen.getByRole('list', { name: 'Sommaire' }),
+                      ).getAllByRole('button'),
+                    ).toHaveLength(5);
                   });
 
                   when('they open the access log', () => {
@@ -969,4 +991,85 @@ given('a LIVE subscriber', () => {
       });
     });
   });
+});
+
+given('a touch-only subscriber with no keyboard', () => {
+  $inputs = { game: { mode: { kind: 'INBOX_CHECK' } } as GameOptions };
+  $subject = mount($inputs.game);
+
+  when(
+    'they tap through the mailbox, ad, and raffle using only screen buttons',
+    () => {
+      $subject.choose(/boite aux lettres/i);
+      $subject.choose(/serenite/i);
+      $subject.choose(/^SUITE/i);
+      $subject.choose(/^ANNUL\./i);
+      $subject.choose(/5 mn gratuites/i);
+      $subject.type('Votre nom', 'MOREAU');
+      $subject.choose(/^ENVOI/i);
+
+      it('surfaces the post-raffle 3615 PRECOG ENVOI pill at home', () => {
+        expect($subject.game.units.value).toBe(5);
+        expect(
+          screen.getByRole('button', { name: /ENVOI: 3615 PRECOG/i }),
+        ).toBeTruthy();
+      });
+
+      when(
+        'they tap the row-24 ENVOI pill without retyping the dial code',
+        () => {
+          $subject.choose(/ENVOI: 3615 PRECOG/i);
+
+          it('connects straight to briefing 1/3', () => {
+            expect($subject.game.mode.value).toEqual({
+              kind: 'BRIEFING',
+              stage: 1,
+            });
+          });
+
+          when(
+            'they finish all three briefings by tapping keycap pills only',
+            () => {
+              // Stage 1: intervention
+              $subject.choose(/bulletin des previsions/i);
+              $subject.choose(/PC-4410/);
+              $subject.choose(/demander une intervention/i);
+              $subject.type('Nom du sujet', 'BERNARD, LUC');
+              $subject.type('Code de lieu', 'PL. 75005-A');
+              $subject.choose(/^ENVOI/i);
+              $subject.choose(/^SOMMAIRE/i);
+              $subject.choose(/clore/i);
+              $subject.choose(/^ENVOI/i);
+
+              // Stage 2: correction via tappable CORR. pill
+              $subject.choose(/bulletin des previsions/i);
+              $subject.choose(/PC-4411/);
+              $subject.choose(/^CORR\./i);
+              $subject.type('Motif de la correction', 'Rapports minoritaires');
+              $subject.choose(/^ENVOI/i);
+              $subject.choose(/^SOMMAIRE/i);
+              $subject.choose(/clore/i);
+              $subject.choose(/^ENVOI/i);
+
+              // Stage 3: annulment via tappable ANNUL. pill
+              $subject.choose(/bulletin des previsions/i);
+              $subject.choose(/PC-4412/);
+              $subject.choose(/^ANNUL\./i);
+              $subject.choose(/^ENVOI/i);
+              $subject.choose(/^SOMMAIRE/i);
+              $subject.choose(/clore/i);
+              $subject.choose(/^ENVOI/i);
+
+              it('reaches LIVE issue 1 without a single hardware keypress', () => {
+                expect($subject.game.mode.value).toEqual({ kind: 'LIVE' });
+                expect(
+                  screen.getByRole('button', { name: /PC-4417/ }),
+                ).toBeTruthy();
+              });
+            },
+          );
+        },
+      );
+    },
+  );
 });

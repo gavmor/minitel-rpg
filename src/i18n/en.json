@@ -206,6 +206,7 @@
   "footer.hint.mailbox": "SOMMAIRE=index  RETOUR=access log",
   "footer.hint.kiosque": "ENVOI=dial  ANNULATION=back",
   "footer.hint.formSend": "ENVOI=file   ANNULATION=give up",
+  "footer.hint.annu": "ENVOI=search   ANNULATION=back",
   "footer.hint.formConfirm": "ENVOI=confirm  ANNULATION=give up",
   "footer.hint.formTransmit": "ENVOI=transmit  ANNULATION=give up",
   "footer.hint.resolution": "ENVOI=bulletin of the next issue",
