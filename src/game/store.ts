@@ -307,19 +307,29 @@ export function createGame(options: GameOptions = {}): Game {
    * same shape `log()` writes, so a seeded entry is indistinguishable from
    * one the player caused — which is the point: it is supposed to read as
    * history, not as scaffolding.
+   *
+   * Reachable only from Vitest. `StartSeed` has four fields and the address
+   * bar spells three of them: `startSeedFromLocation()` (`src/ui/seed.ts`)
+   * reads `units`, `entry` and `case` and has no spelling for `accessLog`.
+   * Giving it one is a product decision about whether anyone wants to send
+   * that link — `t_a65d92db` declined to take it for a coverage number — so
+   * until someone does, the callback below is excluded rather than faked.
    */
-  const seededLog: AccessLogEntry[] = (start.accessLog ?? []).map((entry) => {
-    const actor = entry.actor ?? standing.subscriberName.value;
-    return {
-      seq: nextSeq(),
-      issue: startingIssue,
-      caseId: entry.caseId ?? null,
-      kind: entry.kind,
-      actor,
-      timestamp: stamp(),
-      text: { id: LOG_MESSAGE[entry.kind], values: { actor } },
-    };
-  });
+  const seededLog: AccessLogEntry[] = (start.accessLog ?? []).map(
+    /* istanbul ignore next -- no URL spells `accessLog`: `startSeedFromLocation()` reads only `units`, `entry` and `case`, and `src/main.tsx` is the only browser `createGame()`, so this callback runs only from `src/game/store.test.ts`, which the e2e denominator excludes. */
+    (entry) => {
+      const actor = entry.actor ?? standing.subscriberName.value;
+      return {
+        seq: nextSeq(),
+        issue: startingIssue,
+        caseId: entry.caseId ?? null,
+        kind: entry.kind,
+        actor,
+        timestamp: stamp(),
+        text: { id: LOG_MESSAGE[entry.kind], values: { actor } },
+      };
+    },
+  );
 
   // Shift: active regime, credit balance, and records for the current shift.
   const shift = {

@@ -877,6 +877,22 @@ line, function and branch arm Istanbul reported appears in exactly one.
 > denominator. So these seven need either a URL spelling for the seeded log —
 > a product decision, not a test one — or an exclusion with a reason. Filed
 > as `t_a65d92db` (dev).
+>
+> **`t_a65d92db` — closed, all 9 now accounted for.** The seven took the
+> exclusion, not the URL spelling. The gap is real but it is a gap in a
+> development hook: nobody has asked to send a `?log=` link, the syntax would
+> have to be invented, and growing user-facing surface to turn a coverage line
+> green is the mistake `t_ef056fe9` exists to prevent. So
+> `/* istanbul ignore next -- … */` sits on the `.map()` callback in
+> `src/game/store.ts` carrying the evidence above, and the reason prints in the
+> exclusion register at the end of every `pnpm run e2e:coverage`.
+>
+> One product finding handed on rather than acted on: `?entry=CASE&case=…`
+> already ships a mid-case start, and such a session arrives with an empty
+> access log — so `risk`, which is computed over that log, reads as if nobody
+> had touched the dossier. Half the fiction `src/game/store.ts` says a seeded
+> entry is for. Worth a design decision if anyone wants mid-case links to read
+> as history; not worth inventing a parameter for a number.
 
 ### `src/game/structure/briefing.ts`
 
