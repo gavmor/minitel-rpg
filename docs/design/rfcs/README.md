@@ -11,6 +11,16 @@ Six candidate scale ladders were drafted to compare architectural spines. Four r
 | [004](rfc-004-state.md) | State lifetime | Gesture, Cursor, Issue, Shift, Standing (shortest-lived first; audience is a separate typed axis) | Active / exploratory — classify state lifetimes & visibility (`terminal`, `subscriber`, `published`, `sealed`) once stack ownership is settled |
 | [005](rfc-005-apparatus.md) | Apparatus | World, Institution, Service, Network, Terminal | Represent explicitly in the service/institution model (`Institution`, `keepsAccessLog`, channel/host boundaries) |
 
+## Candidate Elementary Terminal Onboarding RFCs
+
+Three competing approaches for teaching the barest Minitel machine verbs (`ENVOI`, `SUITE`/`RETOUR`/`SOMMAIRE`, `<Zone>` + `CORRECTION`/`ANNULATION`, `<Dialer>`, and `0 mn` vs metered `mn`), each with a complete Gherkin acceptance spec:
+
+| RFC | Approach | Screens | Signature Mechanic |
+|---|---|---|---|
+| [007](rfc-007-onboarding-silent-affordance.md) | Silent Affordances (Mario 1-1) | 5 | Sparse `<180 char` screens, progressive Row 24 pill lighting, telegraphed `-1 MN` vs free `ANNULATION` gate |
+| [008](rfc-008-onboarding-ptt-activation.md) | 1986 PTT Installation Ritual | 5 | Cold-boot `AUTO-TEST ECRAN`, factory typo `8609 -> 8604`, Row 0 echo on every key, free `3611` carrier test |
+| [009](rfc-009-onboarding-domestic-errands.md) | Comedic Domestic Micro-Errands (`0 mn`) | 6 | 1-char `CHAR -> CHAT` fix, `12 kg` sauerkraut `ANNULATION` trap, purposeful `RETOUR` for door code `42`, only 5 chars typed total |
+
 ## Archived RFCs (`archive/`)
 
 | RFC | Ladder | Status & reason |

@@ -18,6 +18,11 @@ import {
   type WorldActionServiceId,
 } from './game';
 import { locale, setLocale, type TextRef, t } from './i18n';
+import {
+  OnboardingTrack,
+  type OnboardingTrackId,
+  onboardingFromLocation,
+} from './onboarding';
 import { createDisplaySetting } from './ui/display';
 import { MINITEL_KEY } from './ui/keys';
 import { markOnboardingDone } from './ui/mode';
@@ -61,10 +66,21 @@ export interface AppProps {
   game?: Game;
   /** Overrides the display setting; tests pass `false` to skip the reveal. */
   baud?: number | false;
+  /** Optional elementary terminal onboarding track (`?onboarding=007|008|009`). */
+  onboarding?: OnboardingTrackId;
 }
 
-export function App({ game, baud }: AppProps = {}) {
+export function App({ game, baud, onboarding }: AppProps = {}) {
   const g = game ?? defaultGame;
+  const [activeOnboarding, setActiveOnboarding] = useState<
+    OnboardingTrackId | undefined
+  >(
+    () =>
+      onboarding ??
+      (typeof window === 'undefined'
+        ? undefined
+        : onboardingFromLocation(window.location.search)),
+  );
   const ui = useMemo(() => createUiState(), [g]);
   const [infoOpen, setInfoOpen] = useState(false);
   const dialerCode = useSignal('');
@@ -395,12 +411,61 @@ export function App({ game, baud }: AppProps = {}) {
   }));
 
   useTerminalShortcuts({
-    onKey,
+    onKey: activeOnboarding ? () => {} : onKey,
     display,
     infoOpen,
     onToggleInfo: toggleInfo,
     onCloseInfo: () => setInfoOpen(false),
   });
+
+  if (activeOnboarding) {
+    return (
+      <>
+        {infoOpen && (
+          <Terminal
+            baud={false}
+            skipReveal={display.skipReveal.value}
+            onToggleInfo={toggleInfo}
+            onCompleteOnboarding={markOnboardingDone}
+          >
+            <Host
+              id="LOCAL"
+              mode={m.mode}
+              capabilities={m.capabilities}
+              units={m.units}
+            >
+              <Rubrique id="sommaire">
+                <Page
+                  pageId={m.page.id}
+                  page={infoPage.value}
+                  revealKey="INFO"
+                  baud={false}
+                  message={null}
+                  ariaLabel={t('aria.screen')}
+                  keys={infoKeys}
+                />
+              </Rubrique>
+            </Host>
+          </Terminal>
+        )}
+        <div style={infoOpen ? { display: 'none' } : { display: 'contents' }}>
+          <OnboardingTrack
+            track={activeOnboarding}
+            baud={rate}
+            skipReveal={display.skipReveal.value}
+            paused={infoOpen}
+            onToggleInfo={toggleInfo}
+            onCompleteOnboarding={markOnboardingDone}
+            onHandoff={(nextMode, units) => {
+              g.setMode(nextMode);
+              if (units !== undefined) g.units.value = units;
+              setActiveOnboarding(undefined);
+            }}
+          />
+        </div>
+      </>
+    );
+  }
 
   const activeOverlay = infoOpen
     ? null
