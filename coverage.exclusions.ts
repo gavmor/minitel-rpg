@@ -41,6 +41,29 @@ export const COVERAGE_EXCLUDE = [
   // only depresses a percentage no scenario can ever raise. See decision 0001.
   'src/game/structure/conformance.ts',
   'src/game/structure/graph.ts',
+  // The guard predicates, collected in one file so this reason can be stated
+  // once. A `Guard`'s `test()` is evaluated only by `edgesFrom()` in
+  // `graph.ts`, whose callers are `conformance.ts` (excluded above), the
+  // Vitest suites, and `store.ts`'s `reachableEdges` computed, which nothing
+  // subscribes to — and signals compute lazily, so that one never runs. The
+  // nodes, edges and effect costs the live `capabilitiesOf()` reads stay in
+  // the spec files and stay counted. See decision 0002.
+  //
+  // Guards and only guards may live behind this line, and that is not left to
+  // the file's header: `structure.test.ts`'s "guards.ts membership rule"
+  // fails on any export that is not a `Guard`, a listed factory returning
+  // one, or one of the three named `StageCount` accessors.
+  //
+  // Revisit trigger, inherited from decision 0001 and binding here: **if a
+  // shipped consumer of `reachableEdges` is ever wired — F5 adopting decision
+  // 0001's option 1 — the predicates become scenario-reachable and every
+  // instrument of decision 0002 is void.** This glob comes back out, and so
+  // do all six `istanbul ignore` hints in `regions.ts`, `registry.ts` and
+  // `store.ts`. The guards are precisely what such a consumer would begin
+  // evaluating, so the trigger governs this line at least as directly as it
+  // governs the two above it. The glob is its own commit so that firing it is
+  // a one-line revert.
+  'src/game/structure/guards.ts',
   // Not application code, and never in the bundle: the harness that drives
   // the app, the maintenance scripts, the retired probes, dependencies.
   'e2e/**',
