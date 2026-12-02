@@ -267,6 +267,15 @@ export interface Game {
   press(key: MinitelKey): NavOutcome;
 }
 
+/** A place code compared without its 'PL.' prefix, so 75005-A and PL. 75005-A are the same place. */
+function placeKey(s: string): string {
+  return s
+    .trim()
+    .toUpperCase()
+    .replace(/^PL\.?\s*/, '')
+    .replace(/\s+/g, '');
+}
+
 export function createGame(options: GameOptions = {}): Game {
   const rng = options.rng ?? mulberry32(0x3615);
   const clock = options.clock ?? systemClock;
@@ -567,19 +576,18 @@ export function createGame(options: GameOptions = {}): Game {
       (x) => x.issue === forIssue && x.caseId === caseId,
     );
     const norm = (s: string) => s.trim().toUpperCase().replace(/\s+/g, ' ');
-    const casePlace = norm(c.place);
     const caseName = norm(c.name);
     const issueActions = worldActions.value.filter((w) => w.issue === forIssue);
     const witnessed = issueActions.some(
       (w) =>
         w.effect === 'WITNESS' &&
-        norm(w.place) === casePlace &&
+        placeKey(w.place) === placeKey(c.place) &&
         matchesTimeWindow(c.datetime, w.datetime),
     );
     const relocated = issueActions.some(
       (w) =>
         w.effect === 'RELOCATE' &&
-        norm(w.place) === casePlace &&
+        placeKey(w.place) === placeKey(c.place) &&
         matchesTimeWindow(c.datetime, w.datetime),
     );
     const alibi = issueActions.some(
@@ -729,7 +737,8 @@ export function createGame(options: GameOptions = {}): Game {
         caseId,
         name: norm(name),
         code: norm(code),
-        valid: norm(name) === norm(c.name) && norm(code) === norm(c.place),
+        valid:
+          norm(name) === norm(c.name) && placeKey(code) === placeKey(c.place),
         timestamp: stamp(),
       };
       interventions.value = [...interventions.value, request];
