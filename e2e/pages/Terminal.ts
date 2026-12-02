@@ -12,7 +12,8 @@
  *    is built here, so a scenario says *what* it wants and never assembles a
  *    query string. `baud: 'off'` and a fixed `seed` are the defaults because
  *    a scenario that has to wait out a 1200-baud reveal is a scenario with a
- *    sleep in it.
+ *    sleep in it. The one feature that overrides the first default is
+ *    `features/display-speed.feature`, whose subject *is* the reveal.
  *
  * 2. **Reading the screen.** The 40x25 grid is drawn cell by cell and marked
  *    `aria-hidden`; what a screen reader (and therefore Playwright) sees is
@@ -55,8 +56,24 @@ export interface BootOptions {
    * Draw the page progressively, like a real Minitel. Off by default: the
    * reveal hides the interactive layer while it runs, so leaving it on would
    * make every scenario wait on an animation.
+   *
+   * Four readings, because four things can be said about `?baud=`:
+   *
+   *   - `false` (the default) — `?baud=off`, no reveal, the page complete on
+   *     the first frame.
+   *   - a number — `?baud=1200`, the override a reader types to watch a page
+   *     draw at a speed of their choosing.
+   *   - `null` — **no `?baud=` at all**. The reader who never touched the
+   *     address bar, so the terminal falls back to its stored setting and
+   *     then to the Minitel's own 1200 (`createDisplaySetting`,
+   *     `src/ui/display.ts`). Spelled the way {@link seed} spells the same
+   *     idea: `null` means *leave the parameter off*, not *pass nothing*.
+   *   - a string — written through verbatim, for the scenarios whose subject
+   *     is what the address bar accepts (`?baud=0`, `?baud=turbo`). The same
+   *     exception {@link Terminal.switchOnWithQuery} makes for `?lang=`, kept
+   *     narrow so a malformed value still goes through the one builder.
    */
-  baud?: number | false;
+  baud?: number | false | null | string;
   /** Minutes already spent off the balance (`StartSeed.units`). */
   units?: number;
   /** Structure node to open on (`StartSeed.entry`). */
@@ -94,6 +111,38 @@ export const GRID_ROW = {
   /** The footer hint, under the rule on row 23. */
   HINT: 24,
 } as const;
+
+/**
+ * How long a scenario will wait for a page to finish drawing, in ms.
+ *
+ * A 1200-baud reveal is the slowness the setting exists to let a reader turn
+ * off: the kit schedules one character every `10000 / baud` ms
+ * (`revealSchedule`, `videotex-ui/core/reveal`), so a full page is several
+ * seconds and Playwright's five-second default would be a coin toss. This is
+ * a *bound* on a wait for rendered state and not a sleep — the assertion
+ * returns on the frame the reveal ends, and the number only says how long a
+ * stuck one is allowed to hang the scenario.
+ */
+export const REVEAL_TIMEOUT = 20_000;
+
+/**
+ * What the screen is doing at one instant: still drawing, and what it is
+ * offering while it does.
+ *
+ * Read in a single `evaluate` on purpose. The claim these three settle is
+ * that row 24 carries nothing *while the page is drawing*, and three
+ * separate round trips could straddle the end of the reveal — "revealing"
+ * from before it ended and "no keycaps" from after, which is two different
+ * moments and no claim at all. One evaluate is one moment.
+ */
+export interface Drawing {
+  /** True while the kit is still painting the page, character by character. */
+  revealing: boolean;
+  /** Row-24 keycaps in the DOM (`KeycapBar`). */
+  keycaps: number;
+  /** Inline key pills in the DOM, such as the dialer's ENVOI (`KeyPill`). */
+  pills: number;
+}
 
 /** Collapse every run of whitespace, so a wrapped row reads as one sentence. */
 export function flatten(text: string): string {
@@ -137,8 +186,12 @@ export class Terminal {
   static query(options: BootOptions, locale: Locale): string {
     const params = new URLSearchParams();
     params.set('lang', options.lang ?? locale);
-    const baud = options.baud ?? false;
-    params.set('baud', baud === false ? 'off' : String(baud));
+    // `??` would fold `null` — "leave `?baud=` off" — into the default, and
+    // the default is the opposite of what it asks for.
+    const baud = options.baud === undefined ? false : options.baud;
+    if (baud !== null) {
+      params.set('baud', baud === false ? 'off' : String(baud));
+    }
     const seed = options.seed === undefined ? DEFAULT_SEED : options.seed;
     if (seed !== null) params.set('seed', String(seed));
     if (options.mode) params.set('mode', options.mode);
@@ -402,6 +455,61 @@ export class Terminal {
         message: `row ${index} should not mention ${text}`,
       })
       .not.toContain(flatten(text));
+  }
+
+  // --- how the page is drawn -------------------------------------------------
+
+  /**
+   * Whether the kit is still painting the page, and what row 24 holds while
+   * it is. See {@link Drawing} for why all three come back together.
+   *
+   * `vtx-revealing` is the class the kit puts on the screen for exactly as
+   * long as it has a reveal schedule running, and it is the same condition
+   * `KeycapBar` and `KeyPill` read out of the screen context to withhold
+   * themselves — so this reads the cause and the effect in one pass.
+   */
+  async drawing(): Promise<Drawing> {
+    return this.page.evaluate(() => ({
+      revealing: !!document.querySelector('.app__screen.vtx-revealing'),
+      keycaps: document.querySelectorAll('[data-keycap]').length,
+      pills: document.querySelectorAll('[data-keypill]').length,
+    }));
+  }
+
+  /**
+   * Wait until the page is drawing, and assert that it offers no key while
+   * it does.
+   *
+   * The kit hides the interactive layer for the length of the reveal, which
+   * is the whole reason every other feature boots `?baud=off`. Stated as one
+   * poll over one snapshot: it retries until the screen is drawing with a
+   * bare row 24, so a terminal that drew instantly fails here rather than
+   * passing an assertion about a moment that never happened.
+   */
+  async expectDrawing(): Promise<void> {
+    await expect
+      .poll(() => this.drawing(), {
+        message: 'the page should be drawing, with no key offered yet',
+      })
+      .toEqual({ revealing: true, keycaps: 0, pills: 0 });
+  }
+
+  /** Wait until the page has finished drawing. */
+  async expectDrawn(): Promise<void> {
+    await expect(this.screen).not.toHaveClass(/\bvtx-revealing\b/, {
+      timeout: REVEAL_TIMEOUT,
+    });
+  }
+
+  /**
+   * Assert the page never drew at all — it was complete on the first frame.
+   *
+   * Read once, not polled: "the page was already whole" is a claim about the
+   * moment the terminal came up, and a poll would let a reveal run its course
+   * and then report success.
+   */
+  async expectDrawnAtOnce(): Promise<void> {
+    expect(await this.drawing()).toMatchObject({ revealing: false });
   }
 
   /**

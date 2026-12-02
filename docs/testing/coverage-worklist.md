@@ -190,6 +190,26 @@ consequence is that the reveal machinery — `display.ts`'s parse-and-clamp,
 `KeycapBar`'s two `revealing` guards, `Terminal`'s baud inheritance — is
 never executed. One scenario that boots at a real baud would take all of it.
 
+> **Done (`t_a3bf1a00`) — 16 of the 19, and a correction on the other 3.**
+> `e2e/features/display-speed.feature` boots the terminal at a real baud and
+> takes every item in `display.ts`, `KeycapBar.tsx` and `App.tsx`: the
+> address-bar parse (`?baud=600`, `?baud=turbo`, `?baud=0`, and no `?baud=`
+> at all), both `revealing` guards, the `I` keycap on the `?` page, and
+> `setSkipReveal(false)` — the toggle back on, which nothing called.
+> `BootOptions.baud` grew a `null` reading, "leave the parameter off", the
+> way `seed` already spells the same idea.
+>
+> The remaining 3 — `Terminal.tsx:224`, the `<Page>` that inherits its baud
+> from the `<Terminal>` context — are **bucket 1, not bucket 3, and this
+> worklist had them wrong.** `effectiveBaud = baud !== undefined ? baud :
+> (terminal?.baud ?? false)`, and `<Page>` has exactly two call sites, both
+> in `App.tsx` (438 and 495), both of which pass `baud` explicitly;
+> `rate = baud ?? display.baud.value` is `number | false` and never
+> `undefined`. So the alternate arm cannot be taken from the browser at all,
+> and the `?? false` inside it would additionally need a `<Page>` mounted
+> outside a `<Terminal>`, which is bucket 2 on top. No scenario can reach
+> any of the three. Flagged to `t_cf0ed85d`.
+
 What the first two are worth, counted off the same `coverage-final.json`
 rather than estimated — these are *denominator* changes, no new scenario:
 
@@ -211,7 +231,7 @@ prints 58.78 where the raw counters give 58.79.)
 | Onboarding tracks (RFC-007/008/009) | 1462 | 7 | `t_5d51245c` (qa) — scope decision, recommended OUT pending sign-off; see §5(a) |
 | LIVE issue resolution | 53 | 16 | `t_92e43459` (qa) — LIVE issues, Kiosque, locales |
 | Layer 0 | 34 | 4 | `t_5740b841` (qa) — Layer 0, handoff, briefing shifts |
-| Terminal settings & boot defaults | 19 | 5 | **unowned** — falls between the two scenario cards; see §5(c) |
+| Terminal settings & boot defaults | 19 | 5 | `t_a3bf1a00` (qa) — **done**: 16 covered by `display-speed.feature`; the other 3 are bucket 1, see §5(c) |
 | Handoff | 14 | 2 | `t_5740b841` (qa) — Layer 0, handoff, briefing shifts |
 | Kiosque services | 9 | 3 | `t_92e43459` (qa) — LIVE issues, Kiosque, locales |
 | Briefing shifts | 7 | 3 | `t_5740b841` (qa) — Layer 0, handoff, briefing shifts |
@@ -1403,6 +1423,8 @@ line, function and branch arm Istanbul reported appears in exactly one.
 **Bucket 3 — reachable, needs a scenario** · _Terminal settings & boot defaults_ (3 items)
 
 > A `<Page>` that inherits its baud from the `<Terminal>` context instead of overriding it. `e2e/pages/Terminal.ts` always boots with `?baud=off`, so no scenario ever runs the reveal/baud machinery.
+
+> **Corrected by `t_a3bf1a00`: these three are bucket 1, not bucket 3.** Both `<Page>` call sites pass `baud` explicitly, so the alternate arm is dead; see §5(c).
 
 - **branch arms** (3): `224:53 binary-expr arm 1/2`; `224:53 cond-expr arm 2/2`; `224:71 binary-expr arm 2/2`
 
