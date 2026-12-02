@@ -6,8 +6,8 @@
  *
  *   node harness/playtest/run.mjs
  *
- * Env: PLAYTHROUGHS (default 2), MAX_ACTIONS (default 40), LANG_TAG (en),
- *      SEED (1), PLAYER_MODEL (sonnet), JUDGE_MODEL (opus), SKIP_BUILD=1.
+ * Env: PLAYTHROUGHS (default 2), MAX_ACTIONS (default 75), LANG_TAG (en),
+ *      SEED (1), PLAYER_MODEL and JUDGE_MODEL (both GPT-Terra), SKIP_BUILD=1.
  * Artifacts: harness/out/playtest/<run>/{player-N.jsonl,transcript-N.txt,eval-N.json,summary.json}
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -23,8 +23,8 @@ const N = Number(process.env.PLAYTHROUGHS ?? 2);
 const MAX_ACTIONS = Number(process.env.MAX_ACTIONS ?? 75);
 const LANG_TAG = process.env.LANG_TAG ?? 'en';
 const SEED = process.env.SEED ?? '1';
-const PLAYER_MODEL = process.env.PLAYER_MODEL ?? 'sonnet';
-const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'opus';
+const PLAYER_MODEL = process.env.PLAYER_MODEL ?? 'openai-codex/gpt-6.1-terra';
+const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'openai-codex/gpt-6.1-terra';
 const PREVIEW_PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PREVIEW_PORT}/minitel-rpg/`;
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -126,35 +126,42 @@ function buildTranscript(jsonl) {
     } catch {
       continue;
     }
-    if (ev.type === 'assistant') {
-      for (const part of ev.message?.content ?? []) {
+    if (ev.type !== 'message_end') continue;
+    if (ev.message?.role === 'assistant') {
+      for (const part of ev.message.content ?? []) {
         if (part.type === 'text' && part.text.trim()) {
           lines.push(`PLAYER: ${part.text.trim()}`);
           final = part.text;
-        } else if (part.type === 'tool_use') {
+        } else if (part.type === 'toolCall') {
+          const command = part.arguments?.command ?? '';
+          if (
+            part.name !== 'bash' ||
+            !/^\.\/play(?:\s|$)/.test(command) ||
+            /[;&|`\n]/.test(command)
+          )
+            throw new Error(
+              `Player used a command outside the play interface: ${command}`,
+            );
           actions++;
-          lines.push(`COMMAND: ${part.input?.command ?? ''}`);
+          lines.push(`COMMAND: ${command}`);
         }
       }
-    } else if (ev.type === 'user') {
-      for (const part of ev.message?.content ?? []) {
-        if (part.type !== 'tool_result') continue;
-        const text = Array.isArray(part.content)
-          ? part.content.map((c) => c.text ?? '').join('\n')
-          : String(part.content ?? '');
-        lines.push(`SCREEN:\n${text}`);
-        const grid = text
-          .split('\n')
-          .filter((l) => l.startsWith('|'))
-          .join('\n');
-        if (grid) screens.add(createHash('md5').update(grid).digest('hex'));
-        if (
-          /is not on the keyboard bar|There is no (menu entry|input field)|Unknown command|did not respond|permission|not allowed/i.test(
-            text,
-          )
+    } else if (ev.message?.role === 'toolResult') {
+      const text = (ev.message.content ?? [])
+        .map((c) => c.text ?? '')
+        .join('\n');
+      lines.push(`SCREEN:\n${text}`);
+      const grid = text
+        .split('\n')
+        .filter((l) => l.startsWith('|'))
+        .join('\n');
+      if (grid) screens.add(createHash('md5').update(grid).digest('hex'));
+      if (
+        /is not on the keyboard bar|There is no (menu entry|input field)|Unknown command|did not respond|permission|not allowed/i.test(
+          text,
         )
-          rejected++;
-      }
+      )
+        rejected++;
     }
   }
   return {
@@ -214,7 +221,7 @@ async function playthrough(i, port) {
 
   log(`player ${i}: start (port ${port}, cwd ${work})`);
   const player = await run(
-    'claude',
+    'omp',
     [
       '-p',
       playerPrompt(),
@@ -223,20 +230,17 @@ async function playthrough(i, port) {
       '--system-prompt',
       PLAYER_SYSTEM,
       '--tools',
-      'Bash',
-      '--allowedTools',
-      'Bash(./play:*)',
-      '--permission-mode',
-      'dontAsk',
-      '--max-turns',
-      String(MAX_ACTIONS + 6),
-      '--output-format',
-      'stream-json',
-      '--verbose',
-      '--no-session-persistence',
-      '--disable-slash-commands',
-      '--setting-sources',
-      '',
+      'bash',
+      '--no-tools',
+      '--no-session',
+      '--no-extensions',
+      '--no-skills',
+      '--no-rules',
+      '--no-context-files',
+      '--mode',
+      'json',
+      '--max-time',
+      '15m',
     ],
     { cwd: work, env: { ...process.env, PLAY_PORT: String(port) } },
   );
@@ -254,20 +258,18 @@ async function playthrough(i, port) {
   );
 
   const judge = await run(
-    'claude',
+    'omp',
     [
       '-p',
       `${RUBRIC}\n\n===== TRANSCRIPT =====\n\n${tr.text}`,
       '--model',
       JUDGE_MODEL,
-      '--tools',
-      '',
-      '--output-format',
-      'text',
-      '--no-session-persistence',
-      '--disable-slash-commands',
-      '--setting-sources',
-      '',
+      '--no-tools',
+      '--no-session',
+      '--no-extensions',
+      '--no-skills',
+      '--no-rules',
+      '--no-context-files',
       '--system-prompt',
       'You are a rigorous game-design critic and playtest analyst.',
     ],
