@@ -65,7 +65,6 @@ describe('OS operating modes (INBOX_CHECK -> BRIEFING -> LIVE)', () => {
     // Redeeming the 5 free min coupon updates subscriberName and credits +5 min
     const entry = g.enterSweepstakes(' Moreau ');
     expect(entry).toEqual({ ok: true, cost: 0, value: 'MOREAU' });
-    expect(g.playerName).toBe('MOREAU');
     expect(g.subscriberName.value).toBe('MOREAU');
     expect(g.units.value).toBe(5);
     expect(g.mode.value).toEqual({ kind: 'INBOX_CHECK' });

@@ -192,10 +192,6 @@ export function Rubrique({
   );
 }
 
-export function useRubrique(): RubriqueId {
-  return useContext(RubriqueContext);
-}
-
 // --- <Page> (40x25 Videotex screen + Row 0 StatusRow + Row 24 KeycapBar) -----
 
 export function Page({

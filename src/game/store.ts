@@ -167,9 +167,6 @@ const CASE_PAGES: readonly PageId[] = [
 ];
 
 export interface Game {
-  /** Current subscriber name (reactive via {@link subscriberName}). */
-  readonly playerName: string;
-
   // --- state signals -------------------------------------------------------
   /** Subscriber name — updated if the player enters their name in the sweepstakes. */
   subscriberName: Signal<string>;
@@ -1146,9 +1143,6 @@ export function createGame(options: GameOptions = {}): Game {
   }
 
   return {
-    get playerName() {
-      return subscriberName.value;
-    },
     subscriberName,
     units,
     issue,

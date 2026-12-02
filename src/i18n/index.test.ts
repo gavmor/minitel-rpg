@@ -5,8 +5,6 @@ import fr from './fr.json';
 import {
   catalogs,
   DEFAULT_LOCALE,
-  formatDate,
-  formatNumber,
   intl,
   locale,
   missingTranslations,
@@ -144,17 +142,20 @@ describe('the shared intl cache', () => {
   });
 });
 
-describe('formatDate and formatNumber', () => {
+describe('formatDate and formatNumber through intl', () => {
   const bastille = new Date(Date.UTC(1983, 6, 14, 12));
 
   it('follow the locale', () => {
-    const french = formatDate(bastille, { dateStyle: 'long', timeZone: 'UTC' });
+    const french = intl.value.formatDate(bastille, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    });
     expect(french).toContain('1983');
     expect(french.toLowerCase()).toContain('juillet');
 
     locale.value = 'en';
 
-    const english = formatDate(bastille, {
+    const english = intl.value.formatDate(bastille, {
       dateStyle: 'long',
       timeZone: 'UTC',
     });
@@ -164,9 +165,9 @@ describe('formatDate and formatNumber', () => {
   });
 
   it('groups numbers the way each language does', () => {
-    const french = formatNumber(1234567.5);
+    const french = intl.value.formatNumber(1234567.5);
     locale.value = 'en';
-    const english = formatNumber(1234567.5);
+    const english = intl.value.formatNumber(1234567.5);
 
     expect(english).toBe('1,234,567.5');
     expect(french).not.toBe(english);
@@ -193,7 +194,7 @@ describe('what reaches the render boundary', () => {
   });
 
   it('is UTF-8 out of Intl too: French grouping is not a plain space', () => {
-    const grouped = formatNumber(1234567);
+    const grouped = intl.value.formatNumber(1234567);
     expect(ASCII.test(grouped)).toBe(false);
     // U+202F narrow no-break space on current ICU, U+00A0 on older ones.
     expect(/[\u202f\u00a0]/.test(grouped)).toBe(true);

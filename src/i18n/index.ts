@@ -25,28 +25,27 @@
  *    in `src/ui/format.ts` — fold first, then wrap, because folding changes
  *    length.
  */
-import { computed } from '@preact/signals';
+
 import {
   createIntl,
   createIntlCache,
   IntlErrorCode,
-  type FormatDateOptions,
-  type FormatNumberOptions,
   type IntlShape,
   type OnErrorFn,
 } from '@formatjs/intl';
-import fr from './fr.json';
+import { computed } from '@preact/signals';
 import en from './en.json';
-import { DEFAULT_LOCALE, locale, type Locale } from './locale';
+import fr from './fr.json';
 import {
   isTextRef,
   type MessageId,
   type TextRef,
   type TextValues,
 } from './ids';
+import { DEFAULT_LOCALE, type Locale, locale } from './locale';
 
-export * from './locale';
 export * from './ids';
+export * from './locale';
 
 /** A catalog may be a draft: English is filled in as the content migrates. */
 type Catalog = Partial<Record<MessageId, string>>;
@@ -140,20 +139,4 @@ function resolve(values: TextValues): TranslationValues {
     out[name] = isTextRef(value) ? text(value) : value;
   }
   return out;
-}
-
-/** A date, in the reader's language. */
-export function formatDate(
-  value: Date | number | string,
-  opts?: FormatDateOptions,
-): string {
-  return intl.value.formatDate(value, opts);
-}
-
-/** A number, in the reader's language. */
-export function formatNumber(
-  value: number | bigint,
-  opts?: FormatNumberOptions,
-): string {
-  return intl.value.formatNumber(value, opts);
 }

@@ -76,26 +76,6 @@ export function keycapBar(
 }
 
 /**
- * Draw a checkbox task row (`[X] label` in green or `[ ] label` in yellow).
- */
-export function checkboxRow(
-  b: FoldingPageBuilder,
-  row: number,
-  col: number,
-  checked: boolean,
-  label: string,
-  maxWidth = COLS - col,
-): void {
-  const box = checked ? '[X]' : '[ ]';
-  b.moveTo(row, col).print(box, { fg: checked ? 'green' : 'yellow' });
-  const textCol = col + box.length + 1;
-  const avail = Math.max(0, maxWidth - box.length - 1);
-  b.moveTo(row, textCol).print(verbatim(label, b.locale, avail), {
-    fg: checked ? 'green' : 'white',
-  });
-}
-
-/**
  * ASCII-safe pagination indicator for multi-page screens:
  * e.g. `[* .] 1/2`, `[. *] 2/2`.
  */

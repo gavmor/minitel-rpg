@@ -2,7 +2,6 @@ import { COLS, pageToText, toColor } from 'videotex-ui';
 import { describe, expect, it } from 'vitest';
 
 import {
-  checkboxRow,
   dispatchLine,
   framedBox,
   keycapBar,
@@ -16,15 +15,6 @@ describe('Videotex chrome primitives', () => {
     expect(pageDots(0, 2)).toBe('[* .] 1/2');
     expect(pageDots(1, 2)).toBe('[. *] 2/2');
     expect(pageDots(0, 1)).toBe('[*] 1/1');
-  });
-
-  it('checkboxRow prints [ ] or [X] with folded label inside 40 cols', () => {
-    const b = new FoldingPageBuilder('fr');
-    checkboxRow(b, 3, 1, false, 'Pubs à effacer\u202f: 2');
-    checkboxRow(b, 4, 1, true, 'Pubs effacées.');
-    const lines = pageToText(b.build()).split('\n');
-    expect(lines[3]).toContain('[ ] PUBS A EFFACER: 2');
-    expect(lines[4]).toContain('[X] PUBS EFFACEES.');
   });
 
   it('keycapBar prints inverted-video keycaps without overflowing 40 cols', () => {

@@ -14,7 +14,6 @@ export {
   type TerminalContextValue,
   useHost,
   useIssue,
-  useRubrique,
   useTerminal,
 } from './Terminal';
 export { Zone, type ZoneFieldSpec, type ZoneProps } from './Zone';
