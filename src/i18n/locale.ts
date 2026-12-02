@@ -42,7 +42,9 @@ export const LOCALE_PARAM = 'lang';
  * anything not on the list is null, so an unknown tag can never reach
  * `createIntl` and leave us formatting against a catalog that does not exist.
  */
-export function normalizeLocale(value: string | null | undefined): Locale | null {
+export function normalizeLocale(
+  value: string | null | undefined,
+): Locale | null {
   if (typeof value !== 'string') return null;
   const tag = value.trim().toLowerCase().split(/[-_]/)[0];
   return (LOCALES as readonly string[]).includes(tag) ? (tag as Locale) : null;
@@ -61,6 +63,7 @@ export function storedLocale(): Locale | null {
   try {
     return normalizeLocale(localStorage.getItem(LOCALE_KEY));
   } catch {
+    /* istanbul ignore next -- `localStorage` throws only when the browser refuses storage (Safari private mode, blocked cookies), a state neither Playwright project can put Chromium or Pixel 7 into. */
     return null;
   }
 }
@@ -152,6 +155,7 @@ export function setLocale(next: string): Locale {
  */
 export const syncDocumentLang = effect(() => {
   const tag = locale.value;
+  /* istanbul ignore if -- `document` is absent only in the Node runtime that `pnpm run check:i18n` loads this module from, never in a browser. */
   if (typeof document === 'undefined') return;
   document.documentElement.lang = tag;
 });

@@ -2,6 +2,7 @@ import vitestBdd from '@michaelhelvey/vitest-bdd';
 import preact from '@preact/preset-vite';
 import istanbul from 'vite-plugin-istanbul';
 import { defineConfig } from 'vitest/config';
+import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from './coverage.exclusions.js';
 
 /**
  * ## Coverage mode (`COVERAGE=1`)
@@ -27,35 +28,16 @@ import { defineConfig } from 'vitest/config';
  * ### The denominator, in one place
  *
  * `COVERAGE_INCLUDE` / `COVERAGE_EXCLUDE` are the only declaration of which
- * files are counted; `nyc` is run without a config of its own and reports
- * exactly the files these globs produced. A module is in the report when the
- * plugin instrumented it **and** Vite put it in the bundle, so the
- * denominator is "the code that ships" by construction: a file no shipping
- * module imports (`src/game/structure/fixtures.ts`, the snapshots) never
- * reaches the browser and so is never counted. The excludes below say that
- * out loud anyway, so the intent survives someone importing one by accident.
+ * files are counted; they live in `coverage.exclusions.ts` so that
+ * `scripts/coverage-report.ts` can print the same register this build applied,
+ * and `nyc` is run without a config of its own and reports exactly the files
+ * these globs produced. A module is in the report when the plugin instrumented
+ * it **and** Vite put it in the bundle, so the denominator is "the code that
+ * ships" by construction: a file no shipping module imports
+ * (`src/game/structure/fixtures.ts`, the snapshots) never reaches the browser
+ * and so is never counted. The excludes say that out loud anyway, so the intent
+ * survives someone importing one by accident.
  */
-const COVERAGE_INCLUDE = ['src/**/*.ts', 'src/**/*.tsx'];
-
-const COVERAGE_EXCLUDE = [
-  // Vitest's own suites. They are not shipped and they are not the Gherkin
-  // suite, which is the whole point of this measurement.
-  'src/**/*.test.ts',
-  'src/**/*.test.tsx',
-  // Test-only material under src/: conformance fixtures, the recorded
-  // capability snapshot, the jsdom harness the onboarding specs mount. Each
-  // is imported by `*.test.*` and by nothing that ships.
-  'src/**/fixtures.ts',
-  'src/**/*.snapshot.ts',
-  'src/**/harness.tsx',
-  // Not application code, and never in the bundle: the harness that drives
-  // the app, the maintenance scripts, the retired probes, dependencies.
-  'e2e/**',
-  'scripts/**',
-  'harness/**',
-  'node_modules/**',
-];
-
 const coverage = process.env.COVERAGE === '1';
 
 // videotex-ui is a React kit (peer deps react >= 18). We run it under preact/compat:

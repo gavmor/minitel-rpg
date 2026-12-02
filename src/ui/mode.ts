@@ -35,6 +35,7 @@ export function storedOnboardingDone(): boolean {
       localStorage.getItem(ONBOARDING_DONE_KEY) === '1'
     );
   } catch {
+    /* istanbul ignore next -- `localStorage` throws only when the browser refuses storage (Safari private mode, blocked cookies), a state neither Playwright project can put Chromium or Pixel 7 into. */
     return false;
   }
 }

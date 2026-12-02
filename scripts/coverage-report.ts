@@ -16,12 +16,19 @@
  * `coverage/coverage-final.json` that `nyc report --reporter=json` just
  * wrote; this file only groups them and formats line runs as ranges.
  *
+ * It closes by printing the **exclusion register** — how many files the globs
+ * in `coverage.exclusions.ts` removed from the denominator and every
+ * `istanbul ignore` hint in the remaining sources, each with the reason its
+ * author wrote. A percentage is only as honest as what it is a percentage of,
+ * so the two are printed together and never have to be looked up separately.
+ *
  * Advisory in the same sense as `e2e:gaps`: it always exits 0. The suite
  * passing or failing is Playwright's verdict, not this script's.
  */
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { createCoverageMap } from 'istanbul-lib-coverage';
+import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from '../coverage.exclusions';
 
 const FINAL = 'coverage/coverage-final.json';
 
@@ -114,4 +121,58 @@ console.log(
     ? `\n${filesWithGaps} file(s) with gaps: ${missedFunctions} function(s) and ${missedBranches} branch arm(s) never taken.`
     : '\nNo gaps: every statement, branch arm and function was exercised.',
 );
+
+/**
+ * The exclusion register, printed so the denominator is never taken on trust.
+ *
+ * Two mechanisms, because Istanbul offers two. A **file** leaves the
+ * denominator through a glob in `coverage.exclusions.ts` — imported above, so
+ * this is the list the instrumented build actually applied, not a restatement
+ * of it. A **line or branch arm** can only leave through an `istanbul ignore`
+ * hint at the site itself, which no config file can hold; those are found by
+ * reading the sources that were instrumented and printed with the reason the
+ * author wrote, so an exclusion with no justification cannot hide.
+ */
+const instrumented = COVERAGE_INCLUDE.flatMap((glob) => globSync(glob)).sort();
+
+const fileExclusions = COVERAGE_EXCLUDE.map((glob) => ({
+  glob,
+  // Only the src-scoped globs can remove anything from the denominator:
+  // `e2e/**`, `scripts/**` and friends are outside COVERAGE_INCLUDE already
+  // and are declared for intent, so glob them against the included set rather
+  // than against the whole tree.
+  files: glob.startsWith('src/') ? globSync(glob).sort() : [],
+}));
+const excludedFiles = new Set(fileExclusions.flatMap((e) => e.files));
+
+const HINT = /istanbul ignore (\w+)(?:\s*--\s*(.+?))?\s*\*\//;
+
+const lineExclusions: { at: string; kind: string; reason: string }[] = [];
+for (const file of instrumented) {
+  if (excludedFiles.has(file)) continue;
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .forEach((text, index) => {
+      const hit = HINT.exec(text);
+      if (!hit) return;
+      lineExclusions.push({
+        at: `${file}:${index + 1}`,
+        kind: hit[1],
+        reason: hit[2] ?? '(no reason given)',
+      });
+    });
+}
+
+const exclusionCount = excludedFiles.size + lineExclusions.length;
+
+console.log(
+  `\nExclusions: ${exclusionCount} — ${excludedFiles.size} file(s) removed by ${COVERAGE_EXCLUDE.length} glob(s), ${lineExclusions.length} line hint(s). ${instrumented.length - excludedFiles.size} file(s) remain in the denominator.`,
+);
+for (const { glob, files } of fileExclusions) {
+  console.log(`  file  ${glob.padEnd(24)} ${files.length} file(s)`);
+}
+for (const { at, kind, reason } of lineExclusions) {
+  console.log(`  line  ${at} (ignore ${kind})\n          ${reason}`);
+}
+
 process.exitCode = 0;

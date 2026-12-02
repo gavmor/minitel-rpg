@@ -22,7 +22,7 @@
  * the page (`.vtx-layer`, which the kit hides while a page is drawing) are
  * reachable from the first frame.
  */
-import { computed, signal, type ReadonlySignal } from '@preact/signals';
+import { computed, type ReadonlySignal, signal } from '@preact/signals';
 
 /** What a Minitel 1B drew at. */
 export const MINITEL_BAUD = 1200;
@@ -61,6 +61,7 @@ export function storedSkipReveal(): boolean | null {
     const raw = localStorage.getItem(SKIP_REVEAL_KEY);
     return raw === null ? null : raw === '1';
   } catch {
+    /* istanbul ignore next -- `localStorage` throws only when the browser refuses storage (Safari private mode, blocked cookies), a state neither Playwright project can put Chromium or Pixel 7 into. */
     return null;
   }
 }
@@ -80,9 +81,7 @@ export function createDisplaySetting(search = ''): DisplaySetting {
   const skipReveal = signal(storedSkipReveal() ?? prefersReducedMotion());
   return {
     skipReveal,
-    baud: computed(() =>
-      override ?? (skipReveal.value ? false : MINITEL_BAUD),
-    ),
+    baud: computed(() => override ?? (skipReveal.value ? false : MINITEL_BAUD)),
     setSkipReveal(next: boolean): void {
       skipReveal.value = next;
       try {
