@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const N = Number(process.env.PLAYTHROUGHS ?? 2);
-const MAX_ACTIONS = Number(process.env.MAX_ACTIONS ?? 40);
+const MAX_ACTIONS = Number(process.env.MAX_ACTIONS ?? 75);
 const LANG_TAG = process.env.LANG_TAG ?? 'en';
 const SEED = process.env.SEED ?? '1';
 const PLAYER_MODEL = process.env.PLAYER_MODEL ?? 'sonnet';
