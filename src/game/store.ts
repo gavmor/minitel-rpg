@@ -487,6 +487,7 @@ export function createGame(options: GameOptions = {}): Game {
    * game actually has is filled in, because a guard declaring a read of a
    * facet the snapshot omitted would silently fall back instead of failing.
    */
+  /* istanbul ignore next -- the snapshot a guard reads; computed lazily and nothing subscribes, so the body never runs outside `store.test.ts`. Comes back out with the `guards.ts` glob if a shipped consumer of `reachableEdges` is ever wired (decision 0002, amendment 1). */
   const structureState = computed<StructureState>(() => ({
     mode: mode.value,
     page: page.value,
@@ -514,6 +515,7 @@ export function createGame(options: GameOptions = {}): Game {
    * is the structure saying this page is not part of this mode rather than
    * an error — `navigate()` is still the authority on what a key does.
    */
+  /* istanbul ignore next -- computed lazily and nothing subscribes, so the body never runs outside `store.test.ts`. Comes back out with the `guards.ts` glob the moment a shipped consumer of this computed is wired (decision 0002, amendment 1). */
   const reachableEdges = computed<StructureEdge[]>(() => {
     const active = structure.value;
     const node = nodeForPage(active, page.value);

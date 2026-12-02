@@ -67,6 +67,7 @@ export const STRUCTURES: readonly StructureSpec[] = [
 ];
 
 /** The structure with this id, or `undefined`. */
+/* istanbul ignore next -- read only by `structure.test.ts`; no shipped caller reaches this lookup. One of the six hints decision 0002 revokes together with the `guards.ts` glob (amendment 1). */
 export function structureById(id: StructureId): StructureSpec | undefined {
   return STRUCTURES.find((s) => s.id === id);
 }
@@ -77,6 +78,7 @@ export function structureForMode(mode: ServiceMode): StructureSpec {
 }
 
 /** Every registered structure claiming this pattern. */
+/* istanbul ignore next -- read only by `structure.test.ts`; no shipped caller reaches this lookup. One of the six hints decision 0002 revokes together with the `guards.ts` glob (amendment 1). */
 export function structuresByPattern(
   pattern: StructureSpec['pattern'],
 ): StructureSpec[] {

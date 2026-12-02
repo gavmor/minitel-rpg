@@ -39,11 +39,13 @@ export function floatingModule(name: string): RegionId {
 }
 
 /** The structure's spoke regions, in declaration order. */
+/* istanbul ignore next -- read only by `specs.test.ts`; no shipped caller reaches this lookup. One of the six hints decision 0002 revokes together with the `guards.ts` glob (amendment 1). */
 export function spokeRegions(structure: Structure): Region[] {
   return (structure.regions ?? []).filter((r) => r.id.startsWith(SPOKE_PREFIX));
 }
 
 /** The structure's floating-module regions, in declaration order. */
+/* istanbul ignore next -- read only by `specs.test.ts`; no shipped caller reaches this lookup. One of the six hints decision 0002 revokes together with the `guards.ts` glob (amendment 1). */
 export function moduleRegions(structure: Structure): Region[] {
   return (structure.regions ?? []).filter((r) =>
     r.id.startsWith(MODULE_PREFIX),
