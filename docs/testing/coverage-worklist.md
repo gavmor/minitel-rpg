@@ -108,6 +108,70 @@ their absence. This is one decision, not 1 462: either they are in scope for
 the Gherkin suite (write the scenarios) or they are not (exclude them from the
 denominator and say why). Do not spread it across the scenario tasks.
 
+> ### Decision on §5(a) — recommended OUT, pending sign-off (`t_5d51245c`)
+>
+> **Recommendation: take `src/onboarding/**` out of the Gherkin denominator as
+> unadopted design-bake-off code. Not yet executed — it needs Gavin's
+> sign-off, because it is not permitted under `t_3c045b64`'s own rule 4.**
+>
+> *Shipped or prototype.* Prototype, on the repo's own wording.
+> `docs/design/rfcs/README.md` files 007/008/009 under "**Candidate**
+> Elementary Terminal Onboarding RFCs" as "three **competing** approaches",
+> and each RFC header reads `Status: Draft (Candidate)`. The same README
+> moves rejected RFCs to `archive/` (003, 006), so the bake-off resolves by
+> keeping at most one. All three teach the identical verb set (`ENVOI`,
+> `SUITE`/`RETOUR`/`SOMMAIRE`, `<Zone>` + `CORRECTION`/`ANNULATION`,
+> `<Dialer>`, `0 mn` vs metered), so they are mutually exclusive by
+> construction. The shipped onboarding is a different thing and is already
+> walked by the suite: `docs/design/tutorial.md`'s three-layer `ServiceMode`
+> ladder (`INBOX_CHECK` → `BRIEFING` → `LIVE`). That spec does not mention
+> the tracks; they are candidate replacements for its Layer 0. There is no
+> in-product entry point either — no menu item, no link, no default route, no
+> i18n catalog entry — and `tutorial.md`'s list of supported URL overrides
+> (`?mode=`, `?tutorial=`) does not include `?onboarding=`. It is reachable
+> only by typing it.
+>
+> *Cost against value over the Vitest specs.* 1 447 of the 1 462 items are in
+> the five `src/onboarding/**` files: three feature files, together about the
+> size of every other scenario card combined, against 2 228 instrumented
+> lines of which at most a third survives adoption. The behaviour is already
+> asserted by 18 `vitest-bdd` specs that mount the real `<App/>` in jsdom and
+> drive real key events, mirroring each RFC's own Gherkin. Playwright would
+> add real-browser rendering, the phone project and the 40×25 fit — real, but
+> second-order, and on draft code. The tracks also carry their own inline
+> bilingual strings instead of using the i18n catalog, so scenarios against
+> them would have to assert draft prose rather than catalog ids.
+>
+> *The honest case against, and why this needs sign-off.* The tracks are in
+> the bundle, so by `vite.config.ts`'s stated principle — the denominator is
+> "the code that ships", by construction — they belong in it, and this would
+> be the first exclusion of code that actually ships. More directly,
+> `t_3c045b64` rule 4 permits exclusions only for "genuinely user-unreachable
+> code … as few as possible". `src/onboarding/**` is user-reachable, so the
+> exclusion is not permitted as the rule stands. Ratifying OUT means amending
+> rule 4 to admit a second class: unadopted design-bake-off prototypes with
+> no in-product entry point. That is a product call, not a QA one.
+>
+> *Effect on the `t_3c045b64` 100 % target.* OUT → denominator 53 → 48 files
+> and the target is measured against 79.24 / 65.60 / 74.62 (from §5's table).
+> IN → three new per-track cards, and 100 % is unreachable until all three
+> tracks are walked.
+>
+> *Residual under OUT, and it is not zero.* Excluding `src/onboarding/**`
+> retires 1 447 of the 1 462 items. The other 15 stay in the denominator and
+> stay unowned: `src/App.tsx` 414, 421–422, 424–425, 451, 459–462 (the
+> `?onboarding=` mount, info overlay and handoff branch — 13 items) and
+> `src/ui/Field.tsx` 71–72 (the digits-only zone, 2 items, rendered only by a
+> track today). One short scenario that boots `?onboarding=007`, opens `?`
+> and hands back covers the App branch; the `Field` arms then need either
+> that same scenario or a bucket-1/4 reclassification.
+>
+> *Revisit trigger, if OUT is ratified.* When any RFC leaves
+> `Draft (Candidate)`, the adopted track comes out of the exclusion and gets
+> Gherkin; the losers go to `archive/` and their files leave `src/`. The
+> reading in `e2e/README.md` that calls this gap "the work, not an artefact
+> of the measurement" would also need updating.
+
 **(b) The structure layer ships but is never read at runtime — 503 items, all
 of bucket 1.** A `Guard`'s `test()` is evaluated only by `edgesFrom()`; the
 only caller of that is `store.ts`'s `reachableEdges` computed; and no
@@ -144,7 +208,7 @@ prints 58.78 where the raw counters give 58.79.)
 
 | Game area | Items | Distinct behaviours | Card that owns it |
 | --- | --- | --- | --- |
-| Onboarding tracks (RFC-007/008/009) | 1462 | 7 | **unowned** — no card covers the onboarding tracks; see §5(a) |
+| Onboarding tracks (RFC-007/008/009) | 1462 | 7 | `t_5d51245c` (qa) — scope decision, recommended OUT pending sign-off; see §5(a) |
 | LIVE issue resolution | 53 | 16 | `t_92e43459` (qa) — LIVE issues, Kiosque, locales |
 | Layer 0 | 34 | 4 | `t_5740b841` (qa) — Layer 0, handoff, briefing shifts |
 | Terminal settings & boot defaults | 19 | 5 | **unowned** — falls between the two scenario cards; see §5(c) |
@@ -161,7 +225,7 @@ asks for the impossibility to be expressed in types rather than tested.
 
 ### Onboarding tracks (RFC-007/008/009)
 
-Owner: **unowned** — no card covers the onboarding tracks; see §5(a)
+Owner: `t_5d51245c` (qa) — scope decision, recommended OUT pending sign-off; see the Decision block in §5(a). Under OUT, the five `src/onboarding/**` entries below (1 447 items) leave the denominator and the remaining 15 — `src/App.tsx` and `src/ui/Field.tsx` — stay and need an owner.
 
 **RFC-009 track: reachable at `?onboarding=009`, covered by Vitest RFC specs and by no Gherkin scenario.**
 
