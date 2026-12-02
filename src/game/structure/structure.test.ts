@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { StageCount } from './guards.js';
+import * as guardsModule from './guards.js';
 import {
   ALWAYS,
   atMode,
@@ -231,5 +233,106 @@ describe('structure registry', () => {
       kind: 'mode',
       mode: { kind: 'BRIEFING', stage: 2 },
     });
+  });
+});
+
+/**
+ * `guards.ts`'s membership rule, made falsifiable.
+ *
+ * The file's header states the rule in prose — guards and only guards, with
+ * the nodes, edges and effect costs `capabilitiesOf()` reads staying in the
+ * spec files — and that rule is the entire reason `coverage.exclusions.ts`
+ * may drop the file from the denominator. Prose cannot fail. The failure
+ * mode it has to catch is quiet: someone parks live code in `guards.ts`
+ * because that is where the import already points, and it leaves the
+ * measured surface without anyone deciding that it should.
+ *
+ * So every runtime export is classified here, and an export this file has
+ * never heard of is a failure. Widening the rule is then a deliberate edit
+ * to the two tables below with the glob's reason in view, which is the
+ * decision that would otherwise have been skipped. See decision 0002,
+ * amendment 3.
+ */
+describe('guards.ts membership rule', () => {
+  /**
+   * Factories, with an argument list each.
+   *
+   * A sample rather than a generic call because a factory's arity and
+   * argument kinds are part of what is being asserted: a new factory cannot
+   * be waved through by `fn()` returning something guard-shaped by accident.
+   */
+  const FACTORIES: Record<string, readonly unknown[]> = {
+    affords: [30],
+    canFile: [30],
+    filed: ['interventions', ((s) => s.interventionCount) satisfies StageCount],
+    unfiled: ['interventions', ((s) => s.correctionCount) satisfies StageCount],
+  };
+
+  /**
+   * The one admitted exception, enumerated rather than inferred.
+   *
+   * A {@link StageCount} is a field read off the snapshot, not a predicate,
+   * so it is not a `Guard` and no runtime check can tell it apart from any
+   * other one-argument function. What makes it admissible is that it is
+   * *only ever invoked from inside a guard predicate* — `filed()` and
+   * `unfiled()` call it and nothing else does — so it is evaluated exactly
+   * as often as a guard is, which is never outside the checkers. That is a
+   * fact about the call graph, not about the value, so the list is written
+   * out: a fourth one is a claim somebody has to make on purpose.
+   */
+  const GUARD_INPUTS = [
+    'interventionCount',
+    'correctionCount',
+    'annulmentCount',
+  ];
+
+  /** Guard-shaped, and its predicate actually answers. */
+  function isGuard(value: unknown): boolean {
+    if (typeof value !== 'object' || value === null) return false;
+    const { reads, test } = value as Record<string, unknown>;
+    if (!Array.isArray(reads)) return false;
+    if (!reads.every((r) => typeof r === 'string')) return false;
+    if (typeof test !== 'function') return false;
+    return typeof (test as (s: object) => unknown)({}) === 'boolean';
+  }
+
+  const why =
+    'guards.ts is excluded from the coverage denominator (decision 0002) on' +
+    ' the rule that it holds guards and only guards';
+
+  it('exports nothing but guards, guard factories and their inputs', () => {
+    const offenders = Object.entries(guardsModule).flatMap(([name, value]) => {
+      if (GUARD_INPUTS.includes(name)) {
+        return typeof value === 'function'
+          ? []
+          : [`${name}: listed as a guard input but is not a function`];
+      }
+      if (name in FACTORIES) {
+        const produced = (value as (...args: unknown[]) => unknown)(
+          ...FACTORIES[name],
+        );
+        return isGuard(produced)
+          ? []
+          : [`${name}: listed as a guard factory but did not return a Guard`];
+      }
+      return isGuard(value)
+        ? []
+        : [
+            `${name}: neither a Guard nor a listed factory or guard input.` +
+              ` ${why}, so anything live parked here leaves the measured` +
+              ' surface silently. Move it to a spec file, or widen the rule' +
+              ' in structure.test.ts on purpose.',
+          ];
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps both tables honest: every name listed is still exported', () => {
+    const exported = Object.keys(guardsModule);
+    expect(
+      [...GUARD_INPUTS, ...Object.keys(FACTORIES)].filter(
+        (name) => !exported.includes(name),
+      ),
+    ).toEqual([]);
   });
 });

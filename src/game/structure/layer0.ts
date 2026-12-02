@@ -51,12 +51,21 @@
  * is the only way it ends.
  */
 import { type EntryOptions, seedEntry } from './entry.js';
+import {
+  affords,
+  connectable,
+  credited,
+  hasInboxItems,
+  onFirstPage,
+  onInboxItem,
+  onLaterPage,
+  sweepstakesUnanswered,
+} from './guards.js';
 import { spoke } from './regions.js';
-import { MINUTE_COSTS, SWEEPSTAKES_CREDIT } from './thresholds.js';
+import { MINUTE_COSTS } from './thresholds.js';
 import {
   atMode,
   atPage,
-  guard,
   type NodeId,
   onChoice,
   onKey,
@@ -67,15 +76,6 @@ export const LAYER0_ID = 'layer0-inbox-check';
 
 /** Where Layer 0 starts today: the Home Terminal index, as the store boots. */
 export const LAYER0_DEFAULT_ENTRY: NodeId = 'SOMMAIRE';
-
-/** The line credit the raffle grants, and the floor every dialled code meets. */
-const credited = guard(['units'], (s) => (s.units ?? 0) >= SWEEPSTAKES_CREDIT);
-
-/** `connectPrecog()` needs the raffle entered (or the credit it granted). */
-const connectable = guard(
-  ['sweepstakes', 'units'],
-  (s) => s.sweepstakesEntered === true || (s.units ?? 0) >= SWEEPSTAKES_CREDIT,
-);
 
 const layer0Spec: StructureSpec = {
   id: LAYER0_ID,
@@ -188,13 +188,13 @@ const layer0Spec: StructureSpec = {
       from: 'MAILBOX',
       to: 'INBOX_ITEM',
       trigger: onChoice('ITEM'),
-      guard: guard(['inboxItems'], (s) => (s.inboxItemCount ?? 0) > 0),
+      guard: hasInboxItems,
     },
     {
       from: 'MAILBOX',
       to: 'SWEEPSTAKES',
       trigger: onChoice('SWEEPSTAKES'),
-      guard: guard(['sweepstakes'], (s) => s.sweepstakesEntered !== true),
+      guard: sweepstakesUnanswered,
     },
     { from: 'MAILBOX', to: 'SOMMAIRE', trigger: onKey('SOMMAIRE') },
 
@@ -207,25 +207,25 @@ const layer0Spec: StructureSpec = {
       from: 'INBOX_ITEM',
       to: 'INBOX_ITEM',
       trigger: onChoice('NEXT'),
-      guard: guard(['page'], (s) => s.page?.id === 'INBOX_ITEM'),
+      guard: onInboxItem,
     },
     {
       from: 'INBOX_ITEM',
       to: 'INBOX_ITEM',
       trigger: onChoice('PREV'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) > 0),
+      guard: onLaterPage,
     },
     {
       from: 'INBOX_ITEM',
       to: 'INBOX_ITEM',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) > 0),
+      guard: onLaterPage,
     },
     {
       from: 'INBOX_ITEM',
       to: 'MAILBOX',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) === 0),
+      guard: onFirstPage,
     },
     { from: 'INBOX_ITEM', to: 'MAILBOX', trigger: onChoice('BACK') },
     {
@@ -264,7 +264,7 @@ const layer0Spec: StructureSpec = {
       from: 'SERVICE_ANNU',
       to: 'SERVICE_ANNU',
       trigger: onKey('ENVOI'),
-      guard: guard(['units'], (s) => (s.units ?? 0) >= MINUTE_COSTS.ANNU),
+      guard: affords(MINUTE_COSTS.ANNU),
       effect: { action: 'lookupDirectory', cost: MINUTE_COSTS.ANNU },
     },
     { from: 'SERVICE_ANNU', to: 'SOMMAIRE', trigger: onKey('ANNULATION') },
@@ -274,7 +274,7 @@ const layer0Spec: StructureSpec = {
       from: 'SERVICE_TAXI',
       to: 'SOMMAIRE',
       trigger: onKey('ENVOI'),
-      guard: guard(['units'], (s) => (s.units ?? 0) >= MINUTE_COSTS.TAXI),
+      guard: affords(MINUTE_COSTS.TAXI),
       effect: { action: 'submitWorldAction', cost: MINUTE_COSTS.TAXI },
     },
     { from: 'SERVICE_TAXI', to: 'SOMMAIRE', trigger: onKey('ANNULATION') },
@@ -284,7 +284,7 @@ const layer0Spec: StructureSpec = {
       from: 'SERVICE_FLEURS',
       to: 'SOMMAIRE',
       trigger: onKey('ENVOI'),
-      guard: guard(['units'], (s) => (s.units ?? 0) >= MINUTE_COSTS.FLEURS),
+      guard: affords(MINUTE_COSTS.FLEURS),
       effect: { action: 'submitWorldAction', cost: MINUTE_COSTS.FLEURS },
     },
     { from: 'SERVICE_FLEURS', to: 'SOMMAIRE', trigger: onKey('ANNULATION') },
@@ -294,7 +294,7 @@ const layer0Spec: StructureSpec = {
       from: 'SERVICE_STAGE',
       to: 'SOMMAIRE',
       trigger: onKey('ENVOI'),
-      guard: guard(['units'], (s) => (s.units ?? 0) >= MINUTE_COSTS.STAGE),
+      guard: affords(MINUTE_COSTS.STAGE),
       effect: { action: 'submitWorldAction', cost: MINUTE_COSTS.STAGE },
     },
     { from: 'SERVICE_STAGE', to: 'SOMMAIRE', trigger: onKey('ANNULATION') },

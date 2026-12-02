@@ -191,7 +191,13 @@ export interface Guard {
   test: GuardPredicate;
 }
 
-/** Build a guard, binding its declared reads to its predicate. */
+/**
+ * Build a guard, binding its declared reads to its predicate.
+ *
+ * The guards themselves live in `guards.ts`, not here: a predicate body is
+ * only ever evaluated by the checkers, and keeping them together is what
+ * lets that fact be stated once.
+ */
 /*#__NO_SIDE_EFFECTS__*/
 export function guard(
   reads: readonly StateFacet[],
@@ -199,9 +205,6 @@ export function guard(
 ): Guard {
   return { reads, test };
 }
-
-/** The unconditional guard: always open, reads nothing. */
-export const ALWAYS: Guard = { reads: [], test: () => true };
 
 /**
  * What the player does to take the edge: press a Minitel key (the game's whole

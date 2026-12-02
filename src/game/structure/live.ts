@@ -45,12 +45,19 @@
  * There is no exit from this structure in the code today.
  */
 import { type EntryOptions, seedEntry } from './entry.js';
+import {
+  affords,
+  canFile,
+  canRead,
+  hasSelection,
+  onFirstPage,
+  onLaterPage,
+  selectedIsPending,
+} from './guards.js';
 import { floatingModule, spoke } from './regions.js';
 import { MINUTE_COSTS } from './thresholds.js';
 import {
   atPage,
-  type Guard,
-  guard,
   type NodeId,
   onChoice,
   onKey,
@@ -61,47 +68,6 @@ export const LIVE_ID = 'live';
 
 /** Where LIVE starts today: `createGame()` opens on the index. */
 export const LIVE_DEFAULT_ENTRY: NodeId = 'SOMMAIRE';
-
-/*#__NO_SIDE_EFFECTS__*/
-function affords(cost: number): Guard {
-  return guard(['units'], (s) => (s.units ?? 0) >= cost);
-}
-
-/** The selected dossier is still open, so a filing against it is accepted. */
-const selectedIsPending: Guard = guard(['cases', 'selectedCase'], (s) =>
-  (s.cases ?? []).some(
-    (c) => c.id === s.selectedCaseId && c.status === 'PENDING',
-  ),
-);
-
-/** A case is selected at all, so the CORRECTION / ANNULATION keys have a subject. */
-const hasSelection: Guard = guard(
-  ['selectedCase'],
-  (s) => s.selectedCaseId != null,
-);
-
-/** There is a dossier on the bulletin to open, and the minutes to open it. */
-const canRead: Guard = guard(
-  ['cases', 'units'],
-  (s) => (s.cases ?? []).length > 0 && (s.units ?? 0) >= MINUTE_COSTS.READ_CASE,
-);
-
-/**
- * Committing a filing: the balance covers the tariff and the dossier is open.
- *
- * `annul()` additionally refuses a page already annulled *this issue*, and
- * that one is not stated here: `StructureState` carries an annulment count,
- * not a per-case per-issue set, and a guard reading the count would refuse a
- * second case after the first had been annulled. The structure declares what
- * it can see; the store keeps the rest.
- */
-/*#__NO_SIDE_EFFECTS__*/
-function canFile(cost: number): Guard {
-  return guard(
-    ['cases', 'selectedCase', 'units'],
-    (s) => (s.units ?? 0) >= cost && selectedIsPending.test(s),
-  );
-}
 
 const liveSpec: StructureSpec = {
   id: LIVE_ID,
@@ -187,13 +153,13 @@ const liveSpec: StructureSpec = {
       from: 'CASE',
       to: 'CASE',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) > 0),
+      guard: onLaterPage,
     },
     {
       from: 'CASE',
       to: 'BULLETIN',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) === 0),
+      guard: onFirstPage,
     },
     { from: 'CASE', to: 'SOMMAIRE', trigger: onKey('SOMMAIRE') },
 

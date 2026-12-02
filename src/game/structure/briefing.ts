@@ -34,13 +34,24 @@
  * not validity. A guard that claimed otherwise would be a guard that lies.
  */
 import { type EntryOptions, seedEntry } from './entry.js';
+import {
+  affords,
+  annulmentCount,
+  correctionCount,
+  filed,
+  hasSelection,
+  interventionCount,
+  onFirstPage,
+  onLaterPage,
+  type StageCount,
+  unfiled,
+} from './guards.js';
 import { spoke } from './regions.js';
 import { MINUTE_COSTS } from './thresholds.js';
 import {
   atMode,
   atPage,
   type Guard,
-  guard,
   type NodeId,
   onChoice,
   onKey,
@@ -48,43 +59,10 @@ import {
   type StructureEdge,
   type StructureNode,
   type StructureSpec,
-  type StructureState,
 } from './types.js';
 
 /** Where every briefing stage starts: `setMode()` resets the page to SOMMAIRE. */
 export const BRIEFING_DEFAULT_ENTRY: NodeId = 'SOMMAIRE';
-
-/**
- * "The stage's verb has been used at least once", and its complement.
- *
- * Two functions rather than one returning a pair, because a pair would have
- * to be spread into the stage table, and an object spread is a side effect as
- * far as a bundler is concerned — it keeps the call alive in the production
- * bundle even after the table it fed has been shaken out.
- */
-/*#__NO_SIDE_EFFECTS__*/
-function filed(facet: StateFacet, count: StageCount): Guard {
-  return guard([facet], (s) => (count(s) ?? 0) > 0);
-}
-
-/*#__NO_SIDE_EFFECTS__*/
-function unfiled(facet: StateFacet, count: StageCount): Guard {
-  return guard([facet], (s) => (count(s) ?? 0) === 0);
-}
-
-/** How many of the stage's verb have been filed, read off the snapshot. */
-type StageCount = (s: StructureState) => number | undefined;
-
-/*#__NO_SIDE_EFFECTS__*/
-function affords(cost: number): Guard {
-  return guard(['units'], (s) => (s.units ?? 0) >= cost);
-}
-
-/** A case is selected, so the CORRECTION / ANNULATION keys have a subject. */
-const hasSelection: Guard = guard(
-  ['selectedCase'],
-  (s) => s.selectedCaseId != null,
-);
 
 /** What differs from stage to stage. Everything else is the same graph. */
 interface StageShape {
@@ -114,7 +92,7 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     correction: false,
     annulation: false,
     facet: 'interventions',
-    count: (s) => s.interventionCount,
+    count: interventionCount,
   },
   2: {
     lesson: 'CORRECTION',
@@ -124,7 +102,7 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     correction: true,
     annulation: false,
     facet: 'corrections',
-    count: (s) => s.correctionCount,
+    count: correctionCount,
   },
   3: {
     lesson: 'ANNULATION',
@@ -136,7 +114,7 @@ const SHAPES: Record<1 | 2 | 3, StageShape> = {
     correction: true,
     annulation: true,
     facet: 'annulments',
-    count: (s) => s.annulmentCount,
+    count: annulmentCount,
   },
 };
 
@@ -265,13 +243,13 @@ function stageEdges(shape: StageShape): StructureEdge[] {
       from: 'CASE',
       to: 'CASE',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) > 0),
+      guard: onLaterPage,
     },
     {
       from: 'CASE',
       to: 'BULLETIN',
       trigger: onKey('RETOUR'),
-      guard: guard(['page'], (s) => (s.page?.index ?? 0) === 0),
+      guard: onFirstPage,
     },
     { from: 'CASE', to: 'SOMMAIRE', trigger: onKey('SOMMAIRE') },
 

@@ -16,6 +16,7 @@ export * from './capabilities.js';
 export * from './conformance.js';
 export * from './entry.js';
 export * from './graph.js';
+export * from './guards.js';
 export * from './layer0.js';
 export * from './live.js';
 export * from './regions.js';
