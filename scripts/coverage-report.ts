@@ -29,6 +29,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { createCoverageMap } from 'istanbul-lib-coverage';
 import { COVERAGE_EXCLUDE, COVERAGE_INCLUDE } from '../coverage.exclusions';
+import { releaseRunLock } from '../coverage.lock';
 
 const FINAL = 'coverage/coverage-final.json';
 
@@ -174,5 +175,17 @@ for (const { glob, files } of fileExclusions) {
 for (const { at, kind, reason } of lineExclusions) {
   console.log(`  line  ${at} (ignore ${kind})\n          ${reason}`);
 }
+
+/**
+ * Last thing in the chain, so the directory is released last.
+ *
+ * `globalSetup` claimed it on behalf of the shell running
+ * `bddgen && playwright test && nyc report && this`, because `nyc` reads
+ * `.nyc_output/` after the Playwright process is already gone: a lock
+ * released in a Playwright teardown would leave the merge unguarded, which is
+ * the window a wrong percentage comes out of. The owner check means a
+ * hand-run of this script cannot release a measurement still in progress.
+ */
+releaseRunLock(process.cwd(), process.ppid);
 
 process.exitCode = 0;

@@ -35,6 +35,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext } from '@playwright/test';
+import { acquireRunLock, assertNoRunInProgress } from '../coverage.lock';
 
 /** The one switch. Set by `pnpm run e2e:coverage`, unset everywhere else. */
 export const COVERAGE = process.env.COVERAGE === '1';
@@ -49,13 +50,36 @@ type CoverageWindow = Window & {
 };
 
 /**
- * Playwright `globalSetup`: start every measured run from an empty bucket.
+ * Playwright `globalSetup`: take the directory, then start from an empty
+ * bucket.
  *
- * Without this, a run that exercises fewer scenarios than the last one would
- * still report the last one's counters, and the number would only ever go up.
+ * The emptying is what keeps a run that exercises fewer scenarios than the
+ * last one from reporting the last one's counters, and it is also why two
+ * measured runs cannot share a directory: the second one's wipe lands in the
+ * middle of the first one's suite and the first one reports the remainder
+ * without failing. `coverage.lock.ts` says the rest; here, the order is the
+ * point — the claim is made *before* anything is deleted, so a refused run
+ * costs the run that holds the directory nothing.
+ *
+ * A plain `pnpm run e2e` takes no lock (its only shared state is `dist/`, and
+ * two of them collide loudly on `--strictPort` long before that matters) but
+ * it still has to ask, because its uninstrumented `pnpm run build` would
+ * replace the bundle a measured run is counting and take that run to zero.
  */
 export default function emptyCoverageBucket(): void {
-  if (!COVERAGE) return;
+  if (!COVERAGE) {
+    assertNoRunInProgress(process.cwd());
+    return;
+  }
+  acquireRunLock(process.cwd(), {
+    // The shell running `bddgen && playwright test && nyc report && ...`:
+    // the one process that outlives this one and is still there when `nyc`
+    // reads the bucket. `scripts/coverage-report.ts` drops it from the far
+    // end of that same chain.
+    owner: process.ppid,
+    startedAt: Date.now(),
+    port: process.env.E2E_PORT ?? null,
+  });
   rmSync(NYC_OUTPUT, { recursive: true, force: true });
   mkdirSync(NYC_OUTPUT, { recursive: true });
 }

@@ -57,8 +57,18 @@ import { COVERAGE } from './e2e/coverage';
 /** Must match `base` in vite.config.ts; the published site serves from it. */
 export const BASE_PATH = '/minitel-rpg/';
 
-/** vite preview's default. Fixed so `baseURL` and `webServer.url` agree. */
-export const PORT = 4173;
+/**
+ * `vite preview`'s default, and the one knob that lets two checkouts run the
+ * suite at the same time.
+ *
+ * `--strictPort` below means this is the port or nothing, so overlapping runs
+ * on one port fail rather than quietly serving each other's build. Four cards
+ * hand-edited this constant to 4273, 4287, 4317 and 4318 and committed none of
+ * it; `E2E_PORT` is the same edit, made once. A run that sets it also wants a
+ * checkout of its own — see `coverage.lock.ts` for why a port alone is not
+ * enough to share a working directory.
+ */
+export const PORT = Number(process.env.E2E_PORT ?? 4173);
 
 export const BASE_URL = `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
@@ -89,8 +99,10 @@ export default defineConfig({
   // A stray `@only` must not quietly shrink a CI run to one scenario.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // Empties `.nyc_output/` under COVERAGE=1 and is a no-op otherwise, so a
-  // measured run can never inherit the previous run's counters.
+  // Claims this working directory for the run and, under COVERAGE=1, empties
+  // `.nyc_output/` so a measured run can never inherit the previous run's
+  // counters — nor have its own deleted by a second run. See
+  // `coverage.lock.ts`.
   globalSetup: './e2e/coverage.ts',
   reporter: process.env.CI
     ? [['github'], ['html', { open: 'never' }]]

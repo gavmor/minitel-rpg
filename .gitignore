@@ -10,3 +10,4 @@ test-results/
 blob-report/
 .nyc_output/
 coverage/
+.coverage-run.lock

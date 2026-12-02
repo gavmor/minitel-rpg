@@ -426,6 +426,48 @@ the bundle — it was +15 s at `805db71`, before the onboarding tracks. The
 the same 69 s with the collector in the tree as it did without it — the
 fixture returns the context untouched when `COVERAGE` is unset.
 
+### Two runs at once
+
+One run per **working directory**, and a port each:
+
+```sh
+git worktree add ../minitel-rpg-b && cd ../minitel-rpg-b && pnpm install
+E2E_PORT=4293 pnpm run e2e:coverage
+```
+
+`E2E_PORT` moves `vite preview` and `baseURL` together; unset, the suite is
+on 4173 as it always was.
+
+A directory cannot be shared, and a second run in one refuses to start
+rather than trying. `dist/`, `.nyc_output/` and `coverage/` are fixed paths:
+the second run's `globalSetup` would empty the first run's counters in the
+middle of its suite, and the first run would still **exit 0** and still
+print a correct exclusion register — the only trace a percentage that is too
+low and perfectly plausible. That reading was taken once, and the refusal
+exists so it cannot be taken again. A plain `pnpm run e2e` is refused in the
+same directory too: its uninstrumented build would replace the bundle the
+measured run is counting.
+
+The claim is `.coverage-run.lock`, written by `globalSetup` and removed by
+`scripts/coverage-report.ts` at the far end of the chain, because `nyc`
+merges the bucket after Playwright has exited. It names the run holding the
+directory, and a lock whose owner is gone — or older than an hour — is taken
+over without comment, so a killed run blocks nothing.
+
+Two other guards fire before it, and knowing which one answered saves a
+puzzled minute. Playwright starts `webServer` **before** `globalSetup`, so
+while a suite is actually running a second one is stopped either by
+`--strictPort` (`http://127.0.0.1:4173/minitel-rpg/ is already used`, same
+port) or by Vite's own `vite:command-lock` (`Found another Vite preview
+process for this project`, any port). The lock answers the case those two
+cannot see: Playwright has exited, the preview is down, and `nyc` is still
+merging the bucket. That is the window the one bad reading came out of.
+
+What is still only loud, not prevented: a second run's `vite build` empties
+`dist/` before `globalSetup` gets to refuse it, and a suite running against
+that directory loses the scenarios in flight — measured here as seven
+consecutive failures and a non-zero exit, never a changed percentage.
+
 [`vite-plugin-istanbul`]: https://github.com/iFaxity/vite-plugin-istanbul
 [mxschmitt/playwright-test-coverage]: https://github.com/mxschmitt/playwright-test-coverage
 
