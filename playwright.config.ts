@@ -52,6 +52,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddProject } from 'playwright-bdd';
 
+import { COVERAGE } from './e2e/coverage';
+
 /** Must match `base` in vite.config.ts; the published site serves from it. */
 export const BASE_PATH = '/minitel-rpg/';
 
@@ -87,6 +89,9 @@ export default defineConfig({
   // A stray `@only` must not quietly shrink a CI run to one scenario.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // Empties `.nyc_output/` under COVERAGE=1 and is a no-op otherwise, so a
+  // measured run can never inherit the previous run's counters.
+  globalSetup: './e2e/coverage.ts',
   reporter: process.env.CI
     ? [['github'], ['html', { open: 'never' }]]
     : [['list']],
@@ -118,7 +123,11 @@ export default defineConfig({
   webServer: {
     command: `pnpm run build && pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    // Under COVERAGE=1 the build is a *different* build — Istanbul counters
+    // compiled in — so a preview server left running from an ordinary `pnpm
+    // run e2e` must not be reused: it would serve uninstrumented assets and
+    // the run would report no coverage at all rather than failing.
+    reuseExistingServer: !process.env.CI && !COVERAGE,
     timeout: 120_000,
   },
 });

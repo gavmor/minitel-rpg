@@ -28,6 +28,7 @@
  */
 import { test as base, createBdd } from 'playwright-bdd';
 
+import { withCoverage } from './coverage';
 import { type Locale, Terminal } from './pages/Terminal';
 
 /** The BCP 47 tag the browser announces for each catalog the service ships. */
@@ -47,6 +48,13 @@ export type TerminalFixtures = {
 
 export const test = base.extend<TerminalOptions & TerminalFixtures>({
   lang: ['fr' as Locale, { option: true }],
+
+  // Only does anything under `pnpm run e2e:coverage` (`COVERAGE=1`), where it
+  // flushes `window.__coverage__` to `.nyc_output/` for every document the
+  // scenario loads. See `e2e/coverage.ts`.
+  context: async ({ context }, use) => {
+    await withCoverage(context, use);
+  },
 
   // Keep the browser's own language in step with the catalog under test.
   locale: async ({ lang }, use) => {

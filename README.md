@@ -30,9 +30,10 @@ rather than copying someone else's `node_modules`.
 ## Tests
 
 ```sh
-pnpm test          # Vitest: the game, the catalogs, the composed frame (jsdom)
-pnpm run e2e       # Playwright: the user stories, in a real browser
-pnpm run e2e:ui    # the same, in Playwright UI mode
+pnpm test              # Vitest: the game, the catalogs, the composed frame (jsdom)
+pnpm run e2e           # Playwright: the user stories, in a real browser
+pnpm run e2e:ui        # the same, in Playwright UI mode
+pnpm run e2e:coverage  # the same, reporting which code paths the stories reach
 ```
 
 The two do not overlap, on purpose.
@@ -48,6 +49,12 @@ written as Gherkin under `e2e/features/` and run by [playwright-bdd] against
 the built app served by `vite preview`. Both scripts are `bddgen &&
 playwright test`: `bddgen` compiles each `.feature` into a Playwright spec
 under `.features-gen/`, and Playwright runs those.
+
+**`pnpm run e2e:coverage`** is the project's coverage measure: the same suite
+over an Istanbul-instrumented build, reporting statements, branches, functions
+and lines for the `src/**` that ships, and naming every line, branch arm and
+function no scenario reaches. Nothing from `pnpm test` is merged into it. See
+[`e2e/README.md`](e2e/README.md#code-coverage) for the baseline and the cost.
 
 Two projects read the same features and filter by tag at generation time:
 

@@ -8,3 +8,5 @@ harness/out/
 playwright-report/
 test-results/
 blob-report/
+.nyc_output/
+coverage/
