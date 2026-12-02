@@ -35,6 +35,12 @@ export const COVERAGE_EXCLUDE = [
   'src/**/fixtures.ts',
   'src/**/*.snapshot.ts',
   'src/**/harness.tsx',
+  // The structure layer's own checkers. Their only consumers are Vitest suites
+  // — conformance.test.ts and structure.test.ts — so a measurement of what the
+  // Gherkin suite exercises has nothing to say about them, and counting them
+  // only depresses a percentage no scenario can ever raise. See decision 0001.
+  'src/game/structure/conformance.ts',
+  'src/game/structure/graph.ts',
   // Not application code, and never in the bundle: the harness that drives
   // the app, the maintenance scripts, the retired probes, dependencies.
   'e2e/**',
