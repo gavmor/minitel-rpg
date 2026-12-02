@@ -123,6 +123,15 @@ unclassified and nothing is counted twice.
 > glob; see §5(b) and their entries in §7. This table is the classification
 > as measured at `64d3eed` and has not been re-cut since.
 
+> **The structure-layer residue, counted.** Decision 0001 estimated 129
+> structure-layer items surviving its globs. Counted at `662961a` rather than
+> projected, it is **146** in `src/game/structure/` — the extra 17 are
+> `entry.ts` (13, not guards: `entryPage()`'s throw arms, `t_612b247c`'s lane),
+> `capabilities.ts` (1) and small drift elsewhere — plus **8** in `store.ts`,
+> not the 7 this table records. `0002-structure-layer-residue.md` proposes how
+> to retire the 140 of those that are this residue, with measured before/after
+> for each instrument. **Proposed, not accepted; nothing is landed.**
+
 ## 5. Three root causes explain most of the gap
 
 **(a) The onboarding tracks have no Gherkin at all — 1 462 items, 91 % of
@@ -216,7 +225,8 @@ as test-only material under `src/`, the same class as `fixtures.ts` and
 > structure layer as a whole is not idle**: `capabilitiesOf()` is live and
 > load-bearing, deciding whether GUIDE is free, whether risk accrues and
 > whether the journal, correction and annulation verbs are offered at all, and
-> it derives from node and edge *presence*, never from a guard. **Second,
+> it derives from node and edge *presence* and the declared `pattern`, never
+> from a guard. **Second,
 > `conformance.ts` does not ship** — Rollup tree-shakes it out of the
 > production bundle, and it appears in the instrumented build only because
 > Istanbul's counters make the module side-effectful. `graph.ts` *does* ship,
@@ -750,7 +760,7 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 **Bucket 1 — dead code** (7 items)
 
-> `structureState` / `reachableEdges` are published on the game API and read by nobody. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> `structureState` / `reachableEdges` are published on the game API and read by nobody. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` — it decides whether GUIDE is free, whether risk accrues, and whether the journal / correction / annulation verbs are offered — and it derives from node and edge *presence* and the declared `pattern`, never from a guard. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is this `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **lines** (3): 511–513
 - **functions** (2): `483 (anonymous_18)`; `510 (anonymous_19)`
@@ -900,7 +910,7 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 **Bucket 1 — dead code** (25 items)
 
-> Declarative guard predicate, never evaluated. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> Declarative guard predicate, never evaluated. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` and derives from node and edge *presence* and the declared `pattern`, never from a guard, so this file's nodes, edges and `effect.cost` are read every time the terminal decides what it offers. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **lines** (6): 86, 117, 127, 139, 268, 274
 - **functions** (9): `67 (anonymous_1)`; `72 (anonymous_3)`; `80 (anonymous_5)`; `85 (anonymous_6)`; `117 (anonymous_7)`; `127 (anonymous_8)`; `139 (anonymous_9)`; `268 (anonymous_13)`; `274 (anonymous_14)`
@@ -994,7 +1004,7 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 **Bucket 1 — dead code** (45 items)
 
-> Declarative guard predicate, never evaluated. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> Declarative guard predicate, never evaluated. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` and derives from node and edge *presence* and the declared `pattern`, never from a guard, so this file's nodes, edges and `effect.cost` are read every time the terminal decides what it offers. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **lines** (11): 77, 191, 197, 210, 216, 222, 228, 267, 277, 287, 297
 - **functions** (12): `72 (anonymous_0)`; `76 (anonymous_1)`; `191 (anonymous_2)`; `197 (anonymous_3)`; `210 (anonymous_4)`; `216 (anonymous_5)`; `222 (anonymous_6)`; `228 (anonymous_7)`; `267 (anonymous_8)`; `277 (anonymous_9)`; `287 (anonymous_10)`; `297 (anonymous_11)`
@@ -1006,7 +1016,7 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 **Bucket 1 — dead code** (34 items)
 
-> Declarative guard predicate, never evaluated. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> Declarative guard predicate, never evaluated. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` and derives from node and edge *presence* and the declared `pattern`, never from a guard, so this file's nodes, edges and `effect.cost` are read every time the terminal decides what it offers. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **lines** (6): 73, 80, 86, 102, 190, 196
 - **functions** (8): `67 (anonymous_1)`; `71 (anonymous_2)`; `72 (anonymous_3)`; `79 (anonymous_4)`; `85 (anonymous_5)`; `101 (anonymous_7)`; `190 (anonymous_8)`; `196 (anonymous_9)`
@@ -1041,7 +1051,7 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 **Bucket 1 — dead code** (1 item)
 
-> `ALWAYS.test()` — the always-open guard; nothing evaluates guards at runtime. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> `ALWAYS.test()` — the always-open guard; nothing evaluates guards at runtime. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` and derives from node and edge *presence* and the declared `pattern`, never from a guard. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **functions** (1): `204 (anonymous_3)`
 
