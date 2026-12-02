@@ -11,9 +11,9 @@ import type { FunctionKeyName } from 'videotex-ui';
 import {
   type ActionResult,
   COSTS,
+  type CommittablePageRef,
   game as defaultGame,
   type Game,
-  type PageRef,
   serviceByPageId,
   type WorldActionServiceId,
 } from './game';
@@ -120,8 +120,16 @@ export function App({ game, baud, onboarding }: AppProps = {}) {
     return true;
   }
 
-  /** ENVOI on a form page: run the matching billed Act, then leave the form. */
-  function commit(ref: PageRef): void {
+  /**
+   * ENVOI on a form page: run the matching billed Act, then leave the form.
+   *
+   * The parameter is `CommittablePageRef`, not `PageRef`: `navigate()` builds
+   * a `{ kind: 'commit' }` outcome in exactly two places, one behind
+   * `isFormPageRef()` and one behind `isInboxItemPageRef()`, so the eleven
+   * cases below are the whole union. That is why there is no `default` arm
+   * and no `if (!ref.inboxItemId) return` — neither could ever run.
+   */
+  function commit(ref: CommittablePageRef): void {
     const caseId = ref.caseId;
     const d = formDraft.current;
     switch (ref.id) {
@@ -157,7 +165,6 @@ export function App({ game, baud, onboarding }: AppProps = {}) {
         return;
       }
       case 'INBOX_ITEM': {
-        if (!ref.inboxItemId) return;
         const res = g.deleteInboxItem(ref.inboxItemId);
         if (res.ok) say(DONE.JUNK_CLEARED);
         return;
@@ -209,8 +216,6 @@ export function App({ game, baud, onboarding }: AppProps = {}) {
         if (ok) leaveForm();
         return;
       }
-      default:
-        return;
     }
   }
 

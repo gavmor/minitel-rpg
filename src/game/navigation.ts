@@ -29,7 +29,7 @@ export const ALL_CAPABILITIES: Capabilities = {
 };
 
 /** Pages that are forms: ENVOI commits them, ANNULATION cancels them. */
-export const FORM_PAGES: readonly PageId[] = [
+export const FORM_PAGES = [
   'MESSAGE',
   'CORRECTION',
   'ANNULATION',
@@ -40,11 +40,38 @@ export const FORM_PAGES: readonly PageId[] = [
   'SERVICE_TAXI',
   'SERVICE_FLEURS',
   'SERVICE_STAGE',
-];
+] as const satisfies readonly PageId[];
 
-export function isFormPage(id: PageId): boolean {
-  return FORM_PAGES.includes(id);
+export type FormPageId = (typeof FORM_PAGES)[number];
+
+export function isFormPage(id: PageId): id is FormPageId {
+  return (FORM_PAGES as readonly PageId[]).includes(id);
 }
+
+/** A page reference whose page is a form. */
+export type FormPageRef = PageRef & { id: FormPageId };
+
+export function isFormPageRef(ref: PageRef): ref is FormPageRef {
+  return isFormPage(ref.id);
+}
+
+/** A junk-mail page reference, which always names the item it is showing. */
+export type InboxItemPageRef = PageRef & {
+  id: 'INBOX_ITEM';
+  inboxItemId: string;
+};
+
+export function isInboxItemPageRef(ref: PageRef): ref is InboxItemPageRef {
+  return ref.id === 'INBOX_ITEM' && ref.inboxItemId !== undefined;
+}
+
+/**
+ * The pages a `{ kind: 'commit' }` outcome can carry: the ten forms, plus a
+ * junk-mail item being deleted with ANNULATION. Those are the only two places
+ * below that build a commit, so naming the union here is what lets `commit()`
+ * in `App.tsx` switch without a `default` arm no key can reach.
+ */
+export type CommittablePageRef = FormPageRef | InboxItemPageRef;
 
 /** What the navigation layer decided; the store applies it. */
 export type NavOutcome =
@@ -54,7 +81,7 @@ export type NavOutcome =
   /** REPETITION: redisplay the current page, no state change. */
   | { kind: 'repeat' }
   /** ENVOI on a form (or ANNULATION on an INBOX_ITEM): the store commits it. */
-  | { kind: 'commit'; page: PageRef }
+  | { kind: 'commit'; page: CommittablePageRef }
   /** The key does nothing here (a Minitel beep). */
   | { kind: 'none' };
 
@@ -137,7 +164,7 @@ export function navigate(
     }
 
     case 'ENVOI': {
-      if (isFormPage(current.id)) return { kind: 'commit', page: current };
+      if (isFormPageRef(current)) return { kind: 'commit', page: current };
       if (current.id === 'SOMMAIRE') {
         if (caps.bulletin) return { kind: 'page', page: { id: 'BULLETIN' } };
         if (caps.mailbox) return { kind: 'page', page: { id: 'MAILBOX' } };
@@ -165,8 +192,8 @@ export function navigate(
     }
 
     case 'ANNULATION': {
-      if (isFormPage(current.id)) return { kind: 'back' };
-      if (current.id === 'INBOX_ITEM' && current.inboxItemId) {
+      if (isFormPageRef(current)) return { kind: 'back' };
+      if (isInboxItemPageRef(current)) {
         return { kind: 'commit', page: current };
       }
       if (!caps.annulation) return { kind: 'none' };

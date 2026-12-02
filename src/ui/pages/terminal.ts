@@ -435,7 +435,7 @@ function infoKeyLabel(entry: ShortcutEntry): string {
 }
 
 function infoDescription(entry: ShortcutEntry, skipReveal: boolean): string {
-  if (entry.group === 'minitel' && entry.minitelKey) {
+  if (entry.group === 'minitel') {
     return t(INFO_MINITEL_ID[entry.minitelKey]);
   }
   switch (entry.action) {
@@ -449,8 +449,6 @@ function infoDescription(entry: ShortcutEntry, skipReveal: boolean): string {
       return `${t('control.display')}: ${t('control.display.value', {
         on: skipReveal ? 'yes' : 'no',
       })}`;
-    default:
-      return '';
   }
 }
 

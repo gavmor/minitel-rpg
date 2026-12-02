@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { tinykeys } from 'tinykeys';
 import type { FunctionKeyName } from 'videotex-ui';
 
-import { LOCALES, locale, setLocale, type Locale } from '../i18n';
+import { LOCALES, type Locale, locale, setLocale } from '../i18n';
 import type { DisplaySetting } from './display';
 
 /** Next shipped locale, wrapping round. */
@@ -18,18 +18,39 @@ export function nextLocale(current: Locale): Locale {
   return LOCALES[(index + 1) % LOCALES.length];
 }
 
-export interface ShortcutEntry {
+interface ShortcutBase {
   /** Keycap labels shown on the `?` info page. */
   keys: readonly string[];
   /** `tinykeys` binding patterns that trigger this shortcut. */
   bindings: readonly string[];
-  /** Which group in the info overlay this shortcut belongs to. */
-  group: 'minitel' | 'terminal';
-  /** Minitel key name, when `group === 'minitel'`. */
-  minitelKey?: FunctionKeyName;
-  /** Terminal action, when `group === 'terminal'`. */
-  action?: 'info' | 'language' | 'display';
 }
+
+/** One of the eight Minitel function keys. */
+export interface MinitelShortcut extends ShortcutBase {
+  group: 'minitel';
+  minitelKey: FunctionKeyName;
+}
+
+/** One of the terminal's own three settings. */
+export interface TerminalShortcut extends ShortcutBase {
+  group: 'terminal';
+  action: 'info' | 'language' | 'display';
+}
+
+/**
+ * A shortcut is either a Minitel key or a terminal setting, and which one it
+ * is decides which payload it carries.
+ *
+ * This is a union rather than one interface with two optional fields on
+ * purpose. With `minitelKey?` and `action?` every reader had to re-ask at
+ * runtime whether the payload it needs is actually there — `entry.group ===
+ * 'minitel' && entry.minitelKey`, a trailing `else` on the action chain, a
+ * `default: return ''` in `infoDescription()` — and none of those guards can
+ * ever fire, because `SHORTCUTS` is a literal in this file and every entry
+ * carries its payload. The union says so in the type instead, so those arms
+ * are gone rather than merely unreachable.
+ */
+export type ShortcutEntry = MinitelShortcut | TerminalShortcut;
 
 export const SHORTCUTS: readonly ShortcutEntry[] = [
   {
@@ -112,8 +133,9 @@ function isEditableElement(target: EventTarget | null): target is Element {
 function isInteractiveControl(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
-    target.closest('button, a[href], summary, [role="button"], [role="link"]') !==
-      null
+    target.closest(
+      'button, a[href], summary, [role="button"], [role="link"]',
+    ) !== null
   );
 }
 
@@ -128,7 +150,9 @@ export interface UseTerminalShortcutsOptions {
 /**
  * Bind all terminal keyboard shortcuts on `window` via `tinykeys`.
  */
-export function useTerminalShortcuts(options: UseTerminalShortcutsOptions): void {
+export function useTerminalShortcuts(
+  options: UseTerminalShortcutsOptions,
+): void {
   const latest = useRef(options);
   latest.current = options;
 
@@ -147,9 +171,21 @@ export function useTerminalShortcuts(options: UseTerminalShortcutsOptions): void
 
     const bindings: Record<string, (event: KeyboardEvent) => void> = {};
 
+    // One entry per member of `TerminalShortcut['action']`. A record rather
+    // than an if/else chain, so adding a fourth setting is a type error here
+    // instead of a shortcut that silently binds nothing.
+    const terminalActions: Record<TerminalShortcut['action'], () => void> = {
+      info: () => latest.current.onToggleInfo(),
+      language: () => setLocale(nextLocale(locale.value)),
+      display: () =>
+        latest.current.display.setSkipReveal(
+          !latest.current.display.skipReveal.value,
+        ),
+    };
+
     for (const entry of SHORTCUTS) {
-      let handler: ((event: KeyboardEvent) => void) | null = null;
-      if (entry.group === 'minitel' && entry.minitelKey) {
+      let handler: (event: KeyboardEvent) => void;
+      if (entry.group === 'minitel') {
         const minitelKey = entry.minitelKey;
         if (minitelKey === 'cancel') {
           handler = (event) => {
@@ -163,25 +199,13 @@ export function useTerminalShortcuts(options: UseTerminalShortcutsOptions): void
         } else {
           handler = (event) => fireMinitelKey(minitelKey, event);
         }
-      } else if (entry.action === 'info') {
+      } else {
+        const act = terminalActions[entry.action];
         handler = (event) => {
           event.preventDefault();
-          latest.current.onToggleInfo();
-        };
-      } else if (entry.action === 'language') {
-        handler = (event) => {
-          event.preventDefault();
-          setLocale(nextLocale(locale.value));
-        };
-      } else if (entry.action === 'display') {
-        handler = (event) => {
-          event.preventDefault();
-          latest.current.display.setSkipReveal(
-            !latest.current.display.skipReveal.value,
-          );
+          act();
         };
       }
-      if (!handler) continue;
       for (const binding of entry.bindings) {
         bindings[binding] = handler;
       }
