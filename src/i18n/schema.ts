@@ -496,6 +496,9 @@ export function createCatalogSchema(
     'row.case.state.pending': STATE_WORD,
     'row.case.state.prevented': STATE_WORD,
     'row.case.state.occurred': STATE_WORD,
+    'row.case.filed.intervention': TEXT_ROW,
+    'row.case.filed.correction': TEXT_ROW,
+    'row.case.filed.annulation': TEXT_ROW,
 
     // --- the majority report's header block ----------------------------------
 

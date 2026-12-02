@@ -170,6 +170,21 @@ export function casePage(m: ScreenModel, b: FoldingPageBuilder): Page {
     ),
     { fg: 'green' },
   );
+  if (c.status === 'PENDING' && m.caseActivity) {
+    const a = m.caseActivity;
+    const filed = a.annulled
+      ? 'row.case.filed.annulation'
+      : a.corrected
+        ? 'row.case.filed.correction'
+        : a.intervention
+          ? 'row.case.filed.intervention'
+          : null;
+    if (filed) {
+      b.moveTo(20, COL.TEXT).print(verbatim(t(filed), loc, WIDTH.TEXT), {
+        fg: 'yellow',
+      });
+    }
+  }
   // Row CASE_MENU carries the Menu component when the dossier is open.
   if (c.status !== 'PENDING') {
     hint(b, { id: 'footer.hint.caseClosed' });

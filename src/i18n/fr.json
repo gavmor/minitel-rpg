@@ -78,6 +78,9 @@
   "row.case.state.pending": "En cours",
   "row.case.state.prevented": "Empêché",
   "row.case.state.occurred": "Constaté",
+  "row.case.filed.intervention": "Requête notée. Verdict à la clôture.",
+  "row.case.filed.correction": "Correction notée. Verdict à la clôture.",
+  "row.case.filed.annulation": "Annulation notée. Verdict à la clôture.",
 
   "report.heading": "Rapport majoritaire  {ref}  version {version}",
   "report.heading.continued": "Rapport majoritaire  {ref}  suite",

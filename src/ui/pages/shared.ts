@@ -6,6 +6,7 @@ import { COLS, LAST_ROW, type Page } from 'videotex-ui';
 import type {
   AccessLogEntry,
   Capabilities,
+  CaseActivity,
   CaseViewBlock,
   CaseViewPage,
   DirectoryEntry,
@@ -89,6 +90,8 @@ export interface ScreenModel {
   log: AccessLogEntry[];
   mailbox: Message[];
   currentCase: PrecogCase | null;
+  /** What the reader has already filed against the case in view this issue. */
+  caseActivity: CaseActivity | null;
   /** SUITE-reachable screens of the case in view. */
   caseView: CaseViewPage[];
   resolution: ResolutionReport | null;
@@ -113,6 +116,9 @@ export function screenModel(game: Game): ScreenModel {
     log: game.currentLog.value,
     mailbox: game.mailbox.value,
     currentCase: game.currentCase.value,
+    caseActivity: game.currentCase.value
+      ? game.caseActivity(game.currentCase.value.id)
+      : null,
     caseView: page.caseId ? game.caseView(page.caseId) : [],
     resolution: game.lastResolution.value,
     mode: game.mode.value,

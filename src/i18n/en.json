@@ -78,6 +78,9 @@
   "row.case.state.pending": "Pending",
   "row.case.state.prevented": "Prevented",
   "row.case.state.occurred": "Occurred",
+  "row.case.filed.intervention": "Request logged. Verdict at close.",
+  "row.case.filed.correction": "Correction logged. Verdict at close.",
+  "row.case.filed.annulation": "Page cancelled. Verdict at close.",
 
   "report.heading": "Majority report  {ref}  version {version}",
   "report.heading.continued": "Majority report  {ref}  continued",
