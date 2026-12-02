@@ -44,6 +44,7 @@ Feature: Vallois hands the desk over, one shift at a time
       | locale | desk     | bureau                       | chief                | prompt           | tally                    | hint           |
       | en     | DESK 1/3 | BUREAU OF OFFENCE PREDICTION | VALLOIS - DESK CHIEF | WELCOME, WINNER. | FILES ON THE BULLETIN: 1 | ENVOI=BULLETIN |
 
+  @region:briefing-1:spoke:bulletin @edge:briefing-1:SOMMAIRE>BULLETIN @edge:briefing-1:BULLETIN>CASE
   Scenario Outline: the shift posts one dossier, and opening it costs two minutes
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry
@@ -94,6 +95,7 @@ Feature: Vallois hands the desk over, one shift at a time
 
   # --- shift 1: the intervention -------------------------------------------
 
+  @edge:briefing-1:CASE>INTERVENTION
   Scenario Outline: a matching intervention prevents the fact and passes the shift
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry
@@ -173,6 +175,7 @@ Feature: Vallois hands the desk over, one shift at a time
   # Reached by passing shift 1; the steps above are repeated deliberately,
   # because a shift is only reachable through the one before it.
 
+  @edge:briefing-2:SOMMAIRE>BULLETIN
   Scenario Outline: shift 2 posts an amended page and teaches the correction
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry
@@ -202,6 +205,7 @@ Feature: Vallois hands the desk over, one shift at a time
       | locale | prompt                  | state             | hint                  | minority                       | amendments               | amendment2                          |
       | en     | THE SYSTEM DOES NOT ERR | STATE: PENDING V3 | SUITE=PAGE CORR.=6MIN | PC-4411 READING MIKE (MINORITY) | PC-4411 AMENDMENTS (V3) | V2: HOUR MOVED FROM 14:20 TO 09:30. |
 
+  @edge:briefing-2:CASE>CORRECTION
   Scenario Outline: a published correction withdraws a fabricated prediction and passes the shift
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry
@@ -234,6 +238,7 @@ Feature: Vallois hands the desk over, one shift at a time
 
   # --- shift 3: the access log and the annulment ---------------------------
 
+  @region:briefing-3:spoke:log @edge:briefing-3:SOMMAIRE>LOG
   Scenario Outline: shift 3 unlocks the public access log, with someone else's read already on it
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry
@@ -269,6 +274,7 @@ Feature: Vallois hands the desk over, one shift at a time
       | locale | tally               | logTitle   | register                         | entry                 |
       | en     | ACCESS LOG: 1 ENTRY | ACCESS LOG | PUBLIC REGISTER OF CONSULTATIONS | CONSULTED BY LAMBERT |
 
+  @edge:briefing-3:CASE>ANNULATION
   Scenario Outline: annulling the self-caused page ends the briefing and hands the desk over
     Given the terminal is switched on in "<locale>" at the "briefing"
     When the subscriber chooses the BULLETIN entry

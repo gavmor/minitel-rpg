@@ -53,6 +53,7 @@ Feature: The Home Terminal on a 0-minute line
 
   # --- the mailbox ---------------------------------------------------------
 
+  @region:layer0-inbox-check:spoke:inbox @edge:layer0-inbox-check:SOMMAIRE>MAILBOX
   Scenario Outline: the mailbox holds personal mail and the coupon, and no Bureau page
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the MAILBOX entry
@@ -72,6 +73,7 @@ Feature: The Home Terminal on a 0-minute line
       | locale | title   | count                 | junk1                          | junk2                     | coupon                   | open |
       | en     | MAILBOX | MESSAGES RECEIVED: 3  | [AD] CIVIC PEACE-OF-MIND COVER | [AD] 3615 FLEURS - 30-MIN | [5 FREE MIN] 3615 RAFFLE | OPEN |
 
+  @edge:layer0-inbox-check:MAILBOX>INBOX_ITEM @edge:layer0-inbox-check:INBOX_ITEM>INBOX_ITEM
   Scenario Outline: a two-page flyer pages forward with SUITE and back with RETOUR
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the MAILBOX entry
@@ -94,6 +96,7 @@ Feature: The Home Terminal on a 0-minute line
       | locale | header           | sender            | page1                             | page2             |
       | en     | PROMOTIONAL MAIL | 3615 CIVIC-SHIELD | YOU HAVE DONE NOTHING WRONG. YET. | CIVIC-SHIELD LTD. |
 
+  @edge:layer0-inbox-check:INBOX_ITEM>MAILBOX
   Scenario Outline: clearing a flyer with ANNULATION returns to the mailbox and drops it
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the MAILBOX entry
@@ -111,6 +114,7 @@ Feature: The Home Terminal on a 0-minute line
 
   # --- the 5 MN GRATUITES raffle -------------------------------------------
 
+  @edge:layer0-inbox-check:MAILBOX>SWEEPSTAKES
   Scenario Outline: the coupon states the prize and what accepting it costs
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the MAILBOX entry
@@ -244,6 +248,7 @@ Feature: The Home Terminal on a 0-minute line
       | fr     | 3615 PRECOG - CONVOCATION | 1ER PRIX GAGNE |
       | en     | 3615 PRECOG - SUMMONS     | 1ST PRIZE WON  |
 
+  @edge:layer0-inbox-check:SOMMAIRE>MODE:BRIEFING:1
   Scenario Outline: the summons row opens the line to the Bureau
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the MAILBOX entry
@@ -311,6 +316,7 @@ Feature: The Home Terminal on a 0-minute line
 
   # --- the way out that skips everything ------------------------------------
 
+  @edge:layer0-inbox-check:SOMMAIRE>MODE:LIVE
   Scenario Outline: a subscriber in a hurry can go straight to the live service
     Given the terminal is switched on in "<locale>" at the "inbox"
     When the subscriber chooses the SKIP entry

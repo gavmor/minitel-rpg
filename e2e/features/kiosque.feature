@@ -19,6 +19,7 @@ Feature: The 3615 Kiosque and the userspace Teletel services
 
   # --- reaching the Kiosque -------------------------------------------------
 
+  @region:live:spoke:kiosque @edge:live:SOMMAIRE>KIOSQUE
   Scenario Outline: The index offers the Kiosque as the way off 3615 PRECOG
     Given the terminal is switched on in "<catalogue>" at the "service"
     Then the screen shows "<entry>"
@@ -157,6 +158,7 @@ Feature: The 3615 Kiosque and the userspace Teletel services
       | fr        | NOM OU CODE DE LIEU | COUT: 1 MN  | ENVOI=CHERCHER  | Recherche annuaire  |
       | en        | NAME OR PLACE CODE  | COST: 1 MIN | ENVOI=SEARCH    | Directory query     |
 
+  @region:live:module:annu
   Scenario Outline: Searching the directory by name returns the record and charges a minute
     Given the terminal is switched on in "<catalogue>" showing the "3611 annu"
     When the subscriber types "MARCHAND" into the "<zone>" zone
@@ -214,6 +216,7 @@ Feature: The 3615 Kiosque and the userspace Teletel services
       | 3615 fleurs | CODE DE LIEU        | UN LIVREUR SE PRESENTE AU LIEU     | 5    |
       | 3615 stage  | NOM DU PARTICIPANT  | INSCRIT UN PARTICIPANT A UNE       | 4    |
 
+  @region:live:module:taxi @region:live:module:fleurs @region:live:module:stage
   Scenario Outline: Booking a world action is confirmed on the service row and billed
     Given the terminal is switched on in "<catalogue>" showing the "<page>"
     When the subscriber types "<target>" into the "<targetZone>" zone

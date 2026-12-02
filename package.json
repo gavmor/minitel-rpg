@@ -12,6 +12,7 @@
     "test": "vitest run",
     "e2e": "bddgen && playwright test",
     "e2e:ui": "bddgen && playwright test --ui",
+    "e2e:gaps": "vite-node scripts/e2e-coverage.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
     "check:i18n": "vite-node scripts/check-i18n.ts",

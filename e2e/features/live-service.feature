@@ -28,6 +28,7 @@ Feature: Working an issue of the prediction bulletin
 
   # --- the bulletin and the dossier ----------------------------------------
 
+  @region:live:spoke:bulletin @edge:live:SOMMAIRE>BULLETIN
   Scenario Outline: the bulletin lists the issue's dossiers with their place codes and amendment counts
     Given the terminal is switched on in "<locale>" at the "live"
     Then the screen shows "N.1"
@@ -52,6 +53,7 @@ Feature: Working an issue of the prediction bulletin
       | locale | columns            | row1                             | amend1                  | row2                            | amend2                  | row3                            |
       | en     | REF. SUBJECT STATE | PC-4417 MARCHAND, CLAUDE PENDING | VERSION 1 AMENDMENTS: 0 | PC-4418 VERMEIL, SOLANGE PENDING | VERSION 3 AMENDMENTS: 2 | PC-4419 TOUSSAINT, HENRI PENDING |
 
+  @edge:live:BULLETIN>CASE
   Scenario Outline: opening a dossier charges two minutes and publishes the majority report
     Given the terminal is switched on in "<locale>" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -109,6 +111,7 @@ Feature: Working an issue of the prediction bulletin
 
   # --- the minute tariff ----------------------------------------------------
 
+  @region:live:spoke:guide @edge:live:SOMMAIRE>GUIDE
   Scenario Outline: the guide costs a minute and prints the tariff the terminal charges
     Given the terminal is switched on in "<locale>" at the "live"
     Then the screen shows "<row>"
@@ -171,6 +174,7 @@ Feature: Working an issue of the prediction bulletin
 
   # --- CORRECTION -----------------------------------------------------------
 
+  @region:live:module:correction @edge:live:CASE>CORRECTION
   Scenario Outline: a correction is published, so the page itself gains a version and an amendment
     Given the terminal is switched on in "<locale>" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -242,6 +246,7 @@ Feature: Working an issue of the prediction bulletin
       | fr     | ETAT: EN COURS V3 | CORRECTION DE PAGE | SAISIE INCOMPLETE |
       | en     | STATE: PENDING V3 | PAGE CORRECTION    | INCOMPLETE ENTRY  |
 
+  @region:live:module:annulation @edge:live:CASE>ANNULATION
   Scenario Outline: annulling a page costs a minute, is confirmed, and may not be repeated
     Given the terminal is switched on in "<locale>" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -268,6 +273,7 @@ Feature: Working an issue of the prediction bulletin
 
   # --- the intervention ------------------------------------------------------
 
+  @region:live:module:intervention @edge:live:CASE>INTERVENTION
   Scenario Outline: the intervention form states the rule it is judged against
     Given the terminal is switched on in "<locale>" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -335,6 +341,7 @@ Feature: Working an issue of the prediction bulletin
       | locale | title      | register                         | consulted            | corrected                  |
       | en     | ACCESS LOG | PUBLIC REGISTER OF CONSULTATIONS | CONSULTED BY DURAND | CORRECTION FILED BY DURAND |
 
+  @region:live:spoke:log @region:live:spoke:mailbox @edge:live:BULLETIN>LOG @edge:live:LOG>MAILBOX
   Scenario: the log is reachable from the bulletin with SUITE, and the mailbox after it
     Given the terminal is switched on in "fr" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -364,6 +371,7 @@ Feature: Working an issue of the prediction bulletin
 
   # --- closing the issue against the hidden truth ---------------------------
 
+  @region:live:spoke:resolution @edge:live:SOMMAIRE>RESOLUTION
   Scenario Outline: closing an untouched issue reports each prediction on its own terms
     Given the terminal is switched on in "<locale>" at the "live"
     When the subscriber chooses the CLOSE entry
