@@ -1,8 +1,9 @@
-# The only automated gate this repository has.
+# The only automated gate that runs on `git commit`.
 #
-# There is no CI here, so the screen-fit rules that `src/i18n/check.ts`,
-# `src/i18n/schema.ts` and `formatjs verify` encode are worth exactly as much
-# as the moment they run. That moment is `git commit`: a catalog cannot reach
+# CI runs the end-to-end suite and nothing else (`.github/workflows/e2e.yml`),
+# so the screen-fit rules that `src/i18n/check.ts`, `src/i18n/schema.ts` and
+# `formatjs verify` encode are worth exactly as much as the moment they run.
+# That moment is `git commit`: a catalog cannot reach
 # `main` carrying a row wider than the 40-column frame, a character the
 # teleprinter cannot print, a key one language has and the other does not, an
 # id the manifest has never measured, or ICU that does not parse.

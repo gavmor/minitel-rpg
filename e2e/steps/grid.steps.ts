@@ -96,3 +96,16 @@ Then(
       .toBeGreaterThanOrEqual(pixels);
   },
 );
+
+/**
+ * A terminal that scrolls is a terminal whose verb bar can be off screen.
+ * The app is a fixed 40x25 frame sized to the viewport, so the document
+ * should never have anywhere to scroll to, in either direction.
+ */
+Then('the terminal does not scroll', async ({ terminal }) => {
+  await expect
+    .poll(() => terminal.documentOverflow(), {
+      message: 'the document should fit its viewport in both directions',
+    })
+    .toStrictEqual({ x: 0, y: 0 });
+});

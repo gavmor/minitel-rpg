@@ -277,6 +277,33 @@ Feature: The 3615 Kiosque and the userspace Teletel services
     And the screen does not show "FLEURS"
     And the screen does not show "PL. 75012-B"
 
+  # The point of the userspace services: a call the Bureau never sees still
+  # changes what the Bureau resolves. PC-4417 is an honest prediction (truth
+  # TRUE) of something that needs privacy (`setting: PRIVATE`), so a courier
+  # at its place within half an hour of its time prevents the fact without a
+  # single intervention being filed — and without a line in the access log,
+  # which the scenario above is the other half of.
+  Scenario: A delivery at the dossier's place and hour prevents the fact it predicts
+    Given the terminal is switched on in "fr" showing the "3615 fleurs"
+    When the subscriber types "PL. 75015-C" into the "Destinataire ou lieu" zone
+    And the subscriber types "12/03 19:35" into the "Date et heure" zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "LIVRAISON COMMANDEE  -5 MN"
+    When the subscriber chooses "3615 PRECOG"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "PC-4417 EN COURS -> EMPECHE"
+    And the screen shows "TEMOIN SUR PLACE (LIVRAISON). FAIT EMPECHE."
+
+  Scenario: A delivery somewhere else leaves the prediction to happen
+    Given the terminal is switched on in "fr" showing the "3615 fleurs"
+    When the subscriber types "PL. 75012-B" into the "Destinataire ou lieu" zone
+    And the subscriber types "12/03 19:35" into the "Date et heure" zone
+    And the subscriber presses "ENVOI"
+    And the subscriber chooses "3615 PRECOG"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "PC-4417 EN COURS -> CONSTATE"
+    And the screen does not show "TEMOIN SUR PLACE"
+
   # --- returning ------------------------------------------------------------
 
   Scenario Outline: ANNULATION gives up a service and returns to the Kiosque

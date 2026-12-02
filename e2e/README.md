@@ -21,6 +21,19 @@ last `bddgen`.
 `pnpm run e2e` is deliberately **not** in `lefthook.yml`. It builds the app and
 starts a browser; the pre-commit hook is for checks that answer in seconds.
 
+## What is here and what is in `pnpm test`
+
+Every _journey_ is here. The Vitest suite under `src/` keeps the rules of the
+game, the catalogs, the 40x25 arithmetic and the DOM contract a component
+owns — things a browser is the wrong instrument for or that hold for every
+case rather than the one a scenario walks to. Nothing is asserted in both
+places: a jsdom copy of a journey would be a second, weaker statement of the
+same claim, against an engine with no layout, and the two would drift.
+
+`harness/` is retired; its probes measured by hand what the `@mobile`
+scenarios now assert. `harness/README.md` records what did not survive the
+move.
+
 ## Layout
 
 ```
@@ -168,6 +181,7 @@ and a scenario may name either.
 | `Then the "<label>" zone is at or above the form field ceiling`                    | row 8, above a soft keyboard                        |
 | `Then the "<label>" zone has a tap target of at least <n> pixels`                  | the rendered box                                    |
 | `Then the screen fits the 40 by 25 grid`                                           | every page row's width, every block's placement     |
+| `Then the terminal does not scroll`                                                | the document against its viewport                   |
 | `Then every row is unaccented upper-case ASCII`                                    | the composited screen                               |
 | `Then the document language is "<tag>"`                                            | `<html lang>`                                       |
 | `Then the address bar has no "<name>" parameter` / `has "<name>" set to "<value>"` |                                                     |

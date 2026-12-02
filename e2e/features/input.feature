@@ -81,6 +81,9 @@ Feature: Every verb reachable by keyboard and by thumb
     And the screen shows "ENTER/F1"
     And the screen shows "TERMINAL"
     And the screen shows "LANGUE: FRANCAIS"
+    # The page it opened over is gone while it is open, not merely covered:
+    # the index menu behind it must not stay tabbable or tappable.
+    And the screen does not show "BULLETIN DES PREVISIONS"
 
   @desktop
   Scenario: The `I` key is the instant-display switch, and the shortcut page says so
@@ -93,12 +96,23 @@ Feature: Every verb reachable by keyboard and by thumb
     Then the screen shows "AFFICHAGE INSTANTANE: OUI"
 
   @desktop
+  Scenario: The instant-display choice is remembered for the next visit
+    Given the terminal is switched on in "fr" at the "service"
+    When the subscriber presses the "i" key
+    And the subscriber reloads the terminal
+    And the subscriber presses the "?" key
+    Then the screen shows "AFFICHAGE INSTANTANE: OUI"
+
+  @desktop
   Scenario: Escape closes the shortcut page instead of cancelling the page behind it
     Given the terminal is switched on in "fr" at the "service"
     When the subscriber presses the "?" key
     And the subscriber presses the "Escape" key
     Then the page header reads "SOMMAIRE"
     And the screen does not show "RACCOURCIS CLAVIER"
+    # The terminal's own pages are not the service's: opening and closing one
+    # is not an ANNULATION and costs the line nothing.
+    And the balance is 30 minutes
 
   @desktop
   Scenario: A letter typed into a form zone is text, not a shortcut
@@ -299,6 +313,86 @@ Feature: Every verb reachable by keyboard and by thumb
     Then the "Code service" zone is drawn on row 4
     And the "Code service" zone is at or above the form field ceiling
     And the "Code service" zone has a tap target of at least 44 pixels
+
+  # --- D3: two zones on one form, each a thumb's own target -----------------
+  #
+  # A zone is drawn one grid row high — about 10.7 px on a 375 px phone — so
+  # its tap box has to grow out of its row to reach 44 px. It grows *away from
+  # its neighbour* (`TOUCH`, src/ui/pages/shared.ts), which is what keeps two
+  # boxes four rows tall disjoint on rows two apart, and keeps every zone
+  # drawn where it was drawn before.
+
+  @mobile
+  Scenario: The intervention form's two zones are each thumb-sized, on their own rows
+    Given the terminal is switched on in "fr" showing the "intervention form"
+    Then the "Nom du sujet" zone is drawn on row 4
+    And the "Nom du sujet" zone has a tap target of at least 44 pixels
+    And the "Nom du sujet" zone is at or above the form field ceiling
+    And the "Code de lieu" zone is drawn on row 6
+    And the "Code de lieu" zone has a tap target of at least 44 pixels
+    And the "Code de lieu" zone is at or above the form field ceiling
+
+  @mobile
+  Scenario Outline: Neither zone of the intervention form steals the other's tap
+    Given the terminal is switched on in "fr" showing the "intervention form"
+    When the subscriber taps the "<zone>" zone
+    Then the "<zone>" zone holds the focus
+
+    Examples:
+      | zone         |
+      | Nom du sujet |
+      | Code de lieu |
+
+  @mobile
+  Scenario: A zone alone on its form gets the same thumb-sized box
+    Given the terminal is switched on in "fr" showing the "correction form"
+    Then the "Motif de la correction" zone is drawn on row 4
+    And the "Motif de la correction" zone has a tap target of at least 44 pixels
+    And the "Motif de la correction" zone is at or above the form field ceiling
+
+  # One of the two measurements `harness/probe.mjs` took that no scenario
+  # did: the whole terminal has to fit the phone without scrolling, since a
+  # reader who scrolls to row 24 cannot see the screen while they do.
+  #
+  # The probe's other measurement — is a row-24 keycap really 44 px — is NOT
+  # asserted here, because today it is not: `.app-keycap-btn` is one grid row
+  # high (about 12 px on a Pixel 7), unlike an input zone, which grows a tap
+  # box out of its row. Row 24 is the last row and `.vtx-display` clips, so a
+  # keycap can only grow upwards into the menu above it, which would steal
+  # that menu's taps. Giving row 24 a thumb-sized target is its own change
+  # with its own scenarios; it is not a claim this suite can make yet.
+
+  @mobile
+  Scenario Outline: The terminal fits the phone, on every page, without scrolling
+    Given the terminal is switched on in "fr" showing the "<page>"
+    Then the terminal does not scroll
+    And the screen fits the 40 by 25 grid
+
+    Examples: the pages a reader passes through
+      | page              |
+      | home terminal     |
+      | mailbox           |
+      | junk mail         |
+      | raffle            |
+      | index             |
+      | bulletin          |
+      | dossier           |
+      | access log        |
+      | guide             |
+      | end of issue      |
+
+    Examples: the forms, where a soft keyboard is open
+      | page              |
+      | correction form   |
+      | cancellation form |
+      | intervention form |
+      | message form      |
+
+    Examples: userspace
+      | page        |
+      | kiosque     |
+      | 3611 annu   |
+      | 3615 fleurs |
 
   # --- issue #3: the post-raffle summons ------------------------------------
 

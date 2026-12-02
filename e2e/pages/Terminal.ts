@@ -465,6 +465,26 @@ export class Terminal {
     );
   }
 
+  /**
+   * How far the document overflows the viewport it is in, in CSS pixels.
+   *
+   * Different question from {@link overflow}, and the other half of the same
+   * claim: that one asks whether the page fits the 40x25 frame, this one
+   * whether the frame fits the phone. A terminal that scrolls has already
+   * lost — row 24 is the verb bar, and a reader who has to scroll to reach
+   * it cannot see the screen while they do. It was the first number
+   * `harness/probe.mjs` printed.
+   */
+  async documentOverflow(): Promise<{ x: number; y: number }> {
+    return this.page.evaluate(() => {
+      const de = document.documentElement;
+      return {
+        x: de.scrollWidth - de.clientWidth,
+        y: de.scrollHeight - de.clientHeight,
+      };
+    });
+  }
+
   /** `<html lang>` — what assistive technology picks its voice from. */
   async documentLanguage(): Promise<string> {
     return this.page.evaluate(() => document.documentElement.lang);

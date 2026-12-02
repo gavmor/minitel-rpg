@@ -5,11 +5,11 @@ name: e2e
 # a `needs:` job before publishing. Listing main here as well would run the
 # same suite twice per merge on metered minutes.
 #
-# What a green run means: the Playwright-BDD suite passed. While
-# playwright.config.ts has missingSteps: 'skip-scenario', unimplemented user
-# stories report as *pending*, not failed. Green therefore means "the
-# implemented scenarios pass and nothing regressed", not "every story passes".
-# This gate gets stronger as step definitions land (flip to 'fail-on-gen').
+# What a green run means: every Playwright-BDD scenario passed.
+# `playwright.config.ts` sets `missingSteps: 'fail-on-gen'`, so a feature step
+# with no definition stops generation instead of reporting the scenario as
+# pending. Green therefore means "every user story passes", not "the
+# implemented ones pass".
 on:
   push:
     branches-ignore: [main]
