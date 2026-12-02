@@ -14,6 +14,16 @@ harness this worklist is measured with.
 
 ## 1. Baseline numbers
 
+> **Pending re-measurement — these are the `64d3eed` run, not the current
+> reading.** The Gherkin suite has grown since (`42da614`, `071c9b5`,
+> `430a712` added feature files), and decision 0001 takes two more files out
+> of the denominator by glob. Both the percentages and the exclusion counts
+> below are therefore stale. The authoritative post-exclusion baseline at
+> HEAD is published by `t_886f695a`; until it lands, re-run
+> `pnpm run e2e:coverage` and read the register it prints rather than
+> interpolating from this table. The classification in §§3–7 is unaffected —
+> it is per-item, not per-percentage.
+
 | Metric | Baseline at `64d3eed` |
 | --- | --- |
 | Statements | **58.78 %** |
@@ -98,6 +108,12 @@ Three standing rules decide the cases that would otherwise be argued twice:
 1 043 + 199 + 1 052 = 2 294, which is the full output of the run; nothing is
 unclassified and nothing is counted twice.
 
+> **Reclassified since.** Decision 0001 moves 328 of the bucket-1 items — all
+> 256 of `conformance.ts` and all 72 of `graph.ts` — out of "dead code" and
+> into test-only material under `src/`, excluded from the denominator by
+> glob; see §5(b) and their entries in §7. This table is the classification
+> as measured at `64d3eed` and has not been re-cut since.
+
 ## 5. Three root causes explain most of the gap
 
 **(a) The onboarding tracks have no Gherkin at all — 1 462 items, 91 % of
@@ -172,16 +188,44 @@ denominator and say why). Do not spread it across the scenario tasks.
 > reading in `e2e/README.md` that calls this gap "the work, not an artefact
 > of the measurement" would also need updating.
 
-**(b) The structure layer ships but is never read at runtime — 503 items, all
-of bucket 1.** A `Guard`'s `test()` is evaluated only by `edgesFrom()`; the
-only caller of that is `store.ts`'s `reachableEdges` computed; and no
-component subscribes to `reachableEdges`. So every declarative guard in
-`structure/{layer0,briefing,live}.ts`, all of `graph.ts`, and all of
-`conformance.ts` (shipped only because `structure/index.ts` re-exports it)
-are unreachable from the browser by construction. **No scenario can fix
-this.** Either wire a consumer of `reachableEdges` — which is what would make
-the structure layer load-bearing rather than declarative — or stop shipping
-the checkers and take them out of the denominator.
+**(b) The structure layer's checkers are Vitest-checked, not Gherkin-checked
+— 328 items, excluded from the denominator; 129 more remain.** A `Guard`'s
+`test()` is evaluated only by `edgesFrom()`; the only non-test caller of that
+is `store.ts`'s `reachableEdges` computed; and no component subscribes to
+`reachableEdges`, so the computed never runs. `graph.ts` therefore reads 0 %
+of statements, branches and functions — the only file in the report that does
+— and `conformance.ts` reads 3 %, which is its top-level constants at import
+and nothing else. **No scenario can fix this**, and neither file is the
+Gherkin suite's business: `conformance.test.ts` and `structure.test.ts`
+already exercise both. They are excluded by name in `coverage.exclusions.ts`
+as test-only material under `src/`, the same class as `fixtures.ts` and
+`capabilities.snapshot.ts`.
+
+> ### Decision on §5(b) — ratified (`t_95b4ce79`, decision 0001)
+>
+> Three corrections to the earlier wording of this section. **First, the
+> structure layer as a whole is not idle**: `capabilitiesOf()` is live and
+> load-bearing, deciding whether GUIDE is free, whether risk accrues and
+> whether the journal, correction and annulation verbs are offered at all, and
+> it derives from node and edge *presence*, never from a guard. **Second,
+> `conformance.ts` does not ship** — Rollup tree-shakes it out of the
+> production bundle, and it appears in the instrumented build only because
+> Istanbul's counters make the module side-effectful. `graph.ts` *does* ship,
+> via `store.ts`'s import for the unsubscribed computed rather than via the
+> `structure/index.ts` barrel, so this is an exclusion of shipped code
+> justified by unreachability, not by absence from the bundle. **Third, these
+> two files were mis-bucketed**: they are test-only material, not bucket-1 dead
+> code, which is why excluding them does not need `t_3c045b64`'s rule 4 to be
+> amended.
+>
+> What remains after the exclusion is 129 structure-layer items — the guard
+> predicates in `layer0.ts`, `briefing.ts` and `live.ts`, the unread exports of
+> `regions.ts` and `registry.ts`, the `structureState` / `reachableEdges`
+> computeds and `types.ts`'s `ALWAYS.test()` — all inside files whose other
+> half is live, so no glob can take them. See decision 0001; they are owned by
+> a separate card. **Revisit trigger:** if a shipped consumer of
+> `reachableEdges` is ever wired, the guards become scenario-reachable and both
+> globs come out again.
 
 **(c) The harness always boots with `?baud=off` — 19 items.**
 `e2e/pages/Terminal.ts` sets `baud=off` on every navigation (deliberately: a
@@ -835,9 +879,13 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 256 uncovered items.
 
-**Bucket 1 — dead code** (256 items)
+**Excluded — test-only material under `src/`** (256 items)
 
-> Structure-conformance checker: imported only by `conformance.test.ts`, and shipped only because `structure/index.ts` re-exports it. No runtime caller, so no scenario can reach it.
+> Structure-conformance checker: imported only by `conformance.test.ts`. It
+> does **not** ship — Rollup tree-shakes it from the production bundle, and it
+> appears in the instrumented build only because Istanbul's counters make the
+> module side-effectful. Excluded by glob in `coverage.exclusions.ts`; see
+> decision 0001.
 
 - **lines** (145): 156, 165–166, 177, 181, 186, 196–198, 207–210, 212, 227–230, 232, 260–263, 265–266, 274–276, 286–290, 300–303, 312–313, 326–336, 338–339, 347–348, 359–363, 376, 388–390, 392–393, 400, 402–403, 411, 414–416, 424, 427–432, 441–442, 453, 466–468, 470–471, 478–479, 488–491, 502–504, 506–507, 518, 526–529, 531–533, 551–553, 555–557, 562, 568–570, 573–578, 592–595, 598–599, 601, 605–606, 617, 640–641, 645, 649, 651–653, 658, 670, 678, 684, 686–687
 <details><summary><b>functions</b> (34) — click to list</summary>
@@ -880,9 +928,14 @@ line, function and branch arm Istanbul reported appears in exactly one.
 
 72 uncovered items.
 
-**Bucket 1 — dead code** (72 items)
+**Excluded — test-only material under `src/`** (72 items)
 
-> Graph query helpers. Called only from `conformance.ts` (test-only) and from the unsubscribed `reachableEdges`. Structure layer is shipped but never read at runtime: the only evaluator of a guard is `edgesFrom()`, whose only caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to.
+> Graph query helpers, exercised by `structure.test.ts`. Called from
+> `conformance.ts` (test-only) and from `store.ts`'s `reachableEdges` computed,
+> which nothing subscribes to — so the file reads 0 % on every measure, the
+> only file in the report that does, and no user action executes a line of it.
+> It *does* ship, via that computed; the exclusion is justified by
+> unreachability, not by absence from the bundle. See decision 0001.
 
 - **lines** (36): 26, 34, 51–52, 61–63, 75, 84, 96, 112–120, 123, 140–149, 152, 157–159, 167–168
 - **functions** (19): `25 nodeIds`; `26 (anonymous_1)`; `30 nodeById`; `34 (anonymous_3)`; `47 nodeForPage`; `51 (anonymous_5)`; `57 edgeIsOpen`; `70 edgesFrom`; `75 (anonymous_8)`; `79 edgesTo`; `84 (anonymous_10)`; `91 reachableFrom`; `107 distanceFrom`; `134 reachableWithout`; `156 regionsOf`; `158 (anonymous_15)`; `159 (anonymous_16)`; `163 sinkNodes`; `167 (anonymous_18)`

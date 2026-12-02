@@ -346,14 +346,20 @@ imports never reaches the page and is never counted; `*.test.*`, `e2e/`,
 `*.snapshot.ts` are excluded by glob as well, so the intent survives someone
 importing one by accident.
 
-53 of the 61 non-test modules under `src/` are in the report. The eight that
-are not: the three the globs exclude by name
+53 of the 61 non-test modules under `src/` were in the report at `64d3eed`.
+The eight that were not: the three the globs excluded by name
 (`src/game/structure/fixtures.ts`, `capabilities.snapshot.ts`,
 `src/onboarding/harness.tsx`); `src/i18n/check.ts` and `src/i18n/schema.ts`,
 driven by `pnpm run check:i18n` and the Vitest suite but never by the app;
 and `src/game/structure/index.ts`, `src/ui/terminal/index.ts`,
 `src/game/types.ts`, which have no runtime statement to count — two
 re-export barrels and a types-only module.
+
+Decision 0001 adds two more named globs — `src/game/structure/conformance.ts`
+and `graph.ts` — so both leave the report and that arithmetic moves. The
+globs are declared once in `coverage.exclusions.ts`, and
+`pnpm run e2e:coverage` prints the resulting register at the end of the run;
+read the current counts from there rather than from this paragraph.
 
 That reconciles with the independent closure count in
 [`docs/testing/coverage-worklist.md`](../docs/testing/coverage-worklist.md),
@@ -392,11 +398,23 @@ Two readings carry most of the deficit, and they are different in kind:
   artefact of the measurement. The same command one commit earlier, at
   `805db71`, printed 79.40 / 65.93 / 74.89 / 82.58.
 - **`src/game/structure` at 28.85%** is the opposite: `conformance.ts` (3% of
-  statements) and `graph.ts` (0%) ship in the bundle because
-  `structure/index.ts` re-exports them, while only the Vitest suite ever
-  calls them. No reader's journey can reach that code, so no scenario can
-  cover it. It is in the denominator because it is in the bundle, which is
-  the honest place for it until it is either used or dropped.
+  statements) and `graph.ts` (0%) are read by the Vitest suite and by nothing
+  a reader's journey can reach, so no scenario can cover them. They are
+  **not** in the denominator because they are in the bundle, and two earlier
+  claims on this line were wrong. `conformance.ts` does not ship at all —
+  Rollup tree-shakes it from the production bundle, and it is present in the
+  instrumented build only because Istanbul's counters make the module
+  side-effectful. `graph.ts` does ship, but through `store.ts`'s import for
+  the unsubscribed `reachableEdges` computed, not because
+  `structure/index.ts` re-exports it; a barrel re-export alone keeps nothing.
+  And the denominator is **not** "the honest place for it until it is either
+  used or dropped": decision 0001 overturns that position, reclassifying both
+  files as test-only material under `src/` — the same class as `fixtures.ts`
+  and `capabilities.snapshot.ts` — and excluding them by glob. Counting a
+  file no scenario can raise only depresses a percentage. The structure layer
+  itself stays and is not idle: `capabilitiesOf()` is live and load-bearing.
+  See
+  [`docs/design/decisions/0001-structure-layer-coverage.md`](../docs/design/decisions/0001-structure-layer-coverage.md).
 
 ### Cost
 
