@@ -30,13 +30,15 @@ Key design constraints:
 
 ## 3. Sequence Specification
 
-| # | Screen | `<Host>` | ONE Verb Taught | Row 24 `<KeycapBar>` | Safe Failure (Row 0) |
+*Scene-design constraint: adheres strictly to [`scene-design.md`](../scene-design.md). Every screen plants an authentic 1986 PTT commissioning artifact; Row 0 emits terse administrative codes, never instructional imperatives.*
+
+| # | Screen | `<Host>` | ONE Verb Taught | Row 24 `<KeycapBar>` | Machine State on Row 0 |
 |---|---|---|---|---|---|
-| 1 | `MISE EN SERVICE` | `LOCAL` (`0 mn`) | Read 40x25 CRT + 1200-baud + `ENVOI` | `[ENVOI]` | `HORS LIGNE - APPUYEZ SUR ENVOI` |
-| 2 | `FEUILLET PTT 1/2 <-> 2/2` | `LOCAL` (`0 mn`) | `SUITE` / `RETOUR` / `SOMMAIRE` | `[SUITE]` `[RETOUR]` `[SOMMAIRE]` | `UTILISEZ SUITE POUR PAGE 2/2` / `DEBUT DE FEUILLET` |
-| 3 | `ENREGISTREMENT DU POSTE` | `LOCAL` (`0 mn`) | `<Zone>` (`CORRECTION` vs `ANNULATION` vs `ENVOI`) | `[CORRECTION]` `[ANNULATION]` `[ENVOI]` | `CODE INCORRECT - UTILISEZ CORRECTION` / `SAISIE ANNULEE` |
-| 4 | `ESSAI PORTEUSE : 3611` | `LOCAL` -> `3611 ANNU` (`0 mn`) | `<Dialer>` + free connected carrier (`0 mn`) | `[ENVOI]` -> `[SUITE]` | `NUMERO INCONNU - ESSAYEZ 3611` |
-| 5 | `ACCES KIOSQUE : 3615 PRECOG` | `LOCAL` -> `3615 PRECOG` (`30 mn`) | Offline `0 mn` vs metered `3615` (`mn`) | `[ANNULATION]` `[ENVOI]` | `PRECISEZ LE CODE : 3615 PRECOG` |
+| 1 | `MISE EN SERVICE` | `LOCAL` (`0 mn`) | Read 40x25 CRT + 1200-baud + `ENVOI` | `[ENVOI]` | `HORS LIGNE` |
+| 2 | `FEUILLET PTT 1/2 <-> 2/2` | `LOCAL` (`0 mn`) | `SUITE` / `RETOUR` / `SOMMAIRE` | `[SUITE]` `[RETOUR]` `[SOMMAIRE]` | `SANS EFFET` / `DEBUT` / `FIN` |
+| 3 | `ENREGISTREMENT DU POSTE` | `LOCAL` (`0 mn`) | `<Zone>` (`CORRECTION` vs `ANNULATION` vs `ENVOI`) | `[CORRECTION]` `[ANNULATION]` `[ENVOI]` | `REFUSE` / `EFFACE` / `POSTE ACTIVE` |
+| 4 | `ESSAI PORTEUSE : 3611` | `LOCAL` -> `3611 ANNU` (`0 mn`) | `<Dialer>` + free connected carrier (`0 mn`) | `[ENVOI]` -> `[SUITE]` | `NON ATTRIBUE` / `PORTEUSE OK` |
+| 5 | `ACCES KIOSQUE : 3615 PRECOG` | `LOCAL` -> `3615 PRECOG` (`30 mn`) | Offline `0 mn` vs metered `3615` (`mn`) | `[ANNULATION]` `[ENVOI]` | `CODE INCOMPLET` / `COMPTEUR ACTIF` |
 
 ### Screen Mockups (40x25)
 
@@ -44,10 +46,10 @@ Key design constraints:
 Screen 1: MISE EN SERVICE                Screen 2: FEUILLET PTT (1/2 -> 2/2)
 LOCAL                              0 mn  LOCAL                              0 mn
                                          
-PTT  MINITEL 1B - AUTO-TEST ECRAN        FEUILLET INSTALLATION PTT (1/2)
+PTT  MINITEL 1B - AUTO-TEST ECRAN        FEUILLET PTT (1/2)
 ....+....1....+....2....+....3....+....4 LIGNE : 42-77-19-86
-                                         PAGE SUIVANTE -> [SUITE]
-AFFICHAGE LISIBLE ? APPUYEZ SUR [ENVOI]  (on 2/2: CODE POSTE : 8604)
+                                         (on 2/2: CODE POSTE : 8604)
+ETAT : PRET                              
                                          
 [ENVOI]                                  [SUITE]  [RETOUR]  [SOMMAIRE]
 ```
@@ -56,8 +58,8 @@ AFFICHAGE LISIBLE ? APPUYEZ SUR [ENVOI]  (on 2/2: CODE POSTE : 8604)
 Screen 3: ENREGISTREMENT DU POSTE        Screen 4: ESSAI PORTEUSE
 LOCAL                              0 mn  LOCAL                              0 mn
                                          
-ENREGISTREMENT DU POSTE                  ESSAI LIGNE GRATUIT
-VOTRE CODE : 8604                        COMPOSEZ 3611 PUIS [ENVOI]
+ENREGISTREMENT DU POSTE                  ESSAI PORTEUSE — 3611 (0 F/MN)
+REF. POSTE : 8604                        
 CODE POSTE : [8609]                      CODE : ....
                                          
 [CORRECTION]  [ANNULATION]  [ENVOI]      [ENVOI]
@@ -67,97 +69,89 @@ CODE POSTE : [8609]                      CODE : ....
 Screen 5: ACCES KIOSQUE
 LOCAL                              0 mn
 
-SERVICE ASSIGNE : 3615 PRECOG
-FORFAIT OUVERT  : 30 MN
+AFFECTATION : 3615 PRECOG
+FORFAIT     : 30 MN
 CODE : ...........
 
 [ANNULATION]  [ENVOI]
 ```
 
-## 4. Acceptance Specification (Gherkin)
+## 4. Acceptance Specification (Environmental Storytelling Gherkin)
 
 ```gherkin
-Feature: RFC-008 Elementary Terminal Onboarding via 1986 PTT Activation Ritual
-  As a subscriber unboxing a PTT Minitel 1B in 1986
-  I want to activate my terminal and test my telephone carrier in-world
-  So that I learn every Minitel key without ever breaking diegetic immersion
+Feature: RFC-008 Environmental Storytelling Onboarding (1986 PTT Commissioning Artifacts)
+  As a subscriber handed a state-issued 1986 PTT Minitel 1B
+  I want to encounter authentic commissioning records, factory defects, and line tests
+  So that the institutional world reveals itself through the machine's own paperwork
 
   Background:
-    Given the Minitel 1B boots cold at Host "LOCAL"
+    Given the Minitel 1B boots cold from ROM at Host "LOCAL"
     And Row 0 displays "LOCAL" and "0 mn"
 
   # --- Screen 1: MISE EN SERVICE ---------------------------------------------
 
-  Scenario: Auto-test screen teaches CRT legibility, Row 0 echo, and ENVOI
-    Then the screen draws "MINITEL 1B - AUTO-TEST ECRAN" and the 40-column ruler at 1200 baud
+  Scenario: A factory 40-column alignment grid establishes the physical apparatus
+    Then the CRT draws "PTT MINITEL 1B - AUTO-TEST ECRAN" and a 40-column ruler at 1200 baud
     And Row 24 illuminates only "ENVOI"
     When the subscriber presses "RETOUR"
-    Then Row 0 echoes "HORS LIGNE - APPUYEZ SUR ENVOI"
-    And Row 0 still shows "0 mn"
+    Then Row 0 reports only the hardware state "HORS LIGNE"
+    And no text instructs the subscriber which key to press
     When the subscriber triggers "ENVOI"
-    Then the terminal opens "FEUILLET PTT" page "1/2"
+    Then the terminal advances to the subscriber's installation slip "FEUILLET PTT" page "1/2"
 
   # --- Screen 2: FEUILLET PTT ------------------------------------------------
 
-  Scenario: Installation slip distinguishes SUITE and RETOUR from ENVOI
-    Given the subscriber is on "FEUILLET PTT" page "1/2" showing "LIGNE : 42-77-19-86"
-    When the subscriber presses "ENVOI"
-    Then Row 0 echoes "UTILISEZ SUITE POUR PAGE 2/2"
-    And the screen stays on page "1/2"
-    When the subscriber presses "RETOUR"
-    Then Row 0 echoes "DEBUT DE FEUILLET"
+  Scenario: A two-sheet PTT work order reveals the subscriber's line and unit reference
+    Given the subscriber is on "FEUILLET PTT" page "1/2" stamped with "LIGNE : 42-77-19-86"
+    When the subscriber presses "ENVOI" on page "1/2"
+    Then Row 0 reports "SANS EFFET" and does not leave page "1/2"
     When the subscriber triggers "SUITE"
-    Then the screen shows page "2/2" with "CODE POSTE : 8604"
+    Then page "2/2" reveals the unit code "CODE POSTE : 8604"
     When the subscriber triggers "SOMMAIRE"
-    Then the local PTT setup menu opens with "ENREGISTREMENT DU POSTE" unlocked
+    Then the terminal opens "ENREGISTREMENT DU POSTE"
 
   # --- Screen 3: ENREGISTREMENT DU POSTE -------------------------------------
 
-  Scenario: Factory typo teaches CORRECTION vs ANNULATION inside a Zone
-    Given the subscriber opens "ENREGISTREMENT DU POSTE"
-    And the Zone is pre-filled with the factory test typo "8609" below "VOTRE CODE : 8604"
-    When the subscriber triggers "ENVOI" without fixing the typo
-    Then Row 0 echoes "CODE INCORRECT - UTILISEZ CORRECTION"
-    And the cursor remains inside the Zone
+  Scenario: A one-digit factory misprint (8609 vs 8604) teaches CORRECTION and ANNULATION
+    Given the subscriber is on "ENREGISTREMENT DU POSTE"
+    And the Zone contains a leftover factory test entry "8609" directly beneath "REF. POSTE : 8604"
+    When the subscriber triggers "ENVOI" without fixing the discrepancy
+    Then Row 0 reports "REFUSE" without explaining how to edit the field
     When the subscriber triggers "ANNULATION"
-    Then the Zone clears to empty
-    And Row 0 echoes "SAISIE ANNULEE"
-    When the subscriber types "8609", triggers "CORRECTION", types "4", and triggers "ENVOI"
-    Then Row 0 echoes "POSTE ACTIVE"
-    And the terminal advances to "ESSAI PORTEUSE : 3611"
+    Then the entire Zone clears and Row 0 reports "EFFACE"
+    When the subscriber enters "8609", corrects the last digit with "CORRECTION" to "8604", and triggers "ENVOI"
+    Then Row 0 stamps "POSTE ACTIVE" and advances to "ESSAI PORTEUSE : 3611"
 
   # --- Screen 4: ESSAI PORTEUSE : 3611 ---------------------------------------
 
-  Scenario: Free 3611 line test teaches Dialer and proves connected carriers can be 0 mn
+  Scenario: A toll-free 3611 carrier check demonstrates the difference between off-hook and billed
     Given the subscriber is on "ESSAI PORTEUSE : 3611" at Host "LOCAL"
-    When the subscriber dials "1234" and triggers "ENVOI"
-    Then Row 0 echoes "NUMERO INCONNU - ESSAYEZ 3611"
-    And the balance remains "0 mn"
+    When the subscriber dials an unassigned number "1234" and triggers "ENVOI"
+    Then Row 0 reports "NON ATTRIBUE" while holding "0 mn"
     When the subscriber dials "3611" and triggers "ENVOI"
-    Then Host changes to "3611 ANNU"
-    And Row 0 shows "3611 ANNUAIRE" and "0 mn"
-    And the screen prints "LIAISON PTT OK - SERVICE GRATUIT"
+    Then Host changes to "3611 ANNU" and Row 0 displays "3611 ANNUAIRE" at "0 mn"
+    And the line-test card prints only "LIAISON PTT OK — 0 F/MN"
     When the subscriber triggers "SUITE"
-    Then the terminal advances to "ACCES KIOSQUE : 3615 PRECOG"
+    Then the terminal advances to the pre-assigned Kiosque slip "ACCES KIOSQUE : 3615 PRECOG"
 
   # --- Screen 5: ACCES KIOSQUE : 3615 PRECOG ---------------------------------
 
-  Scenario: Dialing 3615 PRECOG flips Row 0 from offline 0 mn to metered Kiosque minutes
-    Given the subscriber is on "ACCES KIOSQUE : 3615 PRECOG" at Host "LOCAL"
-    When the subscriber dials "3615" without a service code and triggers "ENVOI"
-    Then Row 0 echoes "PRECISEZ LE CODE : 3615 PRECOG"
-    And no minutes are deducted
+  Scenario: An unsolicited Kiosque assignment slip transitions silently into metered Bureau play
+    Given the subscriber is on "ACCES KIOSQUE" where the PTT slip already names "AFFECTATION : 3615 PRECOG"
+    And nothing explains why the subscriber's line was pre-assigned to 3615 PRECOG
+    When the subscriber dials bare "3615" and triggers "ENVOI"
+    Then Row 0 reports "CODE INCOMPLET" with no minutes deducted
     When the subscriber dials "3615 PRECOG" and triggers "ENVOI"
     Then Host changes to "3615 PRECOG"
-    And Row 0 flashes "COMPTEUR KIOSQUE ACTIF" and displays the active minute allowance
-    And the terminal hands off seamlessly to "3615 PRECOG" with no "tutorial complete" banner
+    And Row 0 flips to "COMPTEUR ACTIF" with the allotted minutes
+    And the Bureau service opens directly with no "tutorial complete" message
 
   # --- Expert Shortcut -------------------------------------------------------
 
-  Scenario: A returning subscriber who dials 3615 PRECOG during the 3611 test skips ahead
+  Scenario: A subscriber who already knows the code can dial 3615 PRECOG from the carrier test
     Given the subscriber is on "ESSAI PORTEUSE : 3611"
     When the subscriber dials "3615 PRECOG" directly and triggers "ENVOI"
-    Then the terminal accepts the shortcut and connects to "3615 PRECOG"
+    Then Host connects immediately to "3615 PRECOG"
 ```
 
 ## 5. Tradeoffs & Open Questions

@@ -29,134 +29,127 @@ Key design constraints:
 
 ## 3. Sequence Specification
 
-| # | Screen | `<Host>` | ONE Verb Taught | Row 24 `<KeycapBar>` | Safe Failure (Row 0) |
+*Scene-design constraint: adheres strictly to [`scene-design.md`](../scene-design.md). Every screen plants an environmental affordance; Row 0 emits terse 1986 machine-state codes only — never instructional verbs ("APPUYER", "ESSAYER", "VOIR").*
+
+| # | Screen | `<Host>` | ONE Verb Taught | Row 24 `<KeycapBar>` | Machine State on Row 0 |
 |---|---|---|---|---|---|
-| 1 | `MISE SOUS TENSION` | `LOCAL` (`0 MN`) | Read 40x25 CRT + `ENVOI` | `[ENVOI]` | `APPUYER ENVOI` (`0 MN`) |
-| 2 | `FEUILLETAGE` (`1/2 <-> 2/2`) | `LOCAL` (`0 MN`) | `SUITE` / `RETOUR` + `SOMMAIRE` | `[SUITE]` -> `[RETOUR]` `[SOMMAIRE]` | `DEBUT DE PAGE` / `FIN DE PAGE` / `VOIR SUITE` |
-| 3 | `COMPOSEUR` (`3611`) | `LOCAL` -> `3611 ANNU` (`0 MN`) | `<Dialer>` + `CORRECTION` + `ENVOI` | `[CORRECTION]` `[ENVOI]` | `NUMERO INCONNU  ESSAYER 3611` |
-| 4 | `ZONE DE SAISIE` (`PRECOG`) | `3611 ANNU` (`0 MN`) | `<Zone>` text entry + `CORRECTION` / `ANNULATION` | `[CORRECTION]` `[ANNULATION]` `[ENVOI]` | `SAISIE VIDE` / `INCONNU  ESSAYER PRECOG` / `ZONE EFFACEE` |
-| 5 | `COMPTEUR & ANNULATION` | `3615 PRECOG` (`10 MN` trial) | Free `ANNULATION (0 MN)` vs metered `ENVOI (-1 MN)` | `[ANNULATION]` `[ENVOI]` | `ANNULE  0 MN` (balance intact) |
+| 1 | `MISE SOUS TENSION` | `LOCAL` (`0 mn`) | Read 40x25 CRT + `ENVOI` | `[ENVOI]` | `INACTIF` (`0 mn`) |
+| 2 | `FEUILLETAGE` (`1/2 <-> 2/2`) | `LOCAL` (`0 mn`) | `SUITE` / `RETOUR` + `SOMMAIRE` | `[SUITE]` -> `[RETOUR]` `[SOMMAIRE]` | `DEBUT` / `FIN` / `INACTIF` |
+| 3 | `COMPOSEUR` (`3611`) | `LOCAL` -> `3611 ANNU` (`0 mn`) | `<Dialer>` + `CORRECTION` + `ENVOI` | `[CORRECTION]` `[ENVOI]` | `NON ATTRIBUE` / `PORTEUSE OK` |
+| 4 | `ZONE DE SAISIE` (`PRECOG`) | `3611 ANNU` (`0 mn`) | `<Zone>` text entry + `CORRECTION` / `ANNULATION` | `[CORRECTION]` `[ANNULATION]` `[ENVOI]` | `VIDE` / `AUCUN RESULTAT` / `EFFACE` |
+| 5 | `COMPTEUR & ANNULATION` | `3615 PRECOG` (`10 mn` trial) | Free `ANNULATION (0 mn)` vs metered `ENVOI (-1 mn)` | `[ANNULATION]` `[ENVOI]` | `ANNULE` (`10 mn`) / `COMPTEUR -1 MN` (`9 mn`) |
 
 ### Screen Mockups (40x25)
 
 ```text
 Screen 1: MISE SOUS TENSION              Screen 2: FEUILLETAGE (1/2 -> 2/2)
-LOCAL                              0 MN  LOCAL  1/2                         0 MN
+LOCAL                              0 mn  LOCAL  1/2                         0 mn
                                          
-        MINITEL 1B                       ANNUAIRE GRATUIT -> ...
+        MINITEL 1B                       ANNUAIRE ELECTRONIQUE ...
         +----------------+               
         | PRET. _        |               (on 2/2:)
-        +----------------+               COMPOSER : 3611 (0 MN)
+        +----------------+               3611 ANNUAIRE : 0 F/MN
                                          
 [ENVOI]                                  [RETOUR]  [SOMMAIRE]
 ```
 
 ```text
 Screen 3: COMPOSEUR                      Screen 4: ZONE DE SAISIE
-LOCAL                              0 MN  3611 ANNUAIRE                      0 MN
+LOCAL                              0 mn  3611 ANNUAIRE                      0 mn
                                          
-ANNUAIRE : 3611 (GRATUIT)                RECHERCHE : PRECOG
-CODE : ....                              SERVICE : ......
+3611 : ANNUAIRE (0 F/MN)                 INDEX : PRECOG
+CODE : ....                              NOM   : ......
                                          
 [CORRECTION]  [ENVOI]                    [CORRECTION]  [ANNULATION]  [ENVOI]
 ```
 
 ```text
 Screen 5: COMPTEUR & ANNULATION
-3615 PRECOG                       10 MN
+3615 PRECOG                       10 mn
 
-TEST LIGNE (-1 MN)
-OU ANNULATION (0 MN)
+3615 PRECOG — 1 MN / ACTE
+OUVERTURE DE SESSION
 
 [ANNULATION]  [ENVOI]
 ```
 
-## 4. Acceptance Specification (Gherkin)
+## 4. Acceptance Specification (Environmental Storytelling Gherkin)
 
 ```gherkin
-Feature: RFC-007 Elementary Terminal Onboarding via Silent Affordances
-  As a first-time subscriber turning on a Minitel 1B
-  I want to learn every elementary terminal verb through constrained single-verb screens
-  So that I can operate the machine on desktop or touch without reading a manual
+Feature: RFC-007 Environmental Storytelling Onboarding (Silent Hardware Affordances)
+  As a subscriber powering on a 1986 Minitel 1B with no manual on the desk
+  I want to infer every elementary verb from the machine's physical state and lit keycaps
+  So that the hardware itself tells the story of how the network works, without explaining itself
 
   Background:
-    Given a new subscriber powers on the terminal at Host "LOCAL"
-    And the Row 0 carrier shows "LOCAL" and "0 MN"
+    Given the terminal powers on cold at Host "LOCAL"
+    And Row 0 carries only the hardware state "LOCAL" and "0 mn"
 
   # --- Screen 1: MISE SOUS TENSION -------------------------------------------
 
-  Scenario: Power-on screen teaches ENVOI with a single lit keycap pill
-    Then the 40x25 screen draws "MINITEL 1B" and "PRET." at 1200 baud
-    And Row 24 shows only the interactive pill "ENVOI"
+  Scenario: An empty desk and a single lit keycap establish ENVOI without signage
+    Then the 40x25 screen draws only the ROM banner "MINITEL 1B" and a blinking cursor at "PRET."
+    And Row 24 illuminates only "ENVOI" — every other key is dark
     When the subscriber presses "SUITE"
-    Then the screen stays on "MISE SOUS TENSION"
-    And Row 0 flashes "APPUYER ENVOI" with "0 MN" unchanged
+    Then the screen does not advance and Row 0 shows "INACTIF"
+    And nothing on the screen names which key to press
     When the subscriber triggers "ENVOI"
     Then the terminal advances to "FEUILLETAGE" page "1/2"
 
   # --- Screen 2: FEUILLETAGE -------------------------------------------------
 
-  Scenario: Two-page card teaches SUITE, RETOUR, and SOMMAIRE
+  Scenario: A clipped continuation ellipsis and page counter imply SUITE, RETOUR, and SOMMAIRE
     Given the subscriber is on "FEUILLETAGE" page "1/2"
-    And Row 24 shows only the interactive pill "SUITE"
-    When the subscriber presses "RETOUR"
-    Then Row 0 flashes "DEBUT DE PAGE"
-    When the subscriber presses "SOMMAIRE"
-    Then Row 0 flashes "VOIR SUITE" and stays on page "1/2"
+    And the body trails off with an ellipsis ("ANNUAIRE ELECTRONIQUE ...") while only "SUITE" is lit
+    When the subscriber presses "RETOUR" at page "1/2"
+    Then Row 0 registers the boundary "DEBUT" without prose
     When the subscriber triggers "SUITE"
-    Then the screen shows page "2/2" revealing "COMPOSER : 3611"
-    And Row 24 shows the interactive pills "RETOUR" and "SOMMAIRE"
-    When the subscriber triggers "RETOUR"
-    Then the screen returns to page "1/2"
-    When the subscriber triggers "SUITE" and then triggers "SOMMAIRE"
-    Then the terminal advances to "COMPOSEUR"
+    Then page "2/2" completes the card with "3611 ANNUAIRE : 0 F/MN"
+    And Row 24 now illuminates "RETOUR" and "SOMMAIRE"
+    When the subscriber triggers "RETOUR" and then "SUITE" and "SOMMAIRE"
+    Then the terminal returns to the local composeur with the "3611" fact still in the subscriber's head
 
   # --- Screen 3: COMPOSEUR ---------------------------------------------------
 
-  Scenario: Dialer teaches dialing 3611 and proves a live host can still cost 0 MN
-    Given the subscriber is on "COMPOSEUR" with the Dialer focused
-    And Row 24 shows "CORRECTION" and "ENVOI"
-    When the subscriber dials "9999" and triggers "ENVOI"
-    Then Row 0 flashes "NUMERO INCONNU  ESSAYER 3611"
-    And the balance remains "0 MN"
-    When the subscriber uses "CORRECTION" to clear and dials "3611"
-    And triggers "ENVOI"
-    Then Host changes to "3611 ANNU"
-    And Row 0 shows "3611 ANNUAIRE" and "0 MN"
-    And the terminal advances to "ZONE DE SAISIE"
+  Scenario: Dialing 3611 reveals that a live telephone carrier can still cost 0 mn
+    Given the subscriber is on "COMPOSEUR" where a printed sticker line reads "3611 : ANNUAIRE (0 F/MN)"
+    And Row 24 illuminates "CORRECTION" and "ENVOI"
+    When the subscriber dials an unassigned number "9999" and triggers "ENVOI"
+    Then Row 0 registers "NON ATTRIBUE" without suggesting "3611"
+    And Row 0 stays at "0 mn"
+    When the subscriber erases with "CORRECTION", dials "3611", and triggers "ENVOI"
+    Then the carrier switches from "LOCAL" to "3611 ANNUAIRE"
+    And Row 0 visibly remains at "0 mn" — showing, without stating, that 3611 is unmetered
 
   # --- Screen 4: ZONE DE SAISIE ----------------------------------------------
 
-  Scenario: Directory search teaches Zone text entry, CORRECTION, and ANNULATION
-    Given the subscriber is on "ZONE DE SAISIE" at Host "3611 ANNU"
-    And Row 24 shows "CORRECTION", "ANNULATION", and "ENVOI"
-    When the subscriber triggers "ENVOI" with an empty Zone
-    Then Row 0 flashes "SAISIE VIDE"
-    When the subscriber types "PRECOZ" into the Zone and triggers "ANNULATION"
-    Then the Zone clears to empty
-    And Row 0 flashes "ZONE EFFACEE"
+  Scenario: A live 3611 directory query teaches Zone editing and surfaces 3615 PRECOG as an artifact
+    Given the subscriber is on "ZONE DE SAISIE" inside Host "3611 ANNU"
+    And Row 24 illuminates "CORRECTION", "ANNULATION", and "ENVOI"
+    When the subscriber submits an empty Zone
+    Then Row 0 registers "VIDE"
+    When the subscriber types "PRECOZ" and triggers "ANNULATION"
+    Then the dotted Zone clears completely and Row 0 registers "EFFACE"
     When the subscriber types "PRECOZ", triggers "CORRECTION", types "G", and triggers "ENVOI"
-    Then the screen lists "3615 PRECOG — KIOSQUE (1 MN/ACTE)"
-    And the Dialer opens for "3615 PRECOG"
+    Then the directory returns a bare commercial listing: "3615 PRECOG — 1 MN / ACTE"
+    And nothing explains what PRECOG is; the listing itself is the sole invitation to dial
 
   # --- Screen 5: COMPTEUR & ANNULATION ---------------------------------------
 
-  Scenario: Metered gate contrasts free ANNULATION against a telegraphed -1 MN ENVOI
-    Given the subscriber dials "3615 PRECOG" and enters "COMPTEUR & ANNULATION"
-    Then Host changes to "3615 PRECOG"
-    And Row 0 shows "3615 PRECOG" and "10 MN"
-    And Row 24 shows "ANNULATION" and "ENVOI"
+  Scenario: The first metered tick contrasts free withdrawal against billed commitment
+    Given the subscriber dials "3615 PRECOG" from the Dialer
+    Then Host switches to "3615 PRECOG" and Row 0 displays "10 mn"
+    And Row 24 illuminates "ANNULATION" and "ENVOI"
     When the subscriber triggers "ANNULATION"
-    Then Row 0 flashes "ANNULE  0 MN"
-    And the balance remains "10 MN"
+    Then Row 0 registers "ANNULE" and "10 mn" does not move
     When the subscriber triggers "ENVOI"
-    Then Row 0 flashes "LIGNE OK  -1 MN" and the balance ticks to "9 MN"
-    And the terminal hands off cleanly to the live "3615 PRECOG" Sommaire
+    Then Row 0 ticks from "10 mn" to "9 mn" ("COMPTEUR -1 MN")
+    And the terminal enters "3615 PRECOG" directly with no tutorial-complete message
 
   # --- Touch Parity ----------------------------------------------------------
 
-  Scenario: A touch-only subscriber completes all 5 screens without a hardware keyboard
-    Given the subscriber has no hardware keyboard and interacts only via DOM taps and soft input
+  Scenario: A touch-only subscriber infers and completes all 5 screens without a keyboard
+    Given the subscriber interacts solely via DOM taps and soft input
     When they tap "ENVOI" on "MISE SOUS TENSION"
     And they tap "SUITE" then "SOMMAIRE" on "FEUILLETAGE"
     And they enter "3611" in Dialer and tap "ENVOI"
