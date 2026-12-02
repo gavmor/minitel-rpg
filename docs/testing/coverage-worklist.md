@@ -90,6 +90,15 @@ Three standing rules decide the cases that would otherwise be argued twice:
   drive, so these are cheap to turn green with negative-seed scenarios — but
   no **user** path reaches them, and a scenario asserting a boot crash is not
   user behaviour. Flip them to bucket 3 on an explicit decision, not silently.
+
+  > **Flipped, `t_612b247c`.** `?case=`, `?entry=` and the non-numeric seed
+  > arms are now bucket 3 and are covered by `e2e/features/deep-link.feature`.
+  > The decision that moved them: the refusal **is** user behaviour, because
+  > the link is the reader's whole experience of a seeded session, and a
+  > contract that says "a bad link refuses to boot" is worth asserting exactly
+  > as much as one that says a good link lands. `?tutorial=` was not flipped —
+  > it is a dead alias, and is `t_cf0ed85d`'s.
+
 - **Consequential arms.** When a function is never called, the guards inside
   it are uncovered too. The function gets the bucket that describes *why it
   is not called*; a guard that would stay uncovered even after the scenario
@@ -853,6 +862,22 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (1): `314 (anonymous_3)`
 - **branch arms** (6): `315:18 binary-expr arm 1/2`; `315:33 binary-expr arm 2/2`; `319:14 binary-expr arm 1/2`; `319:30 binary-expr arm 2/2`; `381:44 binary-expr arm 2/2`; `382:10 cond-expr arm 1/2`
 
+> **`t_612b247c` — 2 covered, 7 still open.** The two `selectedCaseId` arms
+> (`381:44`, `382:10`; live `378:44` / `379:10`) are covered:
+> `?entry=CASE&case=PC-4418` opens the session on that dossier. The other
+> seven are the `start.accessLog` map, and **no URL can reach them.**
+> `startSeedFromLocation()` (`src/ui/seed.ts:76`) reads exactly `units`,
+> `entry` and `case`; `src/main.tsx:9` is the only browser construction of a
+> `Game` and passes nothing but `gameOptionsFromLocation(location.search)`;
+> the only other `createGame` call sites under `src/` are the unsubscribed
+> `src/game/index.ts:31` singleton (no options) and
+> `src/onboarding/harness.tsx:39` (a Vitest harness, already excluded by
+> glob), neither of which sets `accessLog`. The one place in the repository
+> that does is `src/game/store.test.ts:107`, which is out of the e2e
+> denominator. So these seven need either a URL spelling for the seeded log —
+> a product decision, not a test one — or an exclusion with a reason. Filed
+> as `t_a65d92db` (dev).
+
 ### `src/game/structure/briefing.ts`
 
 25 uncovered items.
@@ -923,6 +948,12 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **lines** (3): 30–31, 35
 - **functions** (2): `29 withEntry`; `30 (anonymous_1)`
 - **branch arms** (2): `30:2 if-path`; `43:46 cond-expr arm 2/2`
+
+> **`t_612b247c` — all seven covered** by `e2e/features/deep-link.feature`,
+> which needs both halves of the parameter: `?entry=CASE` reaches the happy
+> return on line 35, `?entry=NOPE` reaches the throw on 30–31. The other
+> items in this file (lines 62, 67 and branches `61:2`, `66:2`) are
+> `entryPage()`'s two throws and belong to no card yet.
 
 ### `src/game/structure/graph.ts`
 
@@ -1381,6 +1412,12 @@ line, function and branch arm Istanbul reported appears in exactly one.
 > `?entry=` / `?case=` / non-numeric seed params: debug hooks reachable only by hand-editing the query string.
 
 - **branch arms** (4): `60:42 cond-expr arm 2/2`; `66:15 cond-expr arm 1/2`; `84:2 if-path`; `85:2 if-path`
+
+> **`t_612b247c` — all four covered** by `e2e/features/deep-link.feature`.
+> Hand-editing the query string is exactly what the suite can do, and the
+> rules these arms encode are real contracts: a number the parser cannot read
+> is absent rather than an error (`60:42`), and a non-blank `?entry=` /
+> `?case=` is carried into the `StartSeed` (`66:15`, `84:2`, `85:2`).
 
 ### `src/ui/shortcuts.ts`
 

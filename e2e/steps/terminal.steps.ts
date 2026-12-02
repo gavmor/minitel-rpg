@@ -141,6 +141,21 @@ When(
   },
 );
 
+/**
+ * Open an address and stop there, without waiting for a screen.
+ *
+ * Separate from the step above because a deep link the service refuses never
+ * draws one: see `features/deep-link.feature`. Every `Then` that follows is a
+ * retrying assertion, so a link that *is* honoured is waited for by the claim
+ * about what it drew rather than by the step that opened it.
+ */
+When(
+  'a reader follows the link {string}',
+  async ({ terminal }, link: string) => {
+    await terminal.followLink(link);
+  },
+);
+
 When('the subscriber reloads the terminal', async ({ terminal }) => {
   await terminal.reload();
 });
@@ -290,6 +305,22 @@ When('the subscriber dials {string}', async ({ terminal }, code: string) => {
 });
 
 // --- Then: what the page printed -------------------------------------------
+
+/**
+ * The terminal never came up, and said why.
+ *
+ * The negative half of the deep-link contract: `createGame()` refuses a seed
+ * it cannot honour, nothing catches it, and the reader is left with a dark
+ * screen. Asserted on the thrown reason as well as the missing screen so the
+ * scenario is about `?entry=` / `?case=` and not about any other way a page
+ * can fail to render. See `Terminal.bootErrors`.
+ */
+Then(
+  'the terminal refuses to come up, reporting {string}',
+  async ({ terminal }, reason: string) => {
+    await terminal.expectRefused(reason);
+  },
+);
 
 Then('the screen shows {string}', async ({ terminal }, text: string) => {
   await terminal.expectText(text);

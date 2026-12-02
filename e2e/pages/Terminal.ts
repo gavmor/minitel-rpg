@@ -13,7 +13,11 @@
  *    query string. `baud: 'off'` and a fixed `seed` are the defaults because
  *    a scenario that has to wait out a 1200-baud reveal is a scenario with a
  *    sleep in it. The one feature that overrides the first default is
- *    `features/display-speed.feature`, whose subject *is* the reveal.
+ *    `features/display-speed.feature`, whose subject *is* the reveal. Two
+ *    features instead drive the address verbatim, because the address is
+ *    what they are about: `features/locale.feature` and
+ *    `features/deep-link.feature`, through {@link Terminal.switchOnWithQuery}
+ *    and {@link Terminal.followLink}.
  *
  * 2. **Reading the screen.** The 40x25 grid is drawn cell by cell and marked
  *    `aria-hidden`; what a screen reader (and therefore Playwright) sees is
@@ -163,6 +167,23 @@ export class Terminal {
    */
   startingUnits: number | null;
 
+  /**
+   * Everything the document threw while it was coming up, oldest first.
+   *
+   * `src/main.tsx` builds the one `Game` at module scope and renders it, with
+   * no boundary around either, so a seed `createGame()` refuses — an entry
+   * node the structure does not declare, a dossier that is not on the opening
+   * bulletin — takes the whole boot down. That refusal is a *contract*
+   * (`src/ui/seed.ts`: a bad link should fail loudly rather than quietly
+   * render a page that is not there), and a contract has to be assertable, so
+   * the reason is collected here rather than left in the browser console.
+   *
+   * Collected from the constructor, not from the step that expects one: the
+   * throw happens during the first document's evaluation, which is before any
+   * `When` could attach a listener.
+   */
+  readonly bootErrors: string[] = [];
+
   constructor(
     readonly page: PwPage,
     /**
@@ -180,6 +201,9 @@ export class Terminal {
     // handle and no new `data-` hook is needed for the screen itself.
     this.screen = page.locator('.app__screen');
     this.keys = new Keys(page);
+    page.on('pageerror', (error) => {
+      this.bootErrors.push(error.message);
+    });
   }
 
   /** The query string a set of boot options comes to. Pure; easy to assert on. */
@@ -221,13 +245,45 @@ export class Terminal {
    * able to ask for a malformed `?lang=` that {@link query} would never build.
    */
   async switchOnWithQuery(query: string): Promise<void> {
+    await this.followLink(query);
+    await expect(this.rows().first()).toBeAttached();
+  }
+
+  /**
+   * Follow a literal link and stop there — no wait for a screen.
+   *
+   * The same navigation {@link switchOnWithQuery} makes, minus its one
+   * assertion, and the difference is the point: a deep link the service
+   * refuses never produces a screen, so waiting for one would fail the
+   * scenario on the step that was only supposed to open the address. What
+   * the link did is then a `Then` — {@link expectRefused}, or any of the
+   * ordinary screen assertions, all of which retry until the page is there.
+   */
+  async followLink(query: string): Promise<void> {
     const trimmed = query.replace(/^\?/, '');
-    await this.open(trimmed ? `?${trimmed}` : '');
+    await this.page.goto(trimmed ? `?${trimmed}` : '');
   }
 
   private async open(query: string): Promise<void> {
-    await this.page.goto(query);
+    await this.followLink(query);
     await expect(this.rows().first()).toBeAttached();
+  }
+
+  /**
+   * The terminal never came up, and this is what it said about why.
+   *
+   * Both halves are the claim. The reason alone would hold for a boot that
+   * threw and then rendered anyway; a dark screen alone would hold for a
+   * bundle that 404'd, which is not a contract about `?case=` at all. See
+   * {@link bootErrors}.
+   */
+  async expectRefused(reason: string): Promise<void> {
+    await expect
+      .poll(() => this.bootErrors.join('\n'), {
+        message: `the boot should have been refused with: ${reason}`,
+      })
+      .toContain(reason);
+    await expect(this.screen).toHaveCount(0);
   }
 
   /** Reload the page the reader is on, address bar and storage unchanged. */
