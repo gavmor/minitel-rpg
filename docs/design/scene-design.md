@@ -49,7 +49,19 @@ Every mechanical rule in **3615 PRECOG** must be taught by a **three-beat scene 
 | **6. Subject Relocation (`3615 TAXI` by place code)** | `prose.service.taxi`: *"Dispatches a cab (or books an alibi under your name)."* | A reading or archived resolution showing a subject leaving the predicted location early when a radio cab arrives | `3615 TAXI` states only: *"Central radio. Prise en charge au code lieu ou au nom de l’abonné."* | Case readings show a subject waiting impatiently for transport, or a closed case notes *"Sujet absent à l’heure prévue — course radio 19h20."* | Player dispatches a cab to the place code to pull the subject away before the predicted minute |
 | **7. Alibi (`3615 TAXI` / `3615 STAGE` by subscriber name)** | `prose.service.stage`: *"Books a witnessed training session — establishes an alibi."* | An in-world artifact showing the Bureau rejecting/clearing a prediction when a time-stamped third-party receipt proves presence elsewhere | `3615 STAGE`: *"Feuille d’émargement obligatoire. Attestation horodatée délivrée."* + `3615 CIVIC-SHIELD` ad referencing stamped receipts & signed registers | A prior case amendment or resolution notes *"Dossier classé : attestation horodatée produite (tiers)."* | When the player's own name appears on the bulletin, they book `3615 STAGE` or `3615 TAXI` under their own name at the predicted time |
 
-## 5. Implementation Order (How We Actually Fix This)
+## 5. Scene-Design Gherkin Specifications (`docs/design/scenes/`)
+
+Each missing scene has a standalone Gherkin specification mapping both its **standard 1986 diegetic use** and its **story-advancing / systemic payoff**:
+
+| Spec | Rule / Affordance | Standard Diegetic Use | Story-Advancing Usage |
+|---|---|---|---|
+| [01-bureau-bypass.feature](scenes/01-bureau-bypass.feature) | Bureau bypass (`3615 KIOSQUE` / `3611 ANNU`) | Neutral PTT switchboard & free phone lookup | Inspecting `JOURNAL D'ACCES` after a `3611` call reveals zero new entries |
+| [02-witness-delivery.feature](scenes/02-witness-delivery.feature) | Witness disruption (`3615 FLEURS`) | 30-min Paris bouquet with signed receipt | Closed precedent (`livreur présent sur palier`) + `PRIVATE` reading → off-log disruption |
+| [03-radio-dispatch.feature](scenes/03-radio-dispatch.feature) | Relocation / travel voucher (`3615 TAXI`) | Plain radio-cab booking by place or name | Closed precedent (`course radio 19h20`) → subject relocation or subscriber voucher |
+| [04-attendance-register.feature](scenes/04-attendance-register.feature) | Third-party alibi (`3615 STAGE`) | Continuing-education mandatory sign-in sheet | Dismissed precedent (`attestation horodatée`) → refutes self-named prediction |
+| [05-offline-vs-metered.feature](scenes/05-offline-vs-metered.feature) | Three-tier carrier economy (`LOCAL` / `3611` / `3615`) | Local memory, free directory, metered host | `HORS LIGNE` at `0 mn`, live `3611` at `0 mn`, visible `-mn` vs free `ANNULATION` |
+
+## 6. Implementation Order (How We Actually Fix This)
 
 1. **Build the missing affordances first:**
    - Ensure `3611 ANNU` is reachable at `0 mn` (`tollFree: true`) and produces a real lookup result without touching `accessLog`.
