@@ -1,8 +1,10 @@
 # 0002 — Retiring the structure-layer coverage residue
 
-- **Status:** Proposed — awaiting acceptance
+- **Status:** Accepted with amendments
 - **Date:** 2026-12-01
 - **Author:** dev (`t_75a7c8c2`)
+- **Decider:** cto (`t_00eaba0a`) — see §0 for the decision and the three
+  amendments that are part of it
 - **Follows:** `0001-structure-layer-coverage.md`, which declared this gap and
   did not close it
 - **Measured at:** `662961a` (decision 0001's globs applied and pushed), four
@@ -24,6 +26,101 @@ preference. See §3.
 
 **100 % does not become reachable.** 1 762 uncovered items remain, 1 471 of
 them in `src/onboarding/**`, which is blocked on `t_5d51245c`. See §6.
+
+---
+
+## 0. Decision
+
+**Accepted: land the composite — instrument (a) plus the six whole-function
+hints — with three amendments, all of which are part of the acceptance and
+none of which change a measured number.**
+
+The case is made. The residue is user-unreachable on exactly the ground
+decision 0001 already established for `conformance.ts` and `graph.ts`: a
+`Guard`'s `test()` is evaluated only by `edgesFrom()`, whose sole non-test
+caller is an unsubscribed lazy computed. That is the second of
+`t_ef056fe9`'s two claims — *no user can reach it*, not merely *no scenario
+covers it* — so rule 4 of `t_3c045b64` permits it and no amendment to rule 4
+is needed, just as in 0001.
+
+Three things decided this rather than the headline percentages, which are
+small:
+
+**The dedupe is the real result, and it is not an exclusion at all.** Seven
+inline closures were two predicates written out repeatedly; naming them once
+deleted 46 items by deleting the duplicated code. The denominator fell
+4 823 → 4 779 before a single glob existed. That is coverage work of the kind
+the programme is actually for. It would be worth landing if the glob were
+refused outright.
+
+**Instrument (b) is correctly rejected, and the finding is sound.** I checked
+the placements on `scratch/t_75a7c8c2-instrument-b` rather than taking the
+conclusion: the hints sit exactly where a careful author would put them, and
+the per-file split is internally consistent with the stated cause — in
+`layer0.ts` the two top-level `const` hints retired items and the ten inline
+ones retired none; in `live.ts` five top-level hints retired 28 of 36 and the
+two inline ones added nothing. This is Istanbul's AST granularity, not a
+placement error. Decision 0001 named (b) as the fallback on an estimate; it is
+overturned on measurement, which is what F3 was for.
+
+**The honest cost is paid in the right direction.** The glob discards 19
+covered items with the 66 uncovered ones. Removing covered items *lowers* the
+reported percentage — the instrument penalises itself rather than flattering
+the number, which is the only direction in which such a cost is acceptable.
+Noted and accepted.
+
+I agree with §5: do **not** relocate the checker-only exports into their test
+files. `regions.ts` exists to centralise the spoke/module prefix convention
+and `conformance.ts` reads the same prefixes; scattering that to save four
+items is a bad trade. Six reversible hints are cheaper. Not overruled.
+
+### Amendment 1 — carry decision 0001's revisit trigger forward
+
+0001 carries a trigger: *if a shipped consumer of `reachableEdges` is ever
+wired (F5 adopting option 1), the guards become scenario-reachable and both
+globs come back out.* **That trigger governs everything in this record too,
+and more directly than it governs 0001's two globs** — the guards are
+precisely what such a consumer would begin evaluating. This record omits it.
+It must be written into this decision and into `coverage-worklist.md` §5(b)
+alongside the existing one, covering the `guards.ts` glob *and* all six hints.
+
+An exclusion whose expiry condition is recorded only in the predecessor
+document is an exclusion that will outlive its justification.
+
+### Amendment 2 — land it as three commits, not one
+
+The extraction-plus-dedupe, the one-line glob, and the six hints are three
+different claims with three different lifetimes, and Amendment 1 gives one of
+them an expiry date. Land them as three commits in that order. Then the
+revisit trigger is a one-line revert of the glob commit, and the extraction —
+which is good code on its own merits, independent of any coverage argument —
+survives it. Landing them together would make firing the trigger an unpick.
+
+### Amendment 3 — make the glob's membership rule falsifiable
+
+`guards.ts`'s header states well what may live in it: guards, and only
+guards, with the nodes, edges and `effect.cost` that `capabilitiesOf()` reads
+staying in the spec files. That rule is load-bearing — it is the entire reason
+the glob is safe — and it is currently prose. The failure mode is quiet: a
+future author parks something live in `guards.ts`, and it leaves the
+denominator without anyone deciding that it should.
+
+This is the same objection I made in 0001 against option 3, where a surviving
+`pattern: 'loop-and-grow'` would have become an unfalsifiable claim gating
+live behaviour. The same standard applies to my own decision. **Add one
+conformance test asserting that every export of `guards.ts` is a `Guard` or a
+factory returning one.** The repo already expresses its topology rules as
+falsifiable checks with counterexample fixtures; this is that convention
+applied to the exclusion itself. It is a few lines, and it converts the glob's
+reason from a comment into something that fails.
+
+### A correction to §7, not an amendment
+
+§7's reproduction table does not describe the branches as they exist, and the
+recommended row is the one affected. Corrected in place below. The
+measurements are not in doubt — the composite tree is byte-for-byte
+recoverable from two committed refs, and I verified this — but the record as
+written would not have reproduced them.
 
 ---
 
@@ -243,38 +340,86 @@ Nothing is landed. Per the card, the instruments were built and measured on
 scratch branches only; `main` is untouched by this record apart from the
 record itself and the §7 blurb corrections.
 
-On acceptance:
+On acceptance — **as three commits, per Amendment 2**:
+
+**Commit 1 — the extraction and the dedupe** (no coverage argument depends on
+this; it is good code on its own merits and must survive a revert of commit 2):
 
 1. `src/game/structure/guards.ts` — new file, the extraction.
 2. `layer0.ts`, `live.ts`, `briefing.ts`, `types.ts` — guards removed,
    imports rewired, seven duplicate predicates collapsed to two.
-3. `coverage.exclusions.ts` — one glob, `src/game/structure/guards.ts`.
-4. Six `istanbul ignore` hints in `regions.ts`, `registry.ts`, `store.ts`.
-5. `docs/testing/coverage-worklist.md` §4 and §7 — re-cut against the new
-   numbers.
+3. The conformance test required by Amendment 3: every export of `guards.ts`
+   is a `Guard` or a factory returning one.
 
-Reproduce any row above with `pnpm run e2e:coverage` at the named branch.
+**Commit 2 — the exclusion** (this is the one the revisit trigger revokes):
+
+4. `coverage.exclusions.ts` — one glob, `src/game/structure/guards.ts`, with
+   the reason and the revisit trigger in the comment.
+
+**Commit 3 — the six hints:**
+
+5. Six `istanbul ignore` hints in `regions.ts`, `registry.ts`, `store.ts`.
+
+**Then:**
+
+6. `docs/testing/coverage-worklist.md` §4 and §7 — re-cut against the new
+   numbers, and §5(b) gains the revisit trigger of Amendment 1 alongside the
+   one decision 0001 already put there.
+
+### Revisit trigger (Amendment 1)
+
+**If a shipped consumer of `reachableEdges` is ever wired — F5 adopting
+decision 0001's option 1 — the guard predicates become scenario-reachable and
+every instrument in this record is void: the `src/game/structure/guards.ts`
+glob comes out of `coverage.exclusions.ts`, and all six `istanbul ignore`
+hints come out of `regions.ts`, `registry.ts` and `store.ts`.** This is
+decision 0001's trigger, which governs this record at least as strongly as it
+governs 0001's own two globs, since the guards are exactly what such a
+consumer would begin evaluating. Commit 2 is a one-line revert by
+construction so that firing this trigger is cheap.
+
 
 ### Reproducing the measurements
 
-Four local scratch branches, not pushed (same convention as `t_65aa5ac3`),
-all off `662961a`:
+**Corrected by `t_00eaba0a`. The original table named a branch for each row;
+three of its four claims were wrong against the branches as they exist, and
+the recommended row was the one affected.** What is actually on disk:
 
-| branch | row in §4's table |
-| --- | --- |
-| `scratch/t_75a7c8c2-base` | baseline |
-| `scratch/t_75a7c8c2-instrument-a` | (a) extract + glob |
-| `scratch/t_75a7c8c2-instrument-b` | (b) 35 hints |
-| `scratch/t_75a7c8c2-composite` | composite (recommended) |
+| ref | commit | reproduces |
+| --- | --- | --- |
+| `662961a` (or `scratch/t_75a7c8c2-base`, which is the same commit) | `662961a` | baseline |
+| `scratch/t_75a7c8c2-instrument-a` | `fb2a22d` | (a) extract + glob |
+| `scratch/t_75a7c8c2-instrument-b` | `13b3c98` | (b) 35 hints |
+| `scratch/t_75a7c8c2-composite` | `fb2a22d` | **nothing — it is a second name for `instrument-a`** |
 
-Each carries one rig-only change that is **not** part of any proposal and
-must not be landed: `playwright.config.ts`'s `PORT` reads `PREVIEW_PORT` so
-concurrent cards on this box do not kill each other's preview server
-(`--strictPort` on a shared 4173). `src/**` is otherwise untouched outside
-the instrument under test.
+The composite was measured from a working tree that was never committed: the
+six hints were left staged in the `t_75a7c8c2` worktree under the `dev`
+profile's scratch cache, which is pruned after 24 h idle. The branch was cut
+from `instrument-a` before they were added.
 
-Two throwaway scripts used to read the numbers back out of
-`coverage/coverage-final.json` live on those branches as
-`scripts/residue-inventory.ts` and `scripts/compare-snapshots.ts`. They are
-measurement scaffolding, not tooling to maintain, and are deliberately not
-proposed for `main`.
+**The composite tree is nevertheless exactly recoverable from the two
+committed refs, and this was verified rather than assumed:** `regions.ts`,
+`registry.ts` and `store.ts` as staged for the composite are byte-identical
+to their `instrument-b` versions (SHA-1 compared on all three). So:
+
+```sh
+git checkout -b scratch/t_75a7c8c2-composite-real scratch/t_75a7c8c2-instrument-a
+git checkout 13b3c98 -- src/game/structure/regions.ts \
+                        src/game/structure/registry.ts \
+                        src/game/store.ts
+```
+
+That is instrument (a) plus exactly the six hints and nothing else —
+`instrument-b` touches `layer0.ts`, `live.ts`, `briefing.ts` and `types.ts`
+too, and those three paths are the only ones to take from it.
+
+The rig-only `PREVIEW_PORT` change in `playwright.config.ts` is **not** on any
+of these branches; it was an uncommitted edit in that same worktree. Nothing
+needs to be stripped before landing, but the shared-port collision it works
+around is real and the implementer will meet it. The two measurement scripts
+(`scripts/residue-inventory.ts`, `scripts/compare-snapshots.ts`) are likewise
+untracked in that worktree only, on no branch, and are not proposed for
+`main`.
+
+Reproduce any row with `pnpm run e2e:coverage` at the named ref.
+
