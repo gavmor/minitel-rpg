@@ -14,6 +14,7 @@ import { DEFAULT_LOCALE, locale } from './i18n';
 import { Field } from './ui/Field';
 import { ROW } from './ui/layout';
 import { TOUCH, TOUCH_ROWS } from './ui/pages';
+import { KeyPill } from './ui/terminal';
 
 /*
  * What is left here, and why.
@@ -244,5 +245,60 @@ describe('a form zone', () => {
     expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(
       16,
     );
+  });
+});
+
+/**
+ * The two keycap components, for the half of their contract a browser is the
+ * wrong instrument for: which tap budget each one declares.
+ *
+ * What the budget comes to in pixels is measured on the rendered page by the
+ * `@mobile` scenarios in `e2e/features/input.feature` — jsdom has no layout,
+ * so it can read the declaration and nothing else. That is the useful half
+ * here, because the declaration is the thing that differs between the two:
+ * row 24 is the last row and takes its 44 px out of the grid altogether,
+ * while a pill takes rows the way a zone does.
+ */
+describe('a keycap', () => {
+  it('hangs the row-24 bar below the last row, and only there', () => {
+    const t = mount();
+    const caps = Array.from(
+      t.container.querySelectorAll<HTMLElement>('[data-keycap]'),
+    );
+    expect(caps.length).toBeGreaterThan(0);
+    for (const cap of caps) {
+      expect(cap.className).toContain('app-keycap-btn--bar');
+      // `gridArea()` is 1-based; row 24 of the page is grid line 25.
+      expect(cap.style.gridRowStart).toBe(String(ROW.HINT + 1));
+    }
+  });
+
+  it('turns a pill row budget into the properties the stylesheet reads', () => {
+    const { container } = render(
+      <KeyPill
+        row={8}
+        col={19}
+        width={7}
+        label="ENVOI"
+        touchUp={2}
+        touchDown={2}
+        onTrigger={() => {}}
+      />,
+    );
+    const pill = container.querySelector('button');
+    expect(pill?.style.getPropertyValue('--app-touch-rows')).toBe('5');
+    expect(pill?.style.getPropertyValue('--app-touch-bias')).toBe('0.5');
+    // The bar modifier is the row-24 bar's alone: a pill must not hang out
+    // of the grid, because a pill has a page under it.
+    expect(pill?.className).not.toContain('app-keycap-btn--bar');
+  });
+
+  it('leaves a pill that asks for nothing one row high', () => {
+    const { container } = render(
+      <KeyPill row={8} col={19} width={7} label="ENVOI" onTrigger={() => {}} />,
+    );
+    const pill = container.querySelector('button');
+    expect(pill?.style.getPropertyValue('--app-touch-rows')).toBe('1');
+    expect(pill?.style.getPropertyValue('--app-touch-bias')).toBe('0');
   });
 });

@@ -147,6 +147,28 @@ export class Keys {
       );
   }
 
+  /**
+   * How tall each row-24 keycap's tap box renders, in CSS pixels.
+   *
+   * Geometry rather than text, and here for the same reason `Zone.tapHeight`
+   * is on the zone: the defect it pins is geometry. A keycap is painted one
+   * grid row high — about 12 px on a Pixel 7 — and row 24 is the only route a
+   * touch-only reader has to a Minitel verb, so what the box actually
+   * measures is the whole of the claim.
+   */
+  async tapHeights(): Promise<number[]> {
+    return this.page
+      .locator('[data-keycap]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  }
+
+  /** The same reading for the inline pills (`[ ENVOI ]` beside a dialer). */
+  async pillTapHeights(): Promise<number[]> {
+    return this.page
+      .locator('[data-keypill]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  }
+
   async expectOffered(legend: Legend): Promise<void> {
     await expect(this.key(legend)).toBeVisible();
   }

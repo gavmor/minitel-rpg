@@ -353,14 +353,6 @@ Feature: Every verb reachable by keyboard and by thumb
   # One of the two measurements `harness/probe.mjs` took that no scenario
   # did: the whole terminal has to fit the phone without scrolling, since a
   # reader who scrolls to row 24 cannot see the screen while they do.
-  #
-  # The probe's other measurement — is a row-24 keycap really 44 px — is NOT
-  # asserted here, because today it is not: `.app-keycap-btn` is one grid row
-  # high (about 12 px on a Pixel 7), unlike an input zone, which grows a tap
-  # box out of its row. Row 24 is the last row and `.vtx-display` clips, so a
-  # keycap can only grow upwards into the menu above it, which would steal
-  # that menu's taps. Giving row 24 a thumb-sized target is its own change
-  # with its own scenarios; it is not a claim this suite can make yet.
 
   @mobile
   Scenario Outline: The terminal fits the phone, on every page, without scrolling
@@ -393,6 +385,77 @@ Feature: Every verb reachable by keyboard and by thumb
       | kiosque     |
       | 3611 annu   |
       | 3615 fleurs |
+
+  # --- the other probe measurement: is a row-24 keycap really 44 px ---------
+  #
+  # It was not, for as long as `.app-keycap-btn` was `height: 100%` of a
+  # single grid row: about 12 px on a Pixel 7, a quarter of what a thumb
+  # needs, on the only control a touch-only reader has. It is now, and the
+  # box grows *down* out of the grid — into the bezel under row 24 and the
+  # black below it — because row 24 is the last row and everything above it
+  # may be carrying a menu. See src/ui/terminal/keycap-bar.css.
+  #
+  # Over the same pages as the fit outline above, for the same reason: the
+  # verb set is per page, and a budget that holds on one page says nothing
+  # about the dossier, which prints five verbs across the same forty columns.
+
+  @mobile
+  Scenario Outline: Every verb on row 24 is a thumb-sized tap target
+    Given the terminal is switched on in "fr" showing the "<page>"
+    Then every verb on row 24 has a tap target of at least 44 pixels
+
+    Examples: the pages a reader passes through
+      | page              |
+      | home terminal     |
+      | mailbox           |
+      | junk mail         |
+      | raffle            |
+      | index             |
+      | bulletin          |
+      | dossier           |
+      | access log        |
+      | guide             |
+      | end of issue      |
+
+    Examples: the forms, where a soft keyboard is open
+      | page              |
+      | correction form   |
+      | cancellation form |
+      | intervention form |
+      | message form      |
+
+    Examples: userspace
+      | page        |
+      | kiosque     |
+      | 3611 annu   |
+      | 3615 fleurs |
+
+  # The box hangs below row 24, so nothing on the page is under it. This is
+  # the page that would prove otherwise if it did: the dossier prints five
+  # keycaps on row 24 and keeps its own menu on row 21, the lowest menu row
+  # the service draws on.
+
+  @mobile
+  Scenario: The row-24 keycaps take no tap from the menu at the foot of the page
+    Given the terminal is switched on in "fr" showing the "dossier"
+    Then every verb on row 24 has a tap target of at least 44 pixels
+    When the subscriber chooses "DEMANDER UNE INTERVENTION"
+    Then the page header reads "DEMANDE D'INTERVENTION"
+
+  # An inline pill is a verb too, and it is drawn the same single row high.
+  # It has rows to grow into, so it grows the way a zone does: away from the
+  # dialer it shares a row with, and short of the menu underneath.
+
+  @mobile
+  Scenario Outline: The dialer's ENVOI pill is a thumb-sized tap target
+    Given the terminal is switched on in "fr" showing the "<page>"
+    Then every key pill has a tap target of at least 44 pixels
+    And the "ENVOI" pill is offered
+
+    Examples:
+      | page          |
+      | home terminal |
+      | kiosque       |
 
   # --- issue #3: the post-raffle summons ------------------------------------
 

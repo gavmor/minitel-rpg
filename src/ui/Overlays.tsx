@@ -40,6 +40,18 @@ export interface Handlers {
   onKiosque: (index: number) => void;
 }
 
+/**
+ * The Home Terminal dialer's tap budget, shared with the `ENVOI` pill beside
+ * it.
+ *
+ * The dialer is drawn on row 8 with the index menu on row 12, so the five
+ * rows a 44 px box needs (`TOUCH_ROWS`) split two up, two down and clear the
+ * menu by a row. The pill sits on the same row, in the columns the dialer
+ * does not use, so it has exactly the same rows free and takes exactly the
+ * same budget — see `KeyPill`, `src/ui/terminal/KeycapBar.tsx`.
+ */
+const HOME_DIALER_TOUCH = { touchUp: 2, touchDown: 2 } as const;
+
 /** Videotex input zone specs for every generic 1-to-2 field form (Gesture scope). */
 function zoneFieldsFor(m: ScreenModel): readonly ZoneFieldSpec[] | null {
   switch (m.page.id) {
@@ -325,10 +337,9 @@ export function pageOverlay(
               <>
                 <Dialer
                   row={8}
-                  touchUp={2}
-                  touchDown={2}
                   value={dialerCode}
                   onChange={onDialerChange}
+                  {...HOME_DIALER_TOUCH}
                 />
                 <KeyPill
                   row={8}
@@ -336,6 +347,7 @@ export function pageOverlay(
                   width={7}
                   label="ENVOI"
                   onTrigger={() => h.onKey('send')}
+                  {...HOME_DIALER_TOUCH}
                 />
               </>
             )}
@@ -445,6 +457,7 @@ export function pageOverlay(
               width={7}
               label="ENVOI"
               onTrigger={() => h.onKey('send')}
+              {...TOUCH.CORRECTION_FIELD}
             />
             <Menu
               aria-label={t('aria.menu.kiosque')}

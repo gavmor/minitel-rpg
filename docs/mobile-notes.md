@@ -407,3 +407,70 @@ The one viewport where the budget does not reach 44 px is `375 × 400` (42.3 px)
 of an 8.5 px cell. That is a layout viewport only `interactive-widget=resizes-content` can
 produce, and §8 rejected that; on the phones QA played, the cap does the work.
 
+## 12. The same 44 px for row 24, which has no rows to grow into
+
+§11 fixed the zones and left the keycaps. `.app-keycap-btn` stayed `height: 100%` of one
+grid row — **11.97 px** on the Pixel 7 the e2e suite runs (`--vtx-px` resolves to 1.198
+there, and a cell is 10 dots) — and row 24 is the *only* way a touch-only reader triggers a
+Minitel verb (issue #1). So every verb on the service was a quarter-sized target, on the
+one control that has no alternative. The retired `harness/probe.mjs` printed the number and
+nothing ever failed on it.
+
+§11's move does not transfer. A zone grows away from its neighbour; row 24 is the last row,
+so the only direction left *inside* the grid is up, and 44 px is 3.7 of those cells — a box
+that reached it would span rows 21–24 and sit over a dossier's menu, which is drawn on row
+21 and outranked by the keycap's `z-index: 3`. That is precisely the overlap
+`Scenario: The Home Terminal dialer's tap box does not steal taps from the menu below`
+exists to catch.
+
+**What shipped: the bar grows down, out of the grid.** The 40 × 25 frame is 1.26:1 and a
+Pixel 7 is 0.45:1, so the screen is 328 px of a 915 px viewport and the black above and
+below it is about 293 px each. Row 24's box takes its 44 px from the top of its own row:
+12 px is the row, 14 px the CRT bezel's bottom padding, and the remaining ~18 px is the
+letterbox under the screen. Nothing is drawn there and nothing else is tappable there, so
+the box can only take a tap aimed at the keycap directly above it — which is why this
+needed no row budget, no dead rows and no moved content.
+
+One obstacle: `.vtx-display` is `overflow: hidden`, so the overhang was cut off at the
+bezel. `src/ui/terminal/keycap-bar.css` swaps it for `overflow: clip` with
+`overflow-clip-margin: 44px` — the one overflow value whose clip edge can be moved, moved
+by exactly the most a keycap can ever hang by. `#app` stays `overflow: hidden`, so
+`Then the terminal does not scroll` is unaffected, and `Then the screen fits the 40 by 25
+grid` reads placements out of the DOM rather than off the pixels, so relaxing the clip
+takes nothing away from it.
+
+The inline `[ ENVOI ]` pills beside the two dialers had the same 12 px box and needed none
+of this: they sit mid-page with free rows above and below, so `KeyPill` now takes
+`touchUp` / `touchDown` exactly as `Field` does, and is given the budget of the zone it
+shares a row with (two up, two down, clearing the menu below by a row on both pages).
+
+Three alternatives, and why not:
+
+- **Reserve rows above row 24 as dead space** on pages that paint keycaps. Three real rows,
+  taken from exactly the crowded pages — a dossier prints five verbs *and* keeps its menu
+  on row 21 — and it moves content a reader navigates by.
+- **Lift the bar out of `<Screen>`.** The kit renders `children` only inside `.vtx-layer`,
+  so placing the bar from outside means re-deriving `--vtx-px`, the 12-dot bezel and the
+  cell size outside the kit: a second copy of the arithmetic `gridArea()` exists to own,
+  and the bar drops out of `Then the screen fits the 40 by 25 grid`, which only measures
+  what is on the grid.
+- **A real key row under the screen** (the kit's `FunctionKeys`, already `min-height: 44px`,
+  which this app deliberately dropped — see `src/App.test.tsx`, "fills the screen without
+  on-screen button chrome"). It duplicates the keycaps row 24 already paints, and there is
+  nowhere to put it: at the desktop viewport the frame is exactly `100dvh` tall
+  (`--vtx-px = 720/274`), so the row could only be bought by shrinking the screen at *every*
+  viewport to pay for a phone.
+
+Measured as assertions rather than as a printout, which is the difference from §11:
+`Scenario Outline: Every verb on row 24 is a thumb-sized tap target` runs over the same
+seventeen pages as the fit outline, and a page that paints no keycap at all fails it rather
+than passing vacuously. On the pre-fix geometry all seventeen fail, together with the
+menu-tap scenario and the two pill scenarios, and nothing else does; on this one
+`pnpm run e2e` is 607 passed, 0 failed, over both projects.
+
+Not covered, for the same reason §11's `375 × 400` was not: a viewport short and wide
+enough that the frame is height-bound *and* the dot is under 2 px leaves the bezel less
+than the box needs, and the remainder is clipped by `#app`. The desktop project
+(`--vtx-px = 2.63`) has room to spare; a landscape phone would not, and landscape is still
+the third `defineBddProject` entry nobody has added (`harness/README.md`).
+

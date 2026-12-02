@@ -12,7 +12,8 @@
  *     names the row and the column it failed on.
  *   - **The tap budget.** A zone is drawn one grid row high — about a quarter
  *     of what a thumb needs — and lives above the row a soft keyboard
- *     reaches. Both are measured off the rendered box.
+ *     reaches. So is a row-24 keycap, and a keycap is the only control a
+ *     touch-only reader has. All of it is measured off the rendered box.
  */
 import { expect } from '@playwright/test';
 
@@ -94,6 +95,56 @@ Then(
         message: `the "${label}" zone should be at least ${pixels}px tall to the thumb`,
       })
       .toBeGreaterThanOrEqual(pixels);
+  },
+);
+
+/**
+ * Row 24 is the only route a touch-only reader has to a Minitel verb, so the
+ * budget a zone gets has to hold for a keycap too.
+ *
+ * Asserted over every keycap the page painted rather than over one named
+ * legend: a page offers between one and five verbs, which ones depends on the
+ * dossier's state and on the capabilities of the issue, and the claim is about
+ * all of them. A page with no keycap at all is the same defect read from the
+ * other end — a page a thumb cannot leave — so it is a failure here and not a
+ * vacuous pass.
+ */
+Then(
+  'every verb on row 24 has a tap target of at least {int} pixels',
+  async ({ terminal }, pixels: number) => {
+    const tooSmall = async () => {
+      const heights = await terminal.keys.tapHeights();
+      if (heights.length === 0) return ['row 24 paints no verb at all'];
+      return heights
+        .filter((height) => height < pixels)
+        .map((height) => `${height.toFixed(1)}px`);
+    };
+
+    await expect
+      .poll(tooSmall, {
+        message: `every keycap on row 24 should be at least ${pixels}px tall to the thumb`,
+      })
+      .toStrictEqual([]);
+  },
+);
+
+/** The same budget for an inline `[ ENVOI ]` pill, which is also a verb. */
+Then(
+  'every key pill has a tap target of at least {int} pixels',
+  async ({ terminal }, pixels: number) => {
+    const tooSmall = async () => {
+      const heights = await terminal.keys.pillTapHeights();
+      if (heights.length === 0) return ['the page offers no key pill at all'];
+      return heights
+        .filter((height) => height < pixels)
+        .map((height) => `${height.toFixed(1)}px`);
+    };
+
+    await expect
+      .poll(tooSmall, {
+        message: `every key pill should be at least ${pixels}px tall to the thumb`,
+      })
+      .toStrictEqual([]);
   },
 );
 

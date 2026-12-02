@@ -1,8 +1,78 @@
-/* Interactive transparent buttons snapped onto painted keycap pills on row 24. */
+/*
+ * The transparent tap targets snapped onto the painted keycaps: the row-24
+ * bar (`KeycapBar`) and the inline pills beside a dialer (`KeyPill`).
+ *
+ * ## The 44 px a thumb needs, and where row 24 finds it
+ *
+ * The kit draws a keycap one grid row high — 11.97 px on a Pixel 7, where
+ * `--vtx-px` resolves to 1.198 — against the 44 px an input zone already
+ * holds (`src/ui/field.css`). Row 24 is the only way a touch-only reader
+ * triggers a Minitel verb (issue #1), so until this file grew a box, every
+ * verb on the service was a 12 px target.
+ *
+ * A zone reaches 44 px by growing its box *out of its own row, away from its
+ * neighbour* (`TOUCH`, `src/ui/pages/shared.ts`). An inline pill can do the
+ * same: it sits mid-page with free rows above and below, and `KeyPill` takes
+ * the slack from its call site exactly as `Field` does.
+ *
+ * Row 24 cannot. It is the last row, so the only direction left inside the
+ * grid is *up*, into rows that carry menu entries — a dossier keeps its menu
+ * on row 21, three rows up, and `.app-keycap-btn` outranks it at `z-index:
+ * 3`. A box that reached 44 px upward would take that menu's taps, which is
+ * the defect `Scenario: The Home Terminal dialer's tap box does not steal
+ * taps from the menu below` exists to catch.
+ *
+ * So the row-24 bar grows **down, out of the grid altogether**: into the CRT
+ * bezel under row 24, and past it into the black that the 40x25 frame does
+ * not fill (about 293 px of it under the screen on a Pixel 7). Nothing is
+ * drawn there and nothing else is tappable there, so the box can only ever
+ * take a tap aimed at the keycap directly above it.
+ *
+ * What stood in the way was the clip: `.vtx-display` is `overflow: hidden`,
+ * which cut the overhang off at the bezel's outer edge. The rule below swaps
+ * that for `overflow: clip` with an `overflow-clip-margin` of exactly the
+ * thumb target — it lets through the one thing that overhangs and goes on
+ * clipping everything else. `#app` stays `overflow: hidden`, so the document
+ * still has nowhere to scroll to.
+ *
+ * ## Three other routes to 44 px, and why not
+ *
+ *   - **Reserve the rows above row 24 as dead space** on pages that paint
+ *     keycaps. It costs three real rows on exactly the crowded pages — the
+ *     dossier prints five verbs and keeps its menu on row 21 — and moves
+ *     content a reader already navigates by.
+ *   - **Lift the bar out of `<Screen>`** and lay it over the display from
+ *     outside. The kit renders `children` only inside `.vtx-layer`, so this
+ *     means re-deriving `--vtx-px`, the bezel and the cell size outside the
+ *     kit in order to place the bar — duplicating the arithmetic `gridArea()`
+ *     exists to own — and the bar stops being covered by `Then the screen
+ *     fits the 40 by 25 grid`, which only measures what is on the grid.
+ *   - **A real key row under the screen** (the kit's `FunctionKeys`, already
+ *     `min-height: 44px`). It would duplicate the keycaps row 24 paints, and
+ *     there is nowhere to put it: at the desktop viewport the 40x25 frame is
+ *     exactly `100dvh` tall, so the row could only be bought by shrinking the
+ *     screen at every viewport to pay for a phone.
+ */
+
 .app-keycap-btn {
+  /*
+   * The box, built the way `src/ui/field.css` builds a zone's:
+   * `--app-touch-rows` is how many grid rows it may claim, `--app-touch-bias`
+   * says where the drawn row sits inside it (0 at the top so it grows down,
+   * 1 at the bottom so it grows up, 0.5 centred), and `min-height: 100%`
+   * keeps it at least as tall as the row it is painted on.
+   */
+  --app-touch-height: min(
+    44px,
+    calc(var(--vtx-cell-h) * var(--app-touch-rows, 1))
+  );
+
   display: block;
+  position: relative;
+  top: calc((100% - var(--app-touch-height)) * var(--app-touch-bias, 0));
   width: 100%;
-  height: 100%;
+  height: var(--app-touch-height);
+  min-height: 100%;
   padding: 0;
   margin: 0;
   border: 0;
@@ -12,6 +82,33 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   z-index: 3;
+}
+
+/*
+ * Row 24's bar: the thumb target flat, hanging below the last row.
+ *
+ * No `min()` against a row budget, because there is no neighbour under row 24
+ * to keep clear of — the grid ends there. The bias stays 0, so the box starts
+ * on the drawn row and every pixel it adds is outside the page.
+ */
+.app-keycap-btn--bar {
+  --app-touch-height: 44px;
+  --app-touch-bias: 0;
+}
+
+/*
+ * Let that overhang out of the display, and nothing else.
+ *
+ * `clip` rather than `hidden` so the clip edge can be moved: it is the one
+ * overflow value `overflow-clip-margin` applies to. The margin is the thumb
+ * target, which is the most the bar can ever hang by, so anything drawn
+ * further off the grid than a keycap reaches is still cut off — and
+ * `Then the screen fits the 40 by 25 grid` reads placements out of the DOM
+ * rather than off the pixels, so it catches those whatever the clip does.
+ */
+.app__screen .vtx-display {
+  overflow: clip;
+  overflow-clip-margin: 44px;
 }
 
 .app-keycap-btn:focus-visible {

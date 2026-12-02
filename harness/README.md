@@ -38,20 +38,19 @@ project dependencies — so running one meant a symlink and a `CHROME_PATH`.
 
 ## What did not survive the move
 
-Two things, recorded here rather than quietly dropped:
+One thing, recorded here rather than quietly dropped:
 
-1. **Is a row-24 keycap really 44 px?** It is not: `.app-keycap-btn`
-   (`src/ui/terminal/keycap-bar.css`) is `height: 100%` of a single grid row,
-   about 12 px on a Pixel 7, where an input zone grows a five-row tap box out
-   of its own row. Row 24 is the last row and `.vtx-display` clips, so a
-   keycap can only grow upwards into the menu above it, which would take that
-   menu's taps. The probe only _printed_ this number, so nothing ever failed
-   on it. Giving row 24 a thumb-sized target is a layout change with its own
-   scenarios, not a line in this file.
+**Viewports other than the two projects.** The probes swept 375x812,
+412x915, 812x375 and five short viewports; the suite runs desktop Chrome
+and a Pixel 7 (412x915). Landscape and the short-viewport fit arithmetic
+are not covered. Adding either is a third project in
+`playwright.config.ts` — the features and steps are already shared, so it
+costs a `defineBddProject` entry and nothing else.
 
-2. **Viewports other than the two projects.** The probes swept 375x812,
-   412x915, 812x375 and five short viewports; the suite runs desktop Chrome
-   and a Pixel 7 (412x915). Landscape and the short-viewport fit arithmetic
-   are not covered. Adding either is a third project in
-   `playwright.config.ts` — the features and steps are already shared, so it
-   costs a `defineBddProject` entry and nothing else.
+The probe's other unasserted measurement — is a row-24 keycap really 44 px —
+is now a scenario: `Scenario Outline: Every verb on row 24 is a thumb-sized
+tap target` in `e2e/features/input.feature`, over the same page list as the
+fit outline. It did not hold when the probes were retired (a keycap was one
+grid row high, about 12 px on a Pixel 7); `src/ui/terminal/keycap-bar.css`
+is where it was made to, and `docs/mobile-notes.md` §12 is why it had to be
+made there rather than in the component.
