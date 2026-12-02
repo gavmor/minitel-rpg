@@ -336,3 +336,91 @@ Feature: The Home Terminal on a 0-minute line
       | locale | bureau                         |
       | fr     | BUREAU DE PREVISION DES DELITS |
       | en     | BUREAU OF OFFENCE PREDICTION   |
+
+  # --- tidying the inbox from the menu the flyer prints ---------------------
+  #
+  # Every verb a flyer offers is on the page as a numbered entry as well as on
+  # a keycap, because a thumb has no SUITE key while a flyer is open. This is
+  # that route, end to end: page the two-page flyer both ways, leave it, bin
+  # both flyers, then redeem the coupon — which empties the inbox and leaves
+  # the mailbox with nothing but the row that says so.
+
+  @edge:layer0-inbox-check:INBOX_ITEM>INBOX_ITEM @edge:layer0-inbox-check:INBOX_ITEM>MAILBOX
+  Scenario Outline: the subscriber empties the inbox from the flyers' own menus
+    Given the terminal is switched on in "<locale>" at the "inbox"
+    When the subscriber chooses the MAILBOX entry
+    And the subscriber chooses the JUNK-1 entry
+    Then the screen shows "1/2"
+    When the subscriber chooses the NEXT entry
+    Then the screen shows "2/2"
+    And the screen shows "<page2>"
+    When the subscriber chooses the PREV entry
+    Then the screen shows "1/2"
+    And the screen shows "<page1>"
+    When the subscriber chooses the BACK entry
+    Then the screen shows "<mailbox>"
+    And the screen shows "<three>"
+    When the subscriber chooses the JUNK-1 entry
+    And the subscriber chooses the DELETE entry
+    Then the status row shows "<cleared>"
+    And the screen shows "<two>"
+    # The flyer that was second is first now, and has a single page: its menu
+    # offers neither NEXT nor PREV, only the bin and the way back.
+    When the subscriber chooses the JUNK-1 entry
+    And the subscriber chooses the DELETE entry
+    Then the screen shows "<one>"
+    And the screen shows "<coupon>"
+    When the subscriber chooses the SWEEPSTAKES entry
+    And the subscriber types "MOREAU" into the SWEEPSTAKES_NAME zone
+    And the subscriber presses "ENVOI"
+    Then the balance is 5 minutes
+    When the subscriber chooses the MAILBOX entry
+    Then the screen shows "<none>"
+    And the screen shows "<empty>"
+
+    Examples: in French
+      | locale | page1                              | page2           | mailbox           | three             | cleared     | two               | one               | coupon                       | none              | empty                 |
+      | fr     | VOUS N'AVEZ RIEN FAIT. PAS ENCORE. | ASSUR-PREV S.A. | BOITE AUX LETTRES | MESSAGES RECUS: 3 | PUB EFFACEE | MESSAGES RECUS: 2 | MESSAGES RECUS: 1 | [5 MN GRATUITES] TIRAGE 3615 | MESSAGES RECUS: 0 | AUCUN MESSAGE DEPOSE. |
+
+    Examples: in English
+      | locale | page1                             | page2             | mailbox | three                | cleared      | two                  | one                  | coupon                   | none                 | empty             |
+      | en     | YOU HAVE DONE NOTHING WRONG. YET. | CIVIC-SHIELD LTD. | MAILBOX | MESSAGES RECEIVED: 3 | JUNK CLEARED | MESSAGES RECEIVED: 2 | MESSAGES RECEIVED: 1 | [5 FREE MIN] 3615 RAFFLE | MESSAGES RECEIVED: 0 | NO MESSAGE FILED. |
+
+  # --- a line with minutes on it, before the coupon is ever opened ----------
+  #
+  # The 0-minute line is what makes the raffle the only way in. A line that
+  # still has units on it does not need the coupon at all: 3615 PRECOG can be
+  # dialled straight from the Home Terminal, no summons posted and no prize
+  # accepted. Sent with the dialer's own [ENVOI] pill, which is the one a
+  # thumb reaches for — row 24's keycap is the route the scenarios above take.
+
+  Scenario Outline: a credited line reaches the Bureau without accepting the prize
+    Given the line starts with 10 minutes
+    And the terminal is switched on in "<locale>" at the "inbox"
+    Then the balance is 10 minutes
+    And the screen does not show "<summons>"
+    When the subscriber types "3615 PRECOG" into the SERVICE_CODE zone
+    And the subscriber presses the "ENVOI" pill
+    Then the screen shows "<desk>"
+    And the screen shows "VALLOIS"
+    And the screen shows "<subscriber>"
+    And the balance is 30 minutes
+
+    Examples: in French
+      | locale | summons                   | desk      | subscriber     |
+      | fr     | 3615 PRECOG - CONVOCATION | POSTE 1/3 | ABONNE: DURAND |
+
+    Examples: in English
+      | locale | summons               | desk     | subscriber         |
+      | en     | 3615 PRECOG - SUMMONS | DESK 1/3 | SUBSCRIBER: DURAND |
+
+  # The Home Terminal's index has one page in front of it and no bulletin, so
+  # the forward key goes to the mailbox. No keycap carries SUITE here, so this
+  # is the desk's route only; the thumb's route to the same page is the
+  # MAILBOX entry the scenarios above take.
+  @desktop
+  Scenario: SUITE from the Home Terminal index opens the only page it has
+    Given the terminal is switched on in "fr" at the "inbox"
+    When the subscriber presses "SUITE" on the keyboard
+    Then the page header reads "BOITE AUX LETTRES"
+    And the screen shows "MESSAGES RECUS: 3"

@@ -372,3 +372,113 @@ Feature: Vallois hands the desk over, one shift at a time
       | locale | desk      |
       | fr     | POSTE 1/3 |
       | en     | DESK 1/3  |
+
+  # --- how far the forward key goes inside a shift -------------------------
+  #
+  # SUITE is the Minitel's "next page", and in a shift there is very little
+  # next: the index pages forward to the bulletin, and the bulletin is the
+  # end of it, because shifts 1 and 2 have no access log to page on to. The
+  # guide is outside the chain altogether. No keycap carries SUITE on any of
+  # the three pages, so this is the desk's route; a thumb simply never sees
+  # the verb.
+  @desktop
+  Scenario Outline: SUITE walks the shift forward until the shift runs out of pages
+    Given the terminal is switched on in "<locale>" at the "briefing"
+    When the subscriber presses "SUITE" on the keyboard
+    Then the page header reads "<bulletin>"
+    And the screen shows "PC-4410"
+    When the subscriber presses "SUITE" on the keyboard
+    Then the terminal reports "<noEffect>"
+    And the page header reads "<bulletin>"
+    When the subscriber presses "SOMMAIRE" on the keyboard
+    And the subscriber chooses the GUIDE entry
+    Then the page header reads "<guide>"
+    When the subscriber presses "SUITE" on the keyboard
+    Then the terminal reports "<noEffect>"
+    And the page header reads "<guide>"
+
+    Examples: in French
+      | locale | bulletin                | guide            | noEffect          |
+      | fr     | BULLETIN DES PREVISIONS | GUIDE DU SERVICE | TOUCHE SANS EFFET |
+
+    Examples: in English
+      | locale | bulletin            | guide                | noEffect           |
+      | en     | PREDICTION BULLETIN | GUIDE TO THE SERVICE | KEY WITHOUT EFFECT |
+
+  # The last shift is the one that unlocks the access log, and the log is
+  # where the shift ends: the briefing has no mailbox behind it. Row 24 says
+  # so by painting no SUITE keycap at all, and the keyboard says so by
+  # beeping — the same withholding read from the thumb's side and the desk's.
+  @desktop
+  Scenario: the last shift's access log is the end of the line
+    Given the terminal is switched on in "fr" at the "briefing"
+    When the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4410
+    And the subscriber requests an intervention on PC-4410 naming "BERNARD, LUC" at "PL. 75005-A"
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    And the subscriber presses "ENVOI"
+    And the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4411
+    And the subscriber files a correction against PC-4411 reading "RAPPORTS MINORITAIRES CONCORDANTS"
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    And the subscriber presses "ENVOI"
+    And the subscriber chooses the LOG entry
+    Then the page header reads "JOURNAL D'ACCES"
+    And the "SUITE" key is not offered
+    When the subscriber presses "SUITE" on the keyboard
+    Then the terminal reports "TOUCHE SANS EFFET"
+    And the page header reads "JOURNAL D'ACCES"
+    And the screen shows "CONSULTE PAR LAMBERT"
+
+  # --- what the terminal remembers between visits --------------------------
+  #
+  # Nothing in the address bar is the address a reader actually types, and it
+  # is the only one that asks the terminal what it remembers: `?mode=` is the
+  # harness's own shortcut into a layer. A first visit has nothing stored and
+  # starts where the story starts; a visit after the desk has been handed
+  # over skips the whole of it (`precog.onboarding-done`, `src/ui/mode.ts`).
+
+  Scenario: a first visit with nothing in the address bar opens the Home Terminal
+    When the terminal is switched on with the query "lang=fr&baud=off&seed=1"
+    Then the screen shows "POSTE ABONNE"
+    And the screen shows "CREDIT A 0 MN."
+    And the screen does not show "VALLOIS"
+    And the balance is 0 minutes
+    And the address bar has no "mode" parameter
+
+  Scenario: a subscriber who has finished the briefing comes back to the live service
+    Given the terminal is switched on in "fr" at the "briefing"
+    When the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4410
+    And the subscriber requests an intervention on PC-4410 naming "BERNARD, LUC" at "PL. 75005-A"
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    And the subscriber presses "ENVOI"
+    And the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4411
+    And the subscriber files a correction against PC-4411 reading "RAPPORTS MINORITAIRES CONCORDANTS"
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    And the subscriber presses "ENVOI"
+    And the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4412
+    And the subscriber annuls PC-4412
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "LE POSTE EST A VOUS."
+    When the terminal is switched on with the query "lang=fr&baud=off&seed=1"
+    Then the screen shows "N.1"
+    And the screen shows "BUREAU DE PREVISION DES DELITS"
+    And the screen does not show "VALLOIS"
+    And the screen does not show "POSTE ABONNE"
+    And the balance is 30 minutes
+    And the index menu lists:
+      | BULLETIN |
+      | LOG      |
+      | MAILBOX  |
+      | MESSAGE  |
+      | CLOSE    |
+      | GUIDE    |
+      | KIOSQUE  |

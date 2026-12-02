@@ -53,6 +53,19 @@ export const MENU_ENTRY: Readonly<Record<string, Bilingual>> = {
   },
   /** The Kiosque's way back to the Bureau. */
   PRECOG: { fr: '3615 PRECOG - RECONNEXION', en: '3615 PRECOG - RECONNECT' },
+  /**
+   * The actions a Layer 0 flyer prints under itself (`inboxItemMenuEntries`,
+   * `src/ui/pages/terminal.ts`) — the on-screen twins of SUITE, RETOUR and
+   * ANNULATION, and the only route a thumb has to any of the three while a
+   * flyer is open.
+   *
+   * NEXT and PREV are offered one at a time: a flyer on its first page offers
+   * NEXT, on its last PREV, and a one-page flyer offers neither.
+   */
+  NEXT: { fr: 'PAGE SUIVANTE', en: 'NEXT PAGE' },
+  PREV: { fr: 'PAGE PRECEDENTE', en: 'PREVIOUS PAGE' },
+  DELETE: { fr: 'EFFACER CE MESSAGE', en: 'DELETE MESSAGE' },
+  BACK: { fr: 'RETOUR A LA BOITE', en: 'BACK TO INBOX' },
 };
 
 /**

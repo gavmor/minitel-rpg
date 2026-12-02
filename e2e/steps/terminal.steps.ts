@@ -184,6 +184,21 @@ When(
   },
 );
 
+/**
+ * Move the focus onto a row-24 keycap, the way the Tab key does.
+ *
+ * Its own sentence rather than part of a press, because the scenarios that
+ * use it are about what happens *next*: a keycap is a real button, so the
+ * keyboard's Enter and Space already activate it, and the Minitel bindings on
+ * `window` must not fire the same verb a second time.
+ */
+When(
+  'the subscriber moves the focus to the {string} key',
+  async ({ terminal }, legend: string) => {
+    await terminal.keys.focus(asLegend(legend));
+  },
+);
+
 // --- When: the menus -------------------------------------------------------
 
 When('the subscriber chooses {string}', async ({ terminal }, label: string) => {

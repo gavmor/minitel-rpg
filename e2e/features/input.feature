@@ -115,6 +115,38 @@ Feature: Every verb reachable by keyboard and by thumb
     And the balance is 30 minutes
 
   @desktop
+  Scenario: A Minitel key pressed over the shortcut page leaves the page behind it alone
+    Given the terminal is switched on in "fr" at the "service"
+    When the subscriber presses the "?" key
+    Then the page header reads "RACCOURCIS CLAVIER"
+    When the subscriber presses "SOMMAIRE" on the keyboard
+    And the subscriber presses "SUITE" on the keyboard
+    Then the page header reads "RACCOURCIS CLAVIER"
+    When the subscriber presses the "?" key
+    Then the page header reads "SOMMAIRE"
+    And the screen shows "BULLETIN DES PREVISIONS"
+    And the balance is 30 minutes
+
+  # A keycap is a real button, so the keyboard already activates the focused
+  # one; the bindings on `window` see the same Enter and must let it pass, or
+  # the verb fires twice. Twice here would be visible: the first ENVOI
+  # answers the summons and the second would page the shift's index straight
+  # on to its bulletin.
+  @desktop
+  Scenario: Enter on a keycap the Tab key reached answers once, not twice
+    Given the terminal is switched on in "fr" at the "inbox"
+    When the subscriber chooses the MAILBOX entry
+    And the subscriber chooses the SWEEPSTAKES entry
+    And the subscriber types "MOREAU" into the SWEEPSTAKES_NAME zone
+    And the subscriber presses "ENVOI"
+    Then the footer hint mentions "3615 PRECOG"
+    When the subscriber moves the focus to the "ENVOI" key
+    And the subscriber presses the "Enter" key
+    Then the page header reads "SOMMAIRE"
+    And the screen shows "POSTE 1/3"
+    And the screen shows "BIENVENUE, LAUREAT."
+
+  @desktop
   Scenario: A letter typed into a form zone is text, not a shortcut
     Given the terminal is switched on in "fr" showing the "message form"
     When the subscriber types "GILLES" into the "Destinataire" zone

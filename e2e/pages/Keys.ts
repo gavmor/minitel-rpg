@@ -118,6 +118,18 @@ export class Keys {
     await this.pill(legend).click();
   }
 
+  /**
+   * Put the keyboard focus on a keycap, the way the Tab key does.
+   *
+   * For the scenarios about what the keyboard must *not* do: a keycap is a
+   * real `<button>`, so Enter and Space on a focused one are already the
+   * button's own activation, and the `window` bindings have to keep their
+   * hands off or the verb fires twice (`src/ui/shortcuts.ts`).
+   */
+  async focus(legend: Legend): Promise<void> {
+    await this.key(legend).focus();
+  }
+
   /** Press a key the way a reader with a keyboard does. Desktop only. */
   async pressOnKeyboard(legend: Legend): Promise<void> {
     const physical = KEYBOARD[legend];
