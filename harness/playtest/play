@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The player's only handle on the terminal. PLAY_PORT is set by the harness.
+cmd="${1:-screen}"; shift || true
+args=()
+for a in "$@"; do args+=(--data-urlencode "a=$a"); done
+curl -s --get --max-time 30 --data-urlencode "cmd=$cmd" "${args[@]}" "http://127.0.0.1:${PLAY_PORT}/"
+echo
