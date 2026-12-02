@@ -254,3 +254,27 @@ On acceptance:
    numbers.
 
 Reproduce any row above with `pnpm run e2e:coverage` at the named branch.
+
+### Reproducing the measurements
+
+Four local scratch branches, not pushed (same convention as `t_65aa5ac3`),
+all off `662961a`:
+
+| branch | row in §4's table |
+| --- | --- |
+| `scratch/t_75a7c8c2-base` | baseline |
+| `scratch/t_75a7c8c2-instrument-a` | (a) extract + glob |
+| `scratch/t_75a7c8c2-instrument-b` | (b) 35 hints |
+| `scratch/t_75a7c8c2-composite` | composite (recommended) |
+
+Each carries one rig-only change that is **not** part of any proposal and
+must not be landed: `playwright.config.ts`'s `PORT` reads `PREVIEW_PORT` so
+concurrent cards on this box do not kill each other's preview server
+(`--strictPort` on a shared 4173). `src/**` is otherwise untouched outside
+the instrument under test.
+
+Two throwaway scripts used to read the numbers back out of
+`coverage/coverage-final.json` live on those branches as
+`scripts/residue-inventory.ts` and `scripts/compare-snapshots.ts`. They are
+measurement scaffolding, not tooling to maintain, and are deliberately not
+proposed for `main`.
