@@ -130,7 +130,36 @@ unclassified and nothing is counted twice.
 > `capabilities.ts` (1) and small drift elsewhere — plus **8** in `store.ts`,
 > not the 7 this table records. `0002-structure-layer-residue.md` proposes how
 > to retire the 140 of those that are this residue, with measured before/after
-> for each instrument. **Proposed, not accepted; nothing is landed.**
+> for each instrument.
+>
+> **Landed (`t_d687b4e8`), and all 140 are retired.** Decision 0002 was
+> accepted with amendments and is on `main` as three commits — the extraction
+> and dedupe into `src/game/structure/guards.ts` with a conformance test on
+> its membership rule, the one glob that excludes it, and six whole-function
+> `istanbul ignore` hints in `regions.ts`, `registry.ts` and `store.ts`. One
+> full green run (697 scenarios, 0 failed; 366/366 Vitest) measured the
+> result:
+>
+> | | % stmts | % branch | % funcs | % lines | denominator | uncovered |
+> | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+> | before (`af3aeec`) | 66.62 | 49.02 | 73.11 | 67.17 | 4 816 | 1 873 |
+> | **after** | **67.53** | **50.76** | **79.37** | **67.86** | **4 657** | **1 733** |
+>
+> Functions is the axis that moves, +6.26 pp, which is the right shape for a
+> change whose subject is predicates nothing calls. Every file in the lane
+> reads 100 % on all four axes; the 6 items left in `src/game/structure/` are
+> `entry.ts` (5) and `capabilities.ts` (1) and belong to other cards.
+>
+> **These are not decision 0002's published numbers, and the difference is
+> the baseline, not the instrument.** The record measured from `662961a`
+> (66.27 / 48.25 / 72.35 / 66.91, denominator 4 823) and predicted
+> 67.17 / 49.96 / 78.52 / 67.59 over 4 664. `main` has since gained
+> `ce91ae1` (the deep-link scenarios) and `c6c851f` (the `start.accessLog`
+> hint), which moved the baseline on their own. The instrument's own effect
+> is identical to the record's to the item: **−159 denominator, −140
+> uncovered, 140 of 140 retired**, in both measurements. Quote the `af3aeec`
+> row above as the before, not 0001's.
+
 
 ## 5. Three root causes explain most of the gap
 
@@ -245,6 +274,42 @@ as test-only material under `src/`, the same class as `fixtures.ts` and
 > a separate card. **Revisit trigger:** if a shipped consumer of
 > `reachableEdges` is ever wired, the guards become scenario-reachable and both
 > globs come out again.
+>
+> ### Decision on the residue — ratified (`t_00eaba0a`, decision 0002), landed (`t_d687b4e8`)
+>
+> The 129 were 140 when counted rather than projected, and they are retired.
+> The guards are no longer scattered through files whose other half is live:
+> `src/game/structure/guards.ts` holds every `Guard` and guard factory, and
+> one glob takes that file. Naming the predicates once also deleted seven
+> duplicate closures outright — that part is not an exclusion at all, and it
+> is the half of the change that would be worth keeping if the glob were
+> refused. Three placements no glob can reach by path — `spokeRegions` /
+> `moduleRegions`, `structureById` / `structuresByPattern`, and the two
+> `store.ts` computeds — carry six whole-function `istanbul ignore` hints
+> instead. `store.test.ts`'s four `reachableEdges` tests still run: a hint
+> changes what is counted, never what executes.
+>
+> The membership rule that makes the glob safe — guards and only guards, with
+> nodes, edges and `effect.cost` staying in the spec files where
+> `capabilitiesOf()` reads them — is enforced by `structure.test.ts`'s
+> "guards.ts membership rule", not just stated in the file's header. An
+> export that is not a `Guard`, a listed factory returning one, or one of the
+> three named `StageCount` accessors fails the suite by name.
+>
+> **Revisit trigger (decision 0002, amendment 1 — the same one above, and it
+> governs this work more directly).** If a shipped consumer of
+> `reachableEdges` is ever wired — F5 adopting decision 0001's option 1 — the
+> guard predicates become scenario-reachable and **every instrument of
+> decision 0002 is void**: the `src/game/structure/guards.ts` glob comes out
+> of `coverage.exclusions.ts`, and **all six** `istanbul ignore` hints come
+> out of `regions.ts`, `registry.ts` and `store.ts`. The guards are precisely
+> what such a consumer would begin evaluating, so the trigger binds the glob
+> and the six hints at least as strongly as it binds decision 0001's two
+> globs. The glob is a commit of its own — "Take the guard predicates out of
+> the Gherkin denominator" — so that firing the trigger is a one-line
+> `git revert` that leaves the extraction, the dedupe and the conformance
+> test standing.
+
 
 **(c) The harness always boots with `?baud=off` — 19 items.**
 `e2e/pages/Terminal.ts` sets `baud=off` on every navigation (deliberately: a
@@ -766,6 +831,21 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (2): `483 (anonymous_18)`; `510 (anonymous_19)`
 - **branch arms** (2): `513:18 cond-expr arm 1/2`; `513:69 cond-expr arm 2/2`
 
+> **`t_d687b4e8` — 8 items (the count at `662961a`; this table's 7 was
+> measured at `64d3eed`), retired by two whole-function `istanbul ignore`
+> hints on the `structureState` and `reachableEdges` computeds.** Istanbul
+> files coverage by path and these two cannot leave `store.ts`, so the
+> `guards.ts` glob cannot reach them; a hint on the whole computed is the
+> only instrument at the right granularity. **`store.test.ts`'s four
+> `reachableEdges` tests are untouched and still execute** — the hint
+> changes what is counted, never what runs, so the declared-graph-vs-live-
+> store check survives intact.
+>
+> **Revisit trigger:** both hints come out with the `guards.ts` glob if a
+> shipped consumer of `reachableEdges` is wired — which is exactly what
+> would make these two bodies run. See §5(b).
+
+
 **Bucket 1 — dead code** (2 items)
 
 > `playerName` getter on the public game object: no reader in `src/`.
@@ -916,6 +996,15 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (9): `67 (anonymous_1)`; `72 (anonymous_3)`; `80 (anonymous_5)`; `85 (anonymous_6)`; `117 (anonymous_7)`; `127 (anonymous_8)`; `139 (anonymous_9)`; `268 (anonymous_13)`; `274 (anonymous_14)`
 - **branch arms** (10): `67:32 binary-expr arm 1/2`; `67:44 binary-expr arm 2/2`; `72:32 binary-expr arm 1/2`; `72:44 binary-expr arm 2/2`; `80:34 binary-expr arm 1/2`; `80:45 binary-expr arm 2/2`; `268:37 binary-expr arm 1/2`; `268:54 binary-expr arm 2/2`; `274:37 binary-expr arm 1/2`; `274:54 binary-expr arm 2/2`
 
+> **`t_d687b4e8` — zero left; the file reads 100 % on all four axes.** Every
+> item above was a guard predicate and every one moved to `guards.ts`. Three
+> of them were duplicates of predicates `live.ts` also wrote out and are
+> simply gone: `filed` / `unfiled` / `affords` / `hasSelection` /
+> `onLaterPage` / `onFirstPage` are written once now. What stays here is the
+> stage table, its nodes and its edges, which `capabilitiesOf()` reads and
+> the suite exercises.
+
+
 ### `src/game/structure/capabilities.ts`
 
 1 uncovered item.
@@ -998,6 +1087,31 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (19): `25 nodeIds`; `26 (anonymous_1)`; `30 nodeById`; `34 (anonymous_3)`; `47 nodeForPage`; `51 (anonymous_5)`; `57 edgeIsOpen`; `70 edgesFrom`; `75 (anonymous_8)`; `79 edgesTo`; `84 (anonymous_10)`; `91 reachableFrom`; `107 distanceFrom`; `134 reachableWithout`; `156 regionsOf`; `158 (anonymous_15)`; `159 (anonymous_16)`; `163 sinkNodes`; `167 (anonymous_18)`
 - **branch arms** (17): `52:11 binary-expr arm 1/2`; `52:39 binary-expr arm 2/2`; `61:2 if-path`; `62:2 if-path`; `75:39 binary-expr arm 1/2`; `75:58 binary-expr arm 2/2`; `84:39 binary-expr arm 1/2`; `84:54 binary-expr arm 2/2`; `116:18 binary-expr arm 1/2`; `116:39 binary-expr arm 2/2`; `118:6 if-path`; `141:2 if-path`; `147:6 if-path`; `147:10 binary-expr arm 1/2`; `147:31 binary-expr arm 2/2`; `157:10 binary-expr arm 1/2`; `157:31 binary-expr arm 2/2`
 
+### `src/game/structure/guards.ts`
+
+**Excluded — guard predicates, no user path** (85 items counted before the
+glob, 66 of them uncovered)
+
+> Every `Guard` and guard factory in the structure layer, collected so this
+> reason can be stated once instead of 112 times. A `Guard`'s `test()` is
+> evaluated only by `edgesFrom()`, whose only non-test caller is `store.ts`'s
+> unsubscribed `reachableEdges` computed, so no user action executes one.
+> Same class as `conformance.ts` and `graph.ts` and the same rule-4 ground.
+> Excluded by glob in `coverage.exclusions.ts`; see decision 0002.
+>
+> The glob also discards 19 *covered* items — the factories and the
+> `const … = guard(…)` initialisers do run at module load — which **lowers**
+> the reported percentage rather than flattering it. That is the price, and
+> it is paid in the right direction.
+>
+> What may live behind the glob is not left to the file's header:
+> `structure.test.ts`'s "guards.ts membership rule" fails on any export that
+> is not a `Guard`, a listed factory returning one, or one of the three named
+> `StageCount` accessors.
+>
+> **Revisit trigger:** wire a shipped consumer of `reachableEdges` and this
+> glob comes out, along with the six hints below. See §5(b).
+
 ### `src/game/structure/layer0.ts`
 
 45 uncovered items.
@@ -1009,6 +1123,13 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **lines** (11): 77, 191, 197, 210, 216, 222, 228, 267, 277, 287, 297
 - **functions** (12): `72 (anonymous_0)`; `76 (anonymous_1)`; `191 (anonymous_2)`; `197 (anonymous_3)`; `210 (anonymous_4)`; `216 (anonymous_5)`; `222 (anonymous_6)`; `228 (anonymous_7)`; `267 (anonymous_8)`; `277 (anonymous_9)`; `287 (anonymous_10)`; `297 (anonymous_11)`
 - **branch arms** (22): `72:42 binary-expr arm 1/2`; `72:53 binary-expr arm 2/2`; `77:9 binary-expr arm 1/2`; `77:34 binary-expr arm 2/2`; `77:43 binary-expr arm 1/2`; `77:54 binary-expr arm 2/2`; `191:43 binary-expr arm 1/2`; `191:63 binary-expr arm 2/2`; `216:37 binary-expr arm 1/2`; `216:54 binary-expr arm 2/2`; `222:37 binary-expr arm 1/2`; `222:54 binary-expr arm 2/2`; `228:37 binary-expr arm 1/2`; `228:54 binary-expr arm 2/2`; `267:38 binary-expr arm 1/2`; `267:49 binary-expr arm 2/2`; `277:38 binary-expr arm 1/2`; `277:49 binary-expr arm 2/2`; `287:38 binary-expr arm 1/2`; `287:49 binary-expr arm 2/2`; `297:38 binary-expr arm 1/2`; `297:49 binary-expr arm 2/2`
+
+> **`t_d687b4e8` — zero left; the file reads 100 % on all four axes.** All
+> 45 were guard predicates and all 45 moved to `guards.ts`. Four of the
+> twelve functions were copies of `affords(cost)` written out per service
+> tariff; the four `SERVICE_*` edges now share one factory. The spec — its
+> nodes, its edges and its `effect.cost` — stays here and stays counted.
+
 
 ### `src/game/structure/live.ts`
 
@@ -1022,6 +1143,13 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (8): `67 (anonymous_1)`; `71 (anonymous_2)`; `72 (anonymous_3)`; `79 (anonymous_4)`; `85 (anonymous_5)`; `101 (anonymous_7)`; `190 (anonymous_8)`; `196 (anonymous_9)`
 - **branch arms** (20): `67:34 binary-expr arm 1/2`; `67:45 binary-expr arm 2/2`; `72:3 binary-expr arm 1/2`; `72:14 binary-expr arm 2/2`; `73:11 binary-expr arm 1/2`; `73:40 binary-expr arm 2/2`; `86:3 binary-expr arm 1/2`; `86:10 binary-expr arm 1/2`; `86:21 binary-expr arm 2/2`; `86:34 binary-expr arm 2/2`; `86:40 binary-expr arm 1/2`; `86:51 binary-expr arm 2/2`; `102:5 binary-expr arm 1/2`; `102:12 binary-expr arm 1/2`; `102:23 binary-expr arm 2/2`; `102:37 binary-expr arm 2/2`; `190:37 binary-expr arm 1/2`; `190:54 binary-expr arm 2/2`; `196:37 binary-expr arm 1/2`; `196:54 binary-expr arm 2/2`
 
+> **`t_d687b4e8` — zero left; the file reads 100 % on all four axes.** All
+> 34 moved to `guards.ts`, and this is the file where the duplication was
+> plainest: `affords` and `hasSelection` were written here *and* in
+> `briefing.ts`, character for character, and lines 190 / 196 were two of
+> the seven copies of the two pagination predicates. The LIVE spec keeps its
+> nodes and edges.
+
 ### `src/game/structure/regions.ts`
 
 11 uncovered items.
@@ -1034,6 +1162,20 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **functions** (4): `42 spokeRegions`; `43 (anonymous_3)`; `47 moduleRegions`; `48 (anonymous_5)`
 - **branch arms** (4): `43:10 binary-expr arm 1/2`; `43:31 binary-expr arm 2/2`; `48:10 binary-expr arm 1/2`; `48:31 binary-expr arm 2/2`
 
+> **`t_d687b4e8` — 12 items (the count at `662961a`), retired by two
+> whole-function `istanbul ignore` hints, and the bucket was wrong.** These
+> are not dead code: `conformance.ts` and `specs.test.ts` read them, which
+> makes them test-only material under `src/` — the same class as
+> `conformance.ts` itself. They stay in this file rather than moving into
+> `specs.test.ts` because `regions.ts` exists to centralise the spoke /
+> module prefix convention that `conformance.ts` also reads; scattering that
+> to save four counters is a worse trade than two reversible hints.
+> Decision 0002 §5 weighed the move and declined it. The file now reads
+> 100 % on all four axes.
+>
+> **Revisit trigger:** both hints come out with the `guards.ts` glob if a
+> shipped consumer of `reachableEdges` is wired. See §5(b).
+
 ### `src/game/structure/registry.ts`
 
 6 uncovered items.
@@ -1045,6 +1187,14 @@ line, function and branch arm Istanbul reported appears in exactly one.
 - **lines** (2): 71, 83
 - **functions** (4): `70 structureById`; `71 (anonymous_2)`; `80 structuresByPattern`; `83 (anonymous_5)`
 
+> **`t_d687b4e8` — 8 items (the count at `662961a`), retired by two
+> whole-function hints, same reclassification as `regions.ts` above:
+> test-only material, not dead code.** `structureForMode` sits between the
+> two and is live — the store boots through it — so it is deliberately left
+> counted. The file now reads 100 % on all four axes.
+>
+> **Revisit trigger:** both hints come out with the `guards.ts` glob. See §5(b).
+
 ### `src/game/structure/types.ts`
 
 1 uncovered item.
@@ -1054,6 +1204,12 @@ line, function and branch arm Istanbul reported appears in exactly one.
 > `ALWAYS.test()` — the always-open guard; nothing evaluates guards at runtime. It is the **guards** that are never evaluated, not the structure layer: `capabilitiesOf()` is live and load-bearing at `store.ts:443` and derives from node and edge *presence* and the declared `pattern`, never from a guard. The only evaluator of a guard is `edgesFrom()`, whose only non-test caller is `store.ts`'s `reachableEdges` computed, which no component subscribes to; signals compute lazily, so it never runs.
 
 - **functions** (1): `204 (anonymous_3)`
+
+> **`t_d687b4e8` — zero left.** `ALWAYS` is a guard, so it moved to
+> `guards.ts` with the others. `types.ts` keeps the `Guard` interface and
+> the `guard()` constructor and loses the only value it built; it reads
+> 100 % on all four axes.
+
 
 ### `src/i18n/index.ts`
 
