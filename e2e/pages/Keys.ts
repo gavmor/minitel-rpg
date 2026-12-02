@@ -25,6 +25,7 @@
  * key rather than a verb.
  */
 import { expect, type Locator, type Page as PwPage } from '@playwright/test';
+import { holdKey } from './rawInput';
 
 /** As printed on the keyboard of a Minitel 1B, and on row 24. */
 export type Legend =
@@ -137,6 +138,28 @@ export class Keys {
       throw new Error(`No keyboard shortcut is bound to ${legend}`);
     }
     await this.page.keyboard.press(physical);
+  }
+
+  /**
+   * Hold a key down, the way a reader waiting for a page does. Desktop only.
+   *
+   * The difference from {@link pressOnKeyboard} is auto-repeat: the operating
+   * system keeps sending `keydown` for as long as the key is down, and every
+   * one after the first carries `event.repeat`. `src/ui/shortcuts.ts` drops
+   * those, so a held SUITE turns one page rather than however many events the
+   * reader's repeat rate managed to fit into the moment they held it — which
+   * on this service is the difference between reading page 2 and shooting
+   * past the end of the dossier.
+   *
+   * See `pages/rawInput.ts` for why this one press needs CDP when no other
+   * does.
+   */
+  async holdOnKeyboard(legend: Legend): Promise<void> {
+    const physical = KEYBOARD[legend];
+    if (!physical) {
+      throw new Error(`No keyboard shortcut is bound to ${legend}`);
+    }
+    await holdKey(this.page, physical);
   }
 
   /**

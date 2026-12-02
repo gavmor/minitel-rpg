@@ -19,6 +19,7 @@
  * actually renders (a thumb needs 44 px; one grid row is a quarter of that).
  */
 import { expect, type Locator, type Page as PwPage } from '@playwright/test';
+import { composeText } from './rawInput';
 
 /**
  * Highest grid row a form zone may be drawn on.
@@ -64,6 +65,27 @@ export class Zone {
   /** Focus the zone the way a reader would: by tapping or clicking it. */
   async focus(): Promise<void> {
     await this.input.click();
+  }
+
+  /**
+   * Begin composing a word into the zone on an input method, and stop before
+   * accepting it.
+   *
+   * What a reader on a Japanese, Chinese, Korean or Vietnamese keyboard is
+   * doing for most of the time they are typing: the characters are in the
+   * zone and on the screen, but they are a *candidate* — not yet committed —
+   * and the keystroke that commits them is Enter. So while this composition
+   * is open, Enter means "yes, that word", and the terminal must not read it
+   * as ENVOI and file the form out from under them.
+   *
+   * Leaves the composition open on purpose, so the scenario can press Enter
+   * through the ordinary step and be pressing it in the state the reader is
+   * actually in. See `pages/rawInput.ts`.
+   */
+  async compose(text: string): Promise<void> {
+    await this.focus();
+    await composeText(this.page, text);
+    await this.expectValue(text);
   }
 
   /** What the zone currently holds. */

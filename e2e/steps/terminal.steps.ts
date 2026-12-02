@@ -164,6 +164,22 @@ When(
 );
 
 /**
+ * The same key, held down rather than tapped.
+ *
+ * A press and a hold are two different things to a keyboard: the second and
+ * every later `keydown` of a hold carries `event.repeat`, and the terminal
+ * drops those (`ignore`, `src/ui/shortcuts.ts`). So a reader who rests a
+ * thumb on SUITE for a moment turns one page, not however many their repeat
+ * rate fitted into it.
+ */
+When(
+  'the subscriber holds {string} on the keyboard',
+  async ({ terminal }, legend: string) => {
+    await terminal.keys.holdOnKeyboard(asLegend(legend));
+  },
+);
+
+/**
  * A physical key by its own name (`Home`, `PageDown`, `g`, `l`, `?`).
  *
  * Separate from the verb above because these scenarios are about the
@@ -250,6 +266,20 @@ When(
   'the subscriber taps the {string} zone',
   async ({ terminal }, label: string) => {
     await terminal.zone(label).focus();
+  },
+);
+
+/**
+ * Begin typing on an input method and stop before accepting the candidate.
+ *
+ * The zone shows the word, but it is not committed yet, and the key that
+ * commits it is Enter — so the scenario that follows this step presses Enter
+ * meaning *that word*, not ENVOI. See `pages/Zone.ts`.
+ */
+When(
+  'the subscriber composes {string} in the {zone} zone',
+  async ({ terminal }, value: string, key: string) => {
+    await terminal.zone(zoneLabel(key, terminal.locale)).compose(value);
   },
 );
 

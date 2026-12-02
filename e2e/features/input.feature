@@ -53,6 +53,22 @@ Feature: Every verb reachable by keyboard and by thumb
       | dossier    | Escape    | ANNULATION DE PAGE      |
       | bulletin   | Enter     | PC-4417                 |
 
+  # A hold is not a press. The operating system turns a key that is still
+  # down into a stream of further keydowns, and every one after the first
+  # carries `event.repeat`; `src/ui/shortcuts.ts` drops them, which is the
+  # difference between a reader who rested a thumb on SUITE reading page 2
+  # and one who shot past the end of the dossier without seeing it. Produced
+  # with `Input.dispatchKeyEvent { autoRepeat: true }` over CDP, because
+  # Playwright's `keyboard.press` can only send a clean single press — see
+  # `e2e/pages/rawInput.ts`.
+  @desktop
+  Scenario: A key held down turns one page, not a handful
+    Given the terminal is switched on in "fr" showing the "dossier"
+    Then the screen shows "PC-4417 RAPPORT 1/2"
+    When the subscriber holds "SUITE" on the keyboard
+    Then the screen shows "PC-4417 RAPPORT 2/2"
+    And the screen does not show "PC-4417 LECTURE DONNA"
+
   @desktop
   Scenario Outline: REPETITION redisplays the page it is pressed on
     Given the terminal is switched on in "fr" at the "service"
@@ -160,6 +176,21 @@ Feature: Every verb reachable by keyboard and by thumb
     When the subscriber types "3611" into the "Code service" zone
     And the subscriber presses the "Enter" key
     Then the page header reads "3611 ANNUAIRE"
+
+  # The same page, the same zone, the same four characters and the same key —
+  # and the opposite answer, because the characters have not been accepted
+  # yet. A reader on a Japanese, Chinese, Korean or Vietnamese keyboard spends
+  # most of their typing inside an open composition, where Enter means "yes,
+  # that word" and nothing else; the terminal reads `event.isComposing` and
+  # stands down (`src/ui/shortcuts.ts`), so the candidate is committed and the
+  # code is not dialled. Set up with `Input.imeSetComposition` over CDP — see
+  # `e2e/pages/rawInput.ts`.
+  Scenario: Enter that accepts an input-method candidate is not ENVOI
+    Given the terminal is switched on in "fr" showing the "kiosque"
+    When the subscriber composes "3611" in the SERVICE_CODE zone
+    And the subscriber presses the "Enter" key
+    Then the page header reads "3615 KIOSQUE"
+    And the screen does not show "3611 ANNUAIRE"
 
   Scenario Outline: Every form that opens a phone keyboard names the key that sends it
     Given the terminal is switched on in "fr" showing the "<page>"
