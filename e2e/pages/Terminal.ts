@@ -600,9 +600,19 @@ export class Terminal {
 
   /** The address bar's query, as the reader's browser currently holds it. */
   async addressParams(): Promise<URLSearchParams> {
-    return new URLSearchParams(
-      await this.page.evaluate(() => window.location.search),
-    );
+    return new URLSearchParams(await this.addressQuery());
+  }
+
+  /**
+   * The query exactly as it stands, `?` and all — `''` when there is none.
+   *
+   * Narrower than {@link addressParams} and not the same claim: a reader who
+   * arrived on a link whose only parameter was `?lang=` should be left with a
+   * bare address once the switcher has taken the language out of it, and
+   * `addressParams()` cannot tell `?` from nothing at all.
+   */
+  async addressQuery(): Promise<string> {
+    return this.page.evaluate(() => window.location.search);
   }
 
   /**

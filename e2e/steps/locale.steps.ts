@@ -74,3 +74,19 @@ Then(
       .toBe(value);
   },
 );
+
+/**
+ * The bare address: no `?`, not even an empty one.
+ *
+ * Separate from "has no `lang` parameter" because it is a separate promise.
+ * A link whose only parameter was the language should leave the reader on a
+ * clean address once they have chosen for themselves, and a leftover `?` is
+ * what a query rebuilt from an emptied parameter list looks like.
+ */
+Then('the address bar carries no query at all', async ({ terminal }) => {
+  await expect
+    .poll(() => terminal.addressQuery(), {
+      message: 'the address should be left bare, with no query string at all',
+    })
+    .toBe('');
+});

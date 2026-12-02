@@ -257,12 +257,23 @@ Feature: The 3615 Kiosque and the userspace Teletel services
       | 3615 taxi   |
       | 3615 fleurs |
 
-  Scenario: A world action without a target is refused and costs nothing
-    Given the terminal is switched on in "fr" showing the "3615 fleurs"
-    When the subscriber types "12/03 21:00" into the "Date et heure" zone
+  # Every service refuses a form it cannot act on, and each refuses a
+  # different emptiness: FLEURS wants a place, STAGE wants a name, and TAXI
+  # takes either and so is only empty when it has neither
+  # (`submitWorldAction`, src/game/store.ts).
+  Scenario Outline: A world action with no one and nowhere to act on is refused
+    Given the terminal is switched on in "fr" showing the "<page>"
+    When the subscriber types "12/03 21:00" into the SERVICE_WHEN zone
     And the subscriber presses "ENVOI"
     Then the terminal reports "SAISIE INCOMPLETE"
     And the status row shows "30 MN"
+    And the page header reads "<header>"
+
+    Examples:
+      | page        | header          |
+      | 3615 fleurs | 3615 TELEFLEURS |
+      | 3615 stage  | 3615 FORMATION  |
+      | 3615 taxi   | 3615 ALLO TAXI  |
 
   Scenario: A booked world action leaves the Bureau's public access log untouched
     Given the terminal is switched on in "fr" showing the "3615 fleurs"
@@ -306,6 +317,60 @@ Feature: The 3615 Kiosque and the userspace Teletel services
     And the subscriber chooses the CLOSE entry
     Then the screen shows "PC-4417 EN COURS -> CONSTATE"
     And the screen does not show "TEMOIN SUR PLACE"
+
+  # The other half of the same point, and the one a florist cannot make: a cab
+  # booked to the address on the page moves the subject away from it, so an
+  # honest prediction stops being true. TAXI takes a place *or* a name
+  # (`RELOCATE_OR_ALIBI`, src/game/services.ts); given a place code it is a
+  # relocation, and a relocation outranks everything but a valid intervention.
+  Scenario Outline: A cab to the dossier's own address takes the subject out of the prediction
+    Given the terminal is switched on in "<catalogue>" showing the "3615 taxi"
+    When the subscriber types "PL. 75015-C" into the SERVICE_TARGET zone
+    And the subscriber types "12/03 19:30" into the SERVICE_WHEN zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "<ordered>"
+    And the status row shows "<balance>"
+    When the subscriber chooses the PRECOG entry
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "<change>"
+    And the screen shows "<verdict>"
+    And the dossier PC-4417 is listed as PREVENTED
+
+    Examples: in French
+      | catalogue | ordered              | balance | change                      | verdict                             |
+      | fr        | TAXI COMMANDE  -5 MN | 25 MN   | PC-4417 EN COURS -> EMPECHE | DEPLACEMENT ORGANISE. FAIT EMPECHE. |
+
+    Examples: in English
+      | catalogue | ordered                | balance | change                       | verdict                                 |
+      | en        | CAB DISPATCHED  -5 MIN | 25 MIN  | PC-4417 PENDING -> PREVENTED | SUBJECT RELOCATED BY CAB. FACT AVERTED. |
+
+  # What the Bureau makes of the hour a booking was made for, which is the one
+  # field of these forms the player writes freehand. The dossier is dated
+  # `12/03 19:40` at `PL. 75015-C`, the window is half an hour either side
+  # (`matchesTimeWindow`, src/game/resolution.ts), and a booking the clock
+  # cannot read is kept and billed like any other — it simply never matches.
+  Scenario Outline: A booking is compared on the hour it names, if the hour is one
+    Given the terminal is switched on in "fr" showing the "3615 fleurs"
+    When the subscriber types "PL. 75015-C" into the SERVICE_TARGET zone
+    And the subscriber types "<when>" into the SERVICE_WHEN zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "LIVRAISON COMMANDEE  -5 MN"
+    And the status row shows "25 MN"
+    When the subscriber chooses the PRECOG entry
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "PC-4417 EN COURS -> <state>"
+    And the screen shows "<verdict>"
+
+    Examples: the hour on its own is still an hour
+      | when  | state    | verdict                                     |
+      | 19h35 | EMPECHE  | TEMOIN SUR PLACE (LIVRAISON). FAIT EMPECHE. |
+      | 21h00 | CONSTATE | AUCUNE INTERVENTION. FAIT CONSTATE.         |
+
+    Examples: a day the dossier is not on, and two clocks that do not exist
+      | when        | state    | verdict                             |
+      | 13/03 19:35 | CONSTATE | AUCUNE INTERVENTION. FAIT CONSTATE. |
+      | 25h99       | CONSTATE | AUCUNE INTERVENTION. FAIT CONSTATE. |
+      | 12/03 25:99 | CONSTATE | AUCUNE INTERVENTION. FAIT CONSTATE. |
 
   # --- returning ------------------------------------------------------------
 

@@ -146,6 +146,90 @@ Feature: Working an issue of the prediction bulletin
       | fr     | UNITES INSUFFISANTES | BULLETIN DES PREVISIONS |
       | en     | NOT ENOUGH UNITS     | PREDICTION BULLETIN     |
 
+  # The refusal above is the first minute of it; the two journeys below are
+  # the rest. A line that cannot pay is not a line that is locked out — every
+  # entry is still on the index, every form still opens and still takes what
+  # is typed into it, and the refusal lands on the one press that would have
+  # cost something. The subscriber finds out what they can afford by being
+  # told no, which is what a metered service feels like.
+
+  Scenario Outline: the last two minutes buy one read and nothing that follows it
+    Given the line starts with 2 minutes
+    And the terminal is switched on in "<locale>" at the "live"
+    When the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4418
+    Then the status row shows "<consulted>"
+    And the balance is 0 minutes
+    When the subscriber files a correction against PC-4418 reading "<reason>"
+    Then the status row shows "<refusal>"
+    And the screen shows "<correctionForm>"
+    And the balance is 0 minutes
+    When the subscriber presses "ANNUL."
+    And the subscriber annuls PC-4418
+    Then the status row shows "<refusal>"
+    And the screen shows "<cancellationForm>"
+    And the balance is 0 minutes
+    When the subscriber presses "ANNUL."
+    And the subscriber requests an intervention on PC-4418 naming "VERMEIL, SOLANGE" at "PL. 92044-A"
+    Then the status row shows "<refusal>"
+    And the screen shows "<interventionForm>"
+    And the balance is 0 minutes
+    When the subscriber presses "ANNUL."
+    And the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "<change>"
+    And the screen shows "<verdict>"
+
+    Examples: in French
+      | locale | consulted              | reason                        | refusal              | correctionForm     | cancellationForm   | interventionForm       | change                       | verdict                                |
+      | fr     | PC-4418 CONSULTE -2 MN | LIEU CONTREDIT PAR L'ANNUAIRE | UNITES INSUFFISANTES | CORRECTION DE PAGE | ANNULATION DE PAGE | DEMANDE D'INTERVENTION | PC-4418 EN COURS -> CONSTATE | PREVISION NON CONTESTEE. FAIT INSCRIT. |
+
+    Examples: in English
+      | locale | consulted                | reason                     | refusal          | correctionForm  | cancellationForm  | interventionForm     | change                      | verdict                               |
+      | en     | PC-4418 CONSULTED -2 MIN | PLACE CONTRADICTED BY ANNU | NOT ENOUGH UNITS | PAGE CORRECTION | PAGE CANCELLATION | INTERVENTION REQUEST | PC-4418 PENDING -> OCCURRED | PREDICTION UNCONTESTED. FACT ENTERED. |
+
+  # The same reader one minute later, with nothing left at all. Everything
+  # here is free to reach and none of it is free to do: the guide, the
+  # mailbox, the directory and a delivery each take the same answer, and the
+  # terminal leaves the reader exactly where they pressed.
+  Scenario Outline: a spent line opens every page and pays for none of them
+    Given the line starts with 0 minutes
+    And the terminal is switched on in "<locale>" at the "live"
+    Then the balance is 0 minutes
+    When the subscriber chooses the GUIDE entry
+    Then the status row shows "<refusal>"
+    And the page header reads "<index>"
+    When the subscriber chooses the MESSAGE entry
+    And the subscriber presses "ENVOI"
+    Then the status row shows "<incomplete>"
+    When the subscriber types "VALLOIS" into the RECIPIENT zone
+    And the subscriber types "<note>" into the MESSAGE_BODY zone
+    And the subscriber presses "ENVOI"
+    Then the status row shows "<refusal>"
+    And the screen shows "<messageForm>"
+    When the subscriber presses "ANNUL."
+    And the subscriber chooses the KIOSQUE entry
+    And the subscriber dials "3611 ANNU"
+    And the subscriber types "MARCHAND" into the ANNU_QUERY zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "<refusal>"
+    And the screen does not show "MARCHAND, CLAUDE"
+    When the subscriber presses "ANNUL."
+    And the subscriber dials "3615 FLEURS"
+    And the subscriber types "PL. 75012-B" into the SERVICE_TARGET zone
+    And the subscriber types "12/03 21:00" into the SERVICE_WHEN zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "<refusal>"
+    And the balance is 0 minutes
+
+    Examples: in French
+      | locale | refusal              | index    | incomplete        | note                       | messageForm       |
+      | fr     | UNITES INSUFFISANTES | SOMMAIRE | SAISIE INCOMPLETE | LE LIEU NE TIENT PAS.      | DEPOT DE MESSAGE  |
+
+    Examples: in English
+      | locale | refusal          | index | incomplete       | note                   | messageForm      |
+      | en     | NOT ENOUGH UNITS | INDEX | INCOMPLETE ENTRY | THE PLACE DOES NOT FIT | FILING A MESSAGE |
+
   # A verb the page does not offer has no keycap to tap, so this is a keyboard
   # claim: @desktop, pressing the bound function key. The phone's reading of
   # the same withholding is the scenario under it — the key is simply not
@@ -369,6 +453,61 @@ Feature: Working an issue of the prediction bulletin
       | fr     | AUCUNE LIGNE POUR CE NUMERO. | CONSULTE PAR DURAND |
       | en     | NO ENTRY FOR THIS NUMBER.    | CONSULTED BY DURAND |
 
+  # --- the mailbox -----------------------------------------------------------
+  #
+  # The mailbox is the one page of the service whose own menu opens another
+  # page (`onMailbox`, src/App.tsx): there is nothing to read in it until the
+  # subscriber has filed something, so the only thing it offers is the
+  # composer. A message is the one entry in the register that is about nobody
+  # — it carries no dossier reference, so the journal prints the service in
+  # the column the others print `PC-44xx` in.
+
+  @region:live:spoke:mailbox
+  Scenario Outline: a message filed from the mailbox is published with no dossier beside it
+    Given the terminal is switched on in "<locale>" at the "live"
+    When the subscriber chooses the MAILBOX entry
+    Then the page header reads "<mailbox>"
+    And the screen shows "<noMessage>"
+    When the subscriber chooses the MESSAGE entry
+    Then the page header reads "<messageForm>"
+    When the subscriber types "VALLOIS" into the RECIPIENT zone
+    And the subscriber types "<note>" into the MESSAGE_BODY zone
+    And the subscriber presses "ENVOI"
+    Then the status row shows "<filed>"
+    And the balance is 29 minutes
+    And the page header reads "<mailbox>"
+    And the screen shows "VALLOIS"
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the LOG entry
+    Then the page header reads "<journal>"
+    And the screen shows "<published>"
+    And the screen shows "SERVICE"
+    And the screen does not show "PC-44"
+
+    Examples: in French
+      | locale | mailbox           | noMessage               | messageForm      | note                        | filed              | journal         | published                 |
+      | fr     | BOITE AUX LETTRES | AUCUN MESSAGE DEPOSE.   | DEPOT DE MESSAGE | LE PL. 92044-A NE TIENT PAS | MESSAGE DEPOSE -1 MN | JOURNAL D'ACCES | MESSAGE DEPOSE PAR DURAND |
+
+    Examples: in English
+      | locale | mailbox | noMessage            | messageForm      | note                     | filed                | journal    | published                |
+      | en     | MAILBOX | NO MESSAGE FILED.    | FILING A MESSAGE | PL. 92044-A DOES NOT FIT | MESSAGE FILED -1 MIN | ACCESS LOG | MESSAGE FILED BY DURAND  |
+
+  Scenario Outline: an empty message is refused before it is billed
+    Given the terminal is switched on in "<locale>" at the "live"
+    When the subscriber chooses the MESSAGE entry
+    And the subscriber presses "ENVOI"
+    Then the status row shows "<incomplete>"
+    And the balance is 30 minutes
+    When the subscriber types "VALLOIS" into the RECIPIENT zone
+    And the subscriber presses "ENVOI"
+    Then the status row shows "<incomplete>"
+    And the balance is 30 minutes
+
+    Examples:
+      | locale | incomplete        |
+      | fr     | SAISIE INCOMPLETE |
+      | en     | INCOMPLETE ENTRY  |
+
   # --- closing the issue against the hidden truth ---------------------------
 
   @region:live:spoke:resolution @edge:live:SOMMAIRE>RESOLUTION
@@ -457,6 +596,43 @@ Feature: Working an issue of the prediction bulletin
       | fr     | PC-4419 EN COURS -> EMPECHE | PAGE ANNULEE. PREVISION SANS SUPPORT.   |
       | en     | PC-4419 PENDING -> PREVENTED | PAGE CANCELLED. PREDICTION UNSUPPORTED. |
 
+  # Annulling an honest page is the move that looks like the others and is
+  # not: PC-4417 is true, so taking the page out of the register takes
+  # nothing out of the world, and the fact is recorded off the books. The
+  # second close is the point of the register being kept per issue — the
+  # entries this reader left are still in the log, they simply belong to a
+  # number that is over, so the journal is empty and the risk the Bureau
+  # rolls against counts none of them.
+  Scenario Outline: annulling an honest page keeps it out of the register, not out of the fact
+    Given the terminal is switched on in "<locale>" at the "live"
+    When the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4417
+    And the subscriber annuls PC-4417
+    Then the status row shows "<cancelled>"
+    And the balance is 27 minutes
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "<change>"
+    And the screen shows "<verdict>"
+    And the dossier PC-4417 is listed as OCCURRED
+    When the subscriber presses "ENVOI"
+    Then the screen shows "N.2"
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the LOG entry
+    Then the screen shows "<empty>"
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "<closedAgain>"
+    And the screen shows "<noChange>"
+
+    Examples: in French
+      | locale | cancelled          | change                       | verdict                                    | empty                        | closedAgain                  | noChange                       |
+      | fr     | PAGE ANNULEE -1 MN | PC-4417 EN COURS -> CONSTATE | PAGE ANNULEE. FAIT CONSTATE HORS REGISTRE. | AUCUNE LIGNE POUR CE NUMERO. | PC-4417 CONSTATE -> CONSTATE | DOSSIER CLOS. SANS CHANGEMENT. |
+
+    Examples: in English
+      | locale | cancelled             | change                      | verdict                                         | empty                     | closedAgain                  | noChange              |
+      | en     | PAGE CANCELLED -1 MIN | PC-4417 PENDING -> OCCURRED | PAGE CANCELLED. FACT RECORDED OFF THE REGISTER. | NO ENTRY FOR THIS NUMBER. | PC-4417 OCCURRED -> OCCURRED | FILE CLOSED. NO CHANGE. |
+
   Scenario: correcting a self-caused page circulates it instead of withdrawing it
     Given the terminal is switched on in "fr" at the "live"
     When the subscriber chooses the BULLETIN entry
@@ -491,6 +667,12 @@ Feature: Working an issue of the prediction bulletin
     And the subscriber types "TROP TARD" into the CORRECTION_REASON zone
     And the subscriber presses "ENVOI"
     Then the status row shows "DOSSIER CLOS"
+    When the subscriber presses "ANNUL."
+    And the subscriber presses "ANNULATION" on the keyboard
+    Then the screen shows "ANNULATION DE PAGE"
+    When the subscriber presses "ENVOI"
+    Then the status row shows "DOSSIER CLOS"
+    And the balance is 58 minutes
 
   @mobile
   Scenario: a closed dossier offers no keycap for the verbs it refuses
@@ -503,3 +685,63 @@ Feature: Working an issue of the prediction bulletin
     And the "ANNUL." key is not offered
     And the "SUITE" key is offered
     And the "RETOUR" key is offered
+
+  # --- the loop closing on the reader --------------------------------------
+  #
+  # Everything above is one issue worked once. This is the whole of it: the
+  # access log the Bureau predicts from is the log the subscriber wrote by
+  # working the issue, so a thorough reader writes themselves into the next
+  # number. Three reads, a published correction and an intervention request
+  # put the risk (`src/game/prediction.ts`) past the roll the seeded rng
+  # answers with — `?seed=1`, pinned by the harness, so the notice is a fact
+  # of the scenario and not a one-in-three.
+  #
+  # And then the way out, which is the point of the Kiosque being a Bureau
+  # privilege at all: the page in the subscriber's name is self-caused, so
+  # nothing done on 3615 PRECOG can touch it without feeding it. A training
+  # course booked on 3615 STAGE for the hour the page names is attested
+  # somewhere the Bureau's register does not reach, and the fact is averted
+  # without a single line being published.
+
+  Scenario Outline: working an issue hard enough writes the reader into the next one
+    Given the terminal is switched on in "<locale>" at the "live"
+    When the subscriber chooses the BULLETIN entry
+    And the subscriber opens the dossier PC-4417
+    And the subscriber presses "RETOUR"
+    And the subscriber opens the dossier PC-4418
+    And the subscriber files a correction against PC-4418 reading "<reason>"
+    And the subscriber presses "RETOUR"
+    And the subscriber opens the dossier PC-4419
+    And the subscriber requests an intervention on PC-4419 naming "TOUSSAINT, HENRI" at "PL. 75011-B"
+    Then the balance is 15 minutes
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the CLOSE entry
+    Then the status row shows "<closed>"
+    And the screen shows "<notice>"
+    When the subscriber presses "ENVOI"
+    Then the screen shows "N.2"
+    And the screen shows "DURAND"
+    And the dossier PC-4420 is listed as PENDING
+    When the subscriber opens the dossier PC-4420
+    Then the screen shows "<offence>"
+    And the balance is 43 minutes
+    When the subscriber presses "SOMMAIRE"
+    And the subscriber chooses the KIOSQUE entry
+    And the subscriber dials "3615 STAGE"
+    And the subscriber types "DURAND" into the SERVICE_TARGET zone
+    And the subscriber types "16/03 03:20" into the SERVICE_WHEN zone
+    And the subscriber presses "ENVOI"
+    Then the terminal reports "<booked>"
+    When the subscriber chooses the PRECOG entry
+    And the subscriber chooses the CLOSE entry
+    Then the screen shows "<change>"
+    And the screen shows "<alibi>"
+    And the dossier PC-4420 is listed as PREVENTED
+
+    Examples: in French
+      | locale | reason                        | closed                 | notice                                        | offence                            | booked               | change                      | alibi                                     |
+      | fr     | LIEU CONTREDIT PAR L'ANNUAIRE | EDITION 1 CLOSE. AVIS. | UNE PAGE A VOTRE NOM PARAIT AU NUMERO SUIVANT. | ENTRAVE AU SERVICE DE PREVISION    | STAGE RESERVE  -4 MN | PC-4420 EN COURS -> EMPECHE | ALIBI ATTESTE HORS REGISTRE. FAIT EMPECHE. |
+
+    Examples: in English
+      | locale | reason                     | closed                   | notice                                         | offence                            | booked                 | change                       | alibi                                   |
+      | en     | PLACE CONTRADICTED BY ANNU | ISSUE 1 CLOSED. NOTICE.  | A PAGE IN YOUR NAME APPEARS IN THE NEXT ISSUE. | OBSTRUCTION OF THE PREDICTION SERVICE | SESSION BOOKED  -4 MIN | PC-4420 PENDING -> PREVENTED | OFF-LOG ALIBI CONFIRMED. FACT AVERTED. |

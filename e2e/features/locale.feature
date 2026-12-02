@@ -134,6 +134,25 @@ Feature: Which language the terminal speaks
     And the address bar has "baud" set to "off"
     And the address bar has "mode" set to "live"
 
+  # A link that says nothing but the language is the shape a reader actually
+  # shares, and it is the one address the rule above has nothing left to keep:
+  # emptying the parameter list must leave a clean address rather than a bare
+  # `?` (`clearLocaleParam`, src/i18n/locale.ts). No `?baud=` here either, so
+  # the terminal draws at its own 1200 baud — nothing below reads the screen,
+  # only `<html lang>` and the address bar.
+  @desktop
+  Scenario: A link that says nothing but the language leaves nothing behind
+    Given no language is stored
+    When the terminal is switched on with the query "lang=en"
+    Then the document language is "en"
+    When the subscriber presses the "l" key
+    Then the document language is "fr"
+    And the address bar has no "lang" parameter
+    And the address bar carries no query at all
+    When the subscriber reloads the terminal
+    Then the document language is "fr"
+    And the address bar carries no query at all
+
   @desktop
   Scenario: The letter L typed into a form zone is text, not the switcher
     Given no language is stored
