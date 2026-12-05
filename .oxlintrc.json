@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "overrides": [
+    {
+      "files": ["src/game/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "preact",
+                "message": "src/game must stay framework-agnostic (no Preact)."
+              },
+              {
+                "name": "@preact/signals",
+                "message": "Use @preact/signals-core inside src/game."
+              },
+              {
+                "name": "@formatjs/intl",
+                "message": "src/game stores TextRef values, never formats strings."
+              },
+              {
+                "name": "videotex-ui",
+                "message": "src/game must not import rendering primitives."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/game/structure/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "preact",
+                "message": "src/game must stay framework-agnostic (no Preact)."
+              },
+              {
+                "name": "@preact/signals",
+                "message": "Use @preact/signals-core inside src/game."
+              },
+              {
+                "name": "@formatjs/intl",
+                "message": "src/game stores TextRef values, never formats strings."
+              },
+              {
+                "name": "videotex-ui",
+                "message": "src/game must not import rendering primitives."
+              },
+              {
+                "name": "@preact/signals-core",
+                "message": "src/game/structure is pure data/functions (no signals)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
