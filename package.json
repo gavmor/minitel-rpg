@@ -14,7 +14,7 @@
     "e2e:ui": "bddgen && playwright test --ui",
     "e2e:gaps": "vite-node scripts/e2e-coverage.ts",
     "e2e:coverage": "bddgen && COVERAGE=1 playwright test && nyc report --reporter=text --reporter=html --reporter=lcovonly --reporter=json && vite-node scripts/coverage-report.ts",
-    "lint": "oxlint . && biome lint .",
+    "lint": "oxlint .",
     "lint:oxc": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -32,7 +32,6 @@
     "videotex-ui": "^0.1.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
     "@formatjs/cli": "^6.23.1",
     "@formatjs/icu-messageformat-parser": "^3.5.23",
     "@michaelhelvey/vitest-bdd": "2.0.4",
