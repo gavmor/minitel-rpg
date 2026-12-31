@@ -20,6 +20,7 @@
     "format:check": "oxfmt --check .",
     "check:i18n": "vite-node scripts/check-i18n.ts",
     "i18n:verify": "formatjs verify \"src/i18n/*.json\" --source-locale fr --missing-keys --extra-keys --structural-equality",
+    "structure:diagrams": "vite-node scripts/structure-diagrams.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {
